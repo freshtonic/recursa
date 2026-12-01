@@ -2757,14 +2757,15 @@ fn build_pretty_right_product(
     let mut product_predecessors = vec![Vec::new(); product_len];
     let mut product_edge_marks = vec![0; product_len];
     let mut viable = vec![false; product_len];
-    for right_state in 0..right_len {
+    for (right_state, right_transitions) in
+        right_graph.transitions.iter().enumerate().take(right_len)
+    {
         for lexical_state in 0..lexical_len {
             counts.visit_right_product_state();
             let source = product_index(right_state, lexical_state);
             for byte in &joint_bytes {
                 counts.inspect_byte();
-                let Some(right_next) = right_graph.transitions[right_state][usize::from(*byte)]
-                else {
+                let Some(right_next) = right_transitions[usize::from(*byte)] else {
                     continue;
                 };
                 let Some(lexical_next) =
