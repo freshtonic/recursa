@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.7...recursa-codegen-v0.1.8) - 2026-12-02
+
+### Fixed
+
+- *(codegen)* report a misordered precedence level instead of panicking ([#163](https://github.com/freshtonic/recursa/pull/163))
+
 ## [0.1.7](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.6...recursa-codegen-v0.1.7) - 2026-11-01
 
 ### Added
