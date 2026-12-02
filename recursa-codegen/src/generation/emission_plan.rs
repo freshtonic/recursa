@@ -126,6 +126,9 @@ pub(super) struct FramingEmissionPlan {
     pub(super) application_index: usize,
     /// Grammar-local fixed-token kind separating adjacent islands.
     pub(super) boundary_kind: u16,
+    /// Whether a lookahead filter merges the boundary token, so the runtime must try each
+    /// candidate boundary in its own window rather than probe past it.
+    pub(super) boundary_is_filtered: bool,
     /// Closed physical-line token kinds owned atomically outside island parsing.
     pub(super) line_kinds: Vec<u16>,
     /// Closed delimited token kinds owned atomically outside island parsing.
@@ -237,6 +240,12 @@ fn plan_framing(
         return Err("framing boundary must name one fixed token".to_owned());
     }
     let boundary_kind = explorer_kind_index(lowered, boundary.id)?;
+    let boundary_is_filtered = lowered
+        .source_modeled
+        .source_model()
+        .lookahead_filters
+        .iter()
+        .any(|filter| filter.token == boundary.id);
 
     let resolve_atomic = |ident: &syn::Ident, physical_line: bool| -> Result<u16, String> {
         let definition = resolve_token(ident)?;
@@ -316,6 +325,7 @@ fn plan_framing(
         node_index,
         application_index,
         boundary_kind,
+        boundary_is_filtered,
         line_kinds,
         delimited_kinds,
         payload,

@@ -98,6 +98,18 @@ token; boundary spellings consumed by nested grammar structure therefore stay
 inside their island, and a failure inside such a structure is reported with
 the strict diagnostic at its exact location.
 
+The first candidate boundary whose window parses strictly and stops exactly at
+that token ends the island. Finding it does not parse the island once per
+rejected candidate. The parser is a deterministic LALR(1) automaton, so a
+window that runs past a candidate parses exactly as that candidate's own
+window until the candidate is the lookahead. The interpreter therefore probes
+windows that at least double in length and parses the island once more in the
+window of the candidate a probe stopped at. An island costs a constant number
+of passes over its tokens, however many boundary spellings its nested
+structure holds. When a lookahead filter merges the boundary token, the token
+that follows a boundary changes how the parser reads it, so the interpreter
+then tries each candidate in its own window.
+
 ## Payloads
 
 Payload mode begins only after a complete strict island commits the configured

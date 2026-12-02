@@ -39,6 +39,13 @@ pub struct PlanData {
     payload: Option<PayloadPlanData>,
     /// Generated root FOLLOW containing the framing boundary.
     boundary_follow: &'static FollowSet,
+    /// Whether a lookahead filter of the grammar merges the boundary token.
+    ///
+    /// The parser then reads a boundary as a terminal that depends on the token after it, so a
+    /// window that ends at a boundary can parse differently from a longer window through that
+    /// boundary. The interpreter then tries every candidate boundary in its own window rather
+    /// than probing past it (see [`find_island_boundary`]).
+    boundary_is_filtered: bool,
 }
 
 #[doc(hidden)]
@@ -64,7 +71,9 @@ pub const fn payload_plan(
 /// Constructs one immutable generated framing plan.
 ///
 /// The generator validates kind disjointness, closed matcher classes, and
-/// variant reachability before emitting this call.
+/// variant reachability before emitting this call. `boundary_is_filtered` is true when a
+/// lookahead filter of the grammar merges the boundary token.
+#[allow(clippy::too_many_arguments)]
 pub const fn plan(
     grammar: &'static GrammarInfo,
     root: &'static NodeSchemaData,
@@ -73,6 +82,7 @@ pub const fn plan(
     delimited_kinds: &'static [u16],
     payload: Option<PayloadPlanData>,
     boundary_follow: &'static FollowSet,
+    boundary_is_filtered: bool,
 ) -> PlanData {
     PlanData {
         grammar,
@@ -82,6 +92,7 @@ pub const fn plan(
         delimited_kinds,
         payload,
         boundary_follow,
+        boundary_is_filtered,
     }
 }
 
@@ -704,28 +715,8 @@ fn frame_document_impl<'input, P>(
         }
 
         let island_start = byte;
-        // Candidate boundaries are visited lazily. The first one that completes a strict
-        // island wins, so the common case reads one boundary rather than every boundary
-        // left in the document.
-        let mut strict_match = None;
-        for boundary in records
-            .iter()
-            .copied()
-            .filter(|record| record.kind == plan.boundary_kind)
-        {
-            let mut input = island_input(
-                source,
-                checked_span(source, island_start, boundary.span.end() as usize)?,
-                &segment,
-                plan,
-            )?;
-            if let Ok(parsed) = parse(&mut input, plan.boundary_follow)
-                && input.peek(0).is_some_and(|record| record == boundary)
-            {
-                strict_match = Some((parsed, boundary));
-                break;
-            }
-        }
+        let strict_match =
+            find_island_boundary(source, island_start, records, &segment, plan, &mut parse)?;
         let Some((parsed, boundary)) = strict_match else {
             // This arm ends the document: it either publishes a final island without a
             // trailing boundary or rejects. Naming the rejected extent needs the
@@ -868,6 +859,112 @@ fn frame_document_impl<'input, P>(
     }
     validate_draft_partition(source, window, &drafts)?;
     Ok(complete_from_drafts(source, window, drafts))
+}
+
+/// Outcome of one strict island attempt over a window that ends at a candidate boundary.
+enum BoundaryAttempt<P> {
+    /// The island parsed strictly and stopped exactly at the boundary that ends the window.
+    Complete(P),
+    /// The island parsed strictly and stopped at this earlier record of the window.
+    StoppedAt(TokenRecord),
+    /// The window holds no strict island that stops before one of its records.
+    Rejected,
+}
+
+/// Parses one island strictly in the window from `island_start` through `boundary`.
+fn attempt_boundary<'input, P>(
+    source: &'input str,
+    island_start: usize,
+    boundary: TokenRecord,
+    segment: &LexResult<'input>,
+    plan: &'static PlanData,
+    parse: &mut impl FnMut(&mut Input<'input>, &FollowSet) -> Result<P, crate::ParseError>,
+) -> Result<BoundaryAttempt<P>, FrameError<'input>> {
+    let mut input = island_input(
+        source,
+        checked_span(source, island_start, boundary.span.end() as usize)?,
+        segment,
+        plan,
+    )?;
+    let Ok(parsed) = parse(&mut input, plan.boundary_follow) else {
+        return Ok(BoundaryAttempt::Rejected);
+    };
+    Ok(match input.peek(0) {
+        Some(record) if record == boundary => BoundaryAttempt::Complete(parsed),
+        Some(record) => BoundaryAttempt::StoppedAt(record),
+        None => BoundaryAttempt::Rejected,
+    })
+}
+
+/// Finds the first candidate boundary that completes a strict island, with that island's value.
+///
+/// `records` are the segment's records from the island start on. The answer is the one that
+/// parsing each candidate's own window in source order gives: the first candidate whose window
+/// parses strictly and stops exactly at that candidate wins, and its value is the parse of its
+/// own window. The search reads candidates lazily, so the common island, which ends at its first
+/// candidate, costs one strict parse.
+///
+/// Trying every candidate in its own window costs one parse from the island start per rejected
+/// candidate, so an island of `n` tokens holding `d` boundary tokens that do not end it (the `;`
+/// of a PostgreSQL `BEGIN ATOMIC ... END` body) cost about `d * n / 2` token steps. The search
+/// instead probes windows that at least double in tokens. The Recursa parser is a deterministic
+/// LALR(1) automaton that accepts its root as soon as the lookahead has no shift action, and a
+/// longer window holds the same tokens as a shorter one up to the shorter one's last boundary.
+/// So a longer window runs exactly as the window of an earlier candidate until that candidate is
+/// the lookahead: it stops at that candidate exactly when the candidate's own window completes
+/// there, and it reads past the candidate exactly when the candidate's own window is rejected.
+/// One probe therefore settles every candidate it holds, and an island costs a constant number
+/// of passes over its tokens. When a probe stops at an earlier unsettled candidate, that
+/// candidate's own window is parsed once more, so the island keeps the value and the bounds of
+/// exactly its own window.
+///
+/// The argument fails when a lookahead filter merges the boundary token, because the parser then
+/// reads a boundary that ends a window and one followed by a trigger as different terminals. A
+/// plan with such a boundary tries every candidate in its own window.
+fn find_island_boundary<'input, P>(
+    source: &'input str,
+    island_start: usize,
+    records: &[TokenRecord],
+    segment: &LexResult<'input>,
+    plan: &'static PlanData,
+    parse: &mut impl FnMut(&mut Input<'input>, &FollowSet) -> Result<P, crate::ParseError>,
+) -> Result<Option<(P, TokenRecord)>, FrameError<'input>> {
+    let mut candidates = records
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(_, record)| record.kind == plan.boundary_kind)
+        .peekable();
+    // Candidates after the last probe, in source order; the next probe settles them.
+    let mut unsettled = Vec::new();
+    // The fewest tokens the next probed window holds. Zero probes the next candidate.
+    let mut probe_tokens = 0;
+    while let Some((offset, boundary)) = candidates.next() {
+        let tokens = offset + 1;
+        unsettled.push(boundary);
+        if tokens < probe_tokens && candidates.peek().is_some() {
+            continue;
+        }
+        match attempt_boundary(source, island_start, boundary, segment, plan, parse)? {
+            BoundaryAttempt::Complete(parsed) => return Ok(Some((parsed, boundary))),
+            BoundaryAttempt::StoppedAt(stop) if unsettled.contains(&stop) => {
+                return match attempt_boundary(source, island_start, stop, segment, plan, parse)? {
+                    BoundaryAttempt::Complete(parsed) => Ok(Some((parsed, stop))),
+                    BoundaryAttempt::StoppedAt(_) | BoundaryAttempt::Rejected => Err(fatal(
+                        source,
+                        stop.span,
+                        "framing probe and the window of its candidate boundary disagree",
+                    )),
+                };
+            }
+            BoundaryAttempt::StoppedAt(_) | BoundaryAttempt::Rejected => {}
+        }
+        unsettled.clear();
+        if !plan.boundary_is_filtered {
+            probe_tokens = tokens.saturating_mul(2);
+        }
+    }
+    Ok(None)
 }
 
 /// Reports whether the source before one failing token is a complete strict island.
@@ -1339,5 +1436,196 @@ mod tests {
             rejection_end(source.len(), &[], Span::new(9, 12).unwrap()),
             source.len()
         );
+    }
+
+    /// Token kinds of the block grammar below: `;`, `x`, `begin`, `end`, lexical error.
+    static BLOCK_GRAMMAR: GrammarInfo = GrammarInfo {
+        name: "framing-blocks",
+        kind_names: &[";", "x", "begin", "end", "lexical error"],
+        atom_names: &["fixed:;", "fixed:x", "fixed:begin", "fixed:end"],
+        lexical_error_kind: 4,
+    };
+
+    /// The boundary `;` as the root FOLLOW of an island.
+    static BLOCK_FOLLOW: FollowSet = crate::__private::follow_set(5, &[1], &[]);
+
+    /// The schema of the island root; the block plans enter no payload, so it holds nothing.
+    static BLOCK_ROOT: NodeSchemaData = crate::explorer::node_schema("Island", "Island", &[], &[]);
+
+    /// A block plan that probes past candidate boundaries.
+    static BLOCK_PLAN: PlanData = plan(
+        &BLOCK_GRAMMAR,
+        &BLOCK_ROOT,
+        0,
+        &[],
+        &[],
+        None,
+        &BLOCK_FOLLOW,
+        false,
+    );
+
+    /// The same plan with a lookahead-filtered boundary, which tries each candidate alone.
+    static FILTERED_BLOCK_PLAN: PlanData = plan(
+        &BLOCK_GRAMMAR,
+        &BLOCK_ROOT,
+        0,
+        &[],
+        &[],
+        None,
+        &BLOCK_FOLLOW,
+        true,
+    );
+
+    /// Lexes whitespace-separated words of the block grammar.
+    fn block_lex(source: &str) -> LexResult<'_> {
+        let mut records = Vec::new();
+        let mut offset = 0;
+        for word in source.split(' ') {
+            if !word.is_empty() {
+                let kind = match word {
+                    ";" => 0,
+                    "x" => 1,
+                    "begin" => 2,
+                    "end" => 3,
+                    _ => 4,
+                };
+                records.push(TokenRecord {
+                    kind,
+                    span: Span::new(offset, offset + word.len()).unwrap(),
+                    diagnostic: None,
+                });
+            }
+            offset += word.len() + 1;
+        }
+        LexResult::new(source, records, None)
+    }
+
+    /// Parses `island := x | begin (x ;)* end` as the Recursa parser would: a `;` inside a block
+    /// is shiftable and is consumed, and the root is accepted before any other lookahead.
+    ///
+    /// `steps` counts every token the parse consumes, and `parses` every parse.
+    fn block_parse(
+        input: &mut Input<'_>,
+        follow: &FollowSet,
+        steps: &mut usize,
+        parses: &mut usize,
+    ) -> Result<(), crate::ParseError> {
+        *parses += 1;
+        let mut advance = |input: &mut Input<'_>, kind: u16| {
+            if input.peek(0).is_some_and(|record| record.kind == kind) {
+                *steps += 1;
+                input.advance();
+                Ok(())
+            } else {
+                Err(crate::ParseError::unexpected(input, follow))
+            }
+        };
+        if input.peek(0).is_some_and(|record| record.kind == 1) {
+            return advance(input, 1);
+        }
+        advance(input, 2)?;
+        while input.peek(0).is_some_and(|record| record.kind == 1) {
+            advance(input, 1)?;
+            advance(input, 0)?;
+        }
+        advance(input, 3)
+    }
+
+    /// The observable result of one framing: part spans, or the strict failure.
+    type BlockOutcome<'input> = Result<Vec<Span>, FrameFailure<'input>>;
+
+    /// Frames one block document and reports its outcome, consumed tokens and parse count.
+    fn frame_blocks<'input>(
+        source: &'input str,
+        plan: &'static PlanData,
+    ) -> (BlockOutcome<'input>, usize, usize) {
+        let mut steps = 0;
+        let mut parses = 0;
+        let outcome = frame_document_impl(
+            source,
+            0..source.len(),
+            block_lex,
+            plan,
+            |input, follow| block_parse(input, follow, &mut steps, &mut parses),
+            |_: &(), _| false,
+        )
+        .map(|frame| frame.parts.iter().map(FramePart::span).collect());
+        (outcome, steps, parses)
+    }
+
+    /// Builds `begin x ; ... x ; end` with `depth` inner boundaries.
+    fn block(depth: usize) -> String {
+        let mut text = "begin".to_owned();
+        for _ in 0..depth {
+            text.push_str(" x ;");
+        }
+        text.push_str(" end");
+        text
+    }
+
+    #[test]
+    fn probing_past_candidates_frames_exactly_as_trying_each_candidate_alone() {
+        let documents = [
+            String::new(),
+            ";".to_owned(),
+            "x ;".to_owned(),
+            "x ; x ; x".to_owned(),
+            "x x ;".to_owned(),
+            "x ; y ;".to_owned(),
+            format!("{} ;", block(0)),
+            format!("{} ; x ;", block(1)),
+            format!("x ; {} ; {} ; x ;", block(5), block(9)),
+            format!("{} ; {} ;", block(37), block(2)),
+            format!("{} ; x", block(16)),
+            format!("{} x ;", block(6)),
+            format!("{} ; x x ; x ;", block(3)),
+            "begin x ; x ; x ;".to_owned(),
+            "begin x ; x ; x end".to_owned(),
+            "begin x ; x x ; end ;".to_owned(),
+            "begin x ; x ; ; end ; x ;".to_owned(),
+            format!("{} ; begin x ; x ; x", block(4)),
+        ];
+        for document in &documents {
+            let (probed, ..) = frame_blocks(document, &BLOCK_PLAN);
+            let (alone, ..) = frame_blocks(document, &FILTERED_BLOCK_PLAN);
+            assert_eq!(probed, alone, "{document:?}");
+        }
+        let source = format!("{} ; x ;", block(3));
+        let (outcome, ..) = frame_blocks(&source, &BLOCK_PLAN);
+        let spans = outcome.unwrap_or_else(|_| panic!("a block island frames"));
+        assert_eq!(
+            spans,
+            [
+                Span::new(0, 23).unwrap(),
+                Span::new(23, 24).unwrap(),
+                Span::new(24, 27).unwrap(),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_island_with_inner_boundaries_costs_a_constant_number_of_passes() {
+        for depth in [8, 64, 512] {
+            let source = format!("{} ; x ;", block(depth));
+            let tokens = block_lex(&source).records().len();
+            let (outcome, steps, parses) = frame_blocks(&source, &BLOCK_PLAN);
+            assert!(outcome.is_ok(), "depth {depth} frames");
+            // Probes double in tokens, so the probes before the island's end read at most its
+            // tokens twice, the probe that finds the end reads them once, and the island's own
+            // window reads them once more.
+            assert!(
+                steps <= 4 * tokens,
+                "depth {depth}: {steps} token steps for {tokens} tokens"
+            );
+            assert!(
+                parses <= 2 * (usize::BITS - depth.leading_zeros()) as usize + 4,
+                "depth {depth}: {parses} parses"
+            );
+
+            // Trying each candidate alone parses the island once per inner boundary.
+            let (_, alone_steps, alone_parses) = frame_blocks(&source, &FILTERED_BLOCK_PLAN);
+            assert_eq!(alone_parses, depth + 2, "depth {depth}");
+            assert!(alone_steps >= depth * depth, "depth {depth}: {alone_steps}");
+        }
     }
 }
