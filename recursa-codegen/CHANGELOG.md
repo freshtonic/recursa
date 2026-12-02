@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.8...recursa-codegen-v0.1.9) - 2026-12-02
+
+### Added
+
+- *(pretty)* keep retained comments through provenance-aware Pretty ([#162](https://github.com/freshtonic/recursa/pull/162))
+
+### Other
+
+- *(framing)* settle candidate boundaries without re-parsing per candidate ([#166](https://github.com/freshtonic/recursa/pull/166))
+
 ## [0.1.8](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.7...recursa-codegen-v0.1.8) - 2026-12-02
 
 ### Fixed
