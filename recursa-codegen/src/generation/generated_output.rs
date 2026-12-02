@@ -1292,6 +1292,7 @@ pub(super) fn render_root(
                 None,
             );
             let boundary_kind = framing.boundary_kind;
+            let boundary_is_filtered = framing.boundary_is_filtered;
             let line_kinds = &framing.line_kinds;
             let delimited_kinds = &framing.delimited_kinds;
             let mut boundary_words = vec![0_u64; plan.kind_count.div_ceil(64)];
@@ -1348,6 +1349,7 @@ pub(super) fn render_root(
                         &[#(#delimited_kinds),*],
                         #payload,
                         &__RECURSA_FRAMING_BOUNDARY_FOLLOW,
+                        #boundary_is_filtered,
                     );
 
                 #framing_exports

@@ -72,6 +72,35 @@ fn framing_planner_rejects_an_ambiguous_boundary_token_directly() {
     );
 }
 
+/// Joins the emission plan of one framing grammar and returns whether its boundary is filtered.
+fn framing_boundary_is_filtered(source: String) -> bool {
+    let package = tempfile::tempdir().expect("temporary framing fixture");
+    fs::write(package.path().join("grammar.rs"), source).expect("write framing fixture");
+    let success = analyze_source_tree(
+        SourceAnalysisInput::rust_2024(package.path(), "grammar.rs"),
+        &mut Vec::new(),
+    )
+    .expect("the framing fixture analyzes");
+    let plan = EmissionPlan::join(&success.analyzed, &CargoCfgSnapshot::default())
+        .expect("the framing fixture plans");
+    plan.framing
+        .as_ref()
+        .expect("the framing fixture declares framing")
+        .boundary_is_filtered
+}
+
+#[test]
+fn framing_planner_marks_a_boundary_that_a_lookahead_filter_merges() {
+    let source = include_str!("../../tests/fixtures/generation/framing/src/grammar.rs");
+    assert!(!framing_boundary_is_filtered(source.to_owned()));
+    let filtered = source.replace(
+        "    matchers {",
+        "    lookahead { SEMI_LA = SEMI before { PUT } }\n    matchers {",
+    );
+    assert_ne!(filtered, source, "the fixture declares its matchers");
+    assert!(framing_boundary_is_filtered(filtered));
+}
+
 #[test]
 fn framing_planner_requires_a_fixed_boundary_token_directly() {
     let source = include_str!("../../tests/fixtures/generation/framing/src/grammar.rs")
