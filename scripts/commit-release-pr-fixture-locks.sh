@@ -25,8 +25,13 @@ repository=${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWi
 
 branch=${1-}
 if [[ -z $branch ]]; then
-  branches=$(gh pr list --repo "$repository" --state open --label release \
-    --json headRefName --jq '.[].headRefName')
+  # Just after release-plz opens the PR, the PR search can miss it for a while. Look again.
+  for attempt in 1 2 3 4 5 6; do
+    branches=$(gh pr list --repo "$repository" --state open --label release \
+      --json headRefName --jq '.[].headRefName')
+    [[ -z $branches && $attempt -lt 6 ]] || break
+    sleep 10
+  done
   [[ -n $branches ]] || { echo "no open release PR"; exit 0; }
   [[ $(grep -c . <<<"$branches") == 1 ]] \
     || { echo "error: more than one open release PR:" >&2; echo "$branches" >&2; exit 1; }
@@ -51,17 +56,22 @@ fi
 version=$(cargo metadata --format-version 1 --no-deps \
   | sed -n 's/.*"name":"recursa","version":"\([^"]*\)".*/\1/p')
 
-additions=$(while IFS= read -r path; do
-  jq -n --arg path "$path" --arg contents "$(base64 <"$path" | tr -d '\n')" \
+# Pass the file contents to jq in files, not in arguments: the base64 of all the locks is longer
+# than the limit of one argument (MAX_ARG_STRLEN), and jq then fails with "Argument list too long".
+payload_dir=$(mktemp -d -t release-pr-payload.XXXXXX)
+trap 'cd "$repo_root" && git worktree remove --force "$worktree"; rm -rf "$worktree" "$payload_dir"' EXIT
+while IFS= read -r path; do
+  base64 <"$path" | tr -d '\n' >"$payload_dir/contents"
+  jq -n --arg path "$path" --rawfile contents "$payload_dir/contents" \
     '{path: $path, contents: $contents}'
-done <<<"$changed" | jq -s .)
+done <<<"$changed" | jq -s . >"$payload_dir/additions.json"
 
 jq -n \
   --arg repository "$repository" \
   --arg branch "$branch" \
   --arg head "$head" \
   --arg headline "test: set the recursa version in the fixture locks for $version" \
-  --argjson additions "$additions" \
+  --slurpfile additions "$payload_dir/additions.json" \
   '{
     query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
     variables: {
@@ -69,9 +79,11 @@ jq -n \
         branch: {repositoryNameWithOwner: $repository, branchName: $branch},
         message: {headline: $headline},
         expectedHeadOid: $head,
-        fileChanges: {additions: $additions}
+        fileChanges: {additions: $additions[0]}
       }
     }
-  }' \
-  | gh api graphql --input - --jq '.data.createCommitOnBranch.commit | "committed \(.oid) \(.url)"'
+  }' >"$payload_dir/request.json"
+
+gh api graphql --input "$payload_dir/request.json" \
+  --jq '.data.createCommitOnBranch.commit | "committed \(.oid) \(.url)"'
 

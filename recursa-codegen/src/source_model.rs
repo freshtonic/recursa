@@ -2803,14 +2803,15 @@ fn build_pretty_right_product(
     let mut product_predecessors = vec![Vec::new(); product_len];
     let mut product_edge_marks = vec![0; product_len];
     let mut viable = vec![false; product_len];
-    for right_state in 0..right_len {
+    for (right_state, right_transitions) in
+        right_graph.transitions.iter().enumerate().take(right_len)
+    {
         for lexical_state in 0..lexical_len {
             counts.visit_right_product_state();
             let source = product_index(right_state, lexical_state);
             for byte in &joint_bytes {
                 counts.inspect_byte();
-                let Some(right_next) = right_graph.transitions[right_state][usize::from(*byte)]
-                else {
+                let Some(right_next) = right_transitions[usize::from(*byte)] else {
                     continue;
                 };
                 let Some(lexical_next) =
@@ -8675,7 +8676,12 @@ impl PositionalTokenPlanner {
                         unreachable!("a field attachment owns one semantic element")
                     }
                 };
-                *field_attachment = Some(FixedTokenAttachment { before, after });
+                // Every fixed token of the sequence may have failed to resolve, each with its
+                // own diagnostic: a token grammar that did not parse leaves no fixed token to
+                // resolve against. An attachment then carries no fixed syntax, and the field
+                // stays unattached rather than breaking the invariant later passes rely on.
+                *field_attachment = (!before.is_empty() || !after.is_empty())
+                    .then_some(FixedTokenAttachment { before, after });
                 return body;
             }
             let mut output = Vec::new();
@@ -14843,6 +14849,107 @@ recursa::ast_node! {
                 diagnostic.kind == SourceModelDiagnosticKind::InvalidConfiguration
                     && diagnostic.message
                         == "`A` appears more than once in the precedence declaration"
+            }),
+            "{:?}",
+            report.diagnostics
+        );
+    }
+
+    /// A grammar with Pretty, a field-level `#[tok(..., this)]` attachment and a
+    /// precedence-only name `ENDING`, whose level is the `precedence` block body `levels`.
+    fn precedence_only_level_grammar(levels: &str) -> String {
+        format!(
+            r#"recursa::grammar! {{ module = crate, derives(Pretty) }}
+recursa::tokens! {{
+    ignore = r"[ \t\n]+",
+    punctuation {{ PLUS => "+", DOT => "." }}
+    precedence {{
+        {levels}
+    }}
+}}
+
+recursa::ast_node! {{
+    struct Name {{
+        #[lex(pattern = r"[a-z]+")]
+        text: NameText,
+    }}
+}}
+recursa::ast_node! {{
+    #[parse(prec = ENDING)]
+    struct Lit {{
+        name: Name,
+        #[tok(DOT, this)]
+        suffix: Option<Name>,
+    }}
+}}
+recursa::ast_node! {{
+    enum Expr {{
+        Lit(Lit),
+        Add(boxed!(Expr), #[tok(PLUS, this)] boxed!(Expr)),
+    }}
+}}
+"#
+        )
+    }
+
+    #[test]
+    fn a_precedence_only_level_builds_at_the_start_middle_and_end_of_the_block() {
+        for (position, levels, ending) in [
+            (
+                "start",
+                "nonassoc(bp = 5) { ENDING }, left(bp = 10) { PLUS }, left(bp = 20) { DOT },",
+                0,
+            ),
+            (
+                "middle",
+                "left(bp = 10) { PLUS }, nonassoc(bp = 15) { ENDING }, left(bp = 20) { DOT },",
+                1,
+            ),
+            (
+                "end",
+                "left(bp = 10) { PLUS }, left(bp = 20) { DOT }, nonassoc(bp = 30) { ENDING },",
+                2,
+            ),
+        ] {
+            let report = model(&precedence_only_level_grammar(levels));
+            assert!(
+                report.diagnostics.is_empty(),
+                "{position}: {:?}",
+                report.diagnostics
+            );
+            let model = completed(report);
+            assert_eq!(model.precedence.len(), 3, "{position}");
+            assert_eq!(model.precedence[ending].names, ["ENDING"], "{position}");
+            assert_eq!(model.precedence_overrides.len(), 1, "{position}");
+            assert_eq!(
+                model.precedence_overrides[0].level,
+                crate::PrecedenceLevelId::new(ending as u32),
+                "{position}",
+            );
+        }
+    }
+
+    #[test]
+    fn a_precedence_only_level_appended_out_of_bp_order_is_a_diagnostic_not_a_panic() {
+        // recursa#156: moving a precedence-only level to the end of the block without raising
+        // its `bp` makes the token grammar unparseable. Pretty validation of a field attachment
+        // then met an attachment whose every fixed token had failed to resolve, and panicked
+        // ("an attachment has fixed syntax") before the parse error was reported.
+        let report = model(&precedence_only_level_grammar(
+            "left(bp = 10) { PLUS }, left(bp = 20) { DOT }, nonassoc(bp = 5) { ENDING },",
+        ));
+        assert!(report.source_modeled.is_none());
+        assert_code(
+            &report,
+            SourceModelDiagnosticKind::InvalidConfiguration,
+            "RCA3101",
+        );
+        assert!(
+            report.diagnostics.iter().any(|diagnostic| {
+                diagnostic.kind == SourceModelDiagnosticKind::InvalidConfiguration
+                    && diagnostic.message
+                        == "precedence levels are declared from loosest to tightest; bp = 5 \
+                            does not exceed the previous level's bp = 20"
             }),
             "{:?}",
             report.diagnostics

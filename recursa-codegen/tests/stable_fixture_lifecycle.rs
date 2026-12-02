@@ -20,12 +20,11 @@ fn cargo_clean_rebuilds_only_the_exact_stable_fixture_package() {
     let initial = cargo(&fixture, &target, ["build", "--workspace"]);
     assert_success(&initial, "initial three-package fixture build");
 
-    let deps = target.join("debug/deps");
-    let own_metadata = one_prefixed(&deps, "libfoo_bar-", ".rmeta");
-    let helper_metadata = one_prefixed(&deps, "libfoo_bar_helper-", ".rmeta");
-    let dependency_metadata = one_prefixed(&deps, "libfixture_dependency-", ".rmeta");
+    let own_metadata = one_metadata(&target, "foo-bar", "foo_bar");
+    let helper_metadata = one_metadata(&target, "foo-bar-helper", "foo_bar_helper");
+    let dependency_metadata = one_metadata(&target, "fixture-dependency", "fixture_dependency");
     let own_incremental = prefixed(&target.join("debug/incremental"), "foo_bar-");
-    let own_build = prefixed(&target.join("debug/build"), "foo-bar-");
+    let own_build = unit_directories(&target, "foo-bar");
     assert!(
         !own_incremental.is_empty(),
         "foo-bar produced no incremental state"
@@ -72,7 +71,7 @@ fn cargo_clean_rebuilds_only_the_exact_stable_fixture_package() {
     let rebuilt = cargo(&fixture, &target, ["test", "-p", "foo-bar"]);
     assert_success(&rebuilt, "changed foo-bar rebuild");
     assert!(
-        !prefixed(&deps, "libfoo_bar-").is_empty(),
+        !metadata(&target, "foo-bar", "foo_bar").is_empty(),
         "foo-bar metadata was not rebuilt",
     );
     assert!(
@@ -80,7 +79,7 @@ fn cargo_clean_rebuilds_only_the_exact_stable_fixture_package() {
         "foo-bar incremental state was not rebuilt",
     );
     assert!(
-        prefixed(&target.join("debug/build"), "foo-bar-")
+        unit_directories(&target, "foo-bar")
             .iter()
             .any(|path| generation_exists(path)),
         "foo-bar generated publication was not rebuilt",
@@ -170,19 +169,65 @@ fn assert_success(output: &Output, operation: &str) {
     );
 }
 
-fn one_prefixed(root: &Path, prefix: &str, suffix: &str) -> PathBuf {
-    prefixed(root, prefix)
+/// The `.rmeta` files of one package's library in either Cargo target layout:
+/// `debug/deps/lib<crate>-<hash>.rmeta` (older Cargo) or
+/// `debug/build/<package>/<hash>/out/lib<crate>-<hash>.rmeta` (newer Cargo, such as 1.100).
+fn metadata(target: &Path, package: &str, crate_name: &str) -> Vec<PathBuf> {
+    let prefix = format!("lib{crate_name}-");
+    let mut roots = vec![target.join("debug/deps")];
+    roots.extend(
+        new_layout_units(target, package)
+            .into_iter()
+            .map(|unit| unit.join("out")),
+    );
+    roots
+        .iter()
+        .flat_map(|root| prefixed(root, &prefix))
+        .filter(|path| path.to_string_lossy().ends_with(".rmeta"))
+        .collect()
+}
+
+fn one_metadata(target: &Path, package: &str, crate_name: &str) -> PathBuf {
+    metadata(target, package, crate_name)
         .into_iter()
-        .find(|path| {
-            path.file_name()
-                .is_some_and(|name| name.to_string_lossy().ends_with(suffix))
-        })
+        .next()
         .unwrap_or_else(|| {
             panic!(
-                "missing artifact {prefix}*{suffix} below {}",
-                root.display()
+                "missing artifact lib{crate_name}-*.rmeta for {package} below {}",
+                target.display()
             )
         })
+}
+
+/// The build unit directories of one package in either Cargo target layout:
+/// `debug/build/<package>-<hash>` (older Cargo) or
+/// `debug/build/<package>/<hash>` (newer Cargo, such as 1.100).
+fn unit_directories(target: &Path, package: &str) -> Vec<PathBuf> {
+    let prefix = format!("{package}-");
+    // A bare prefix match would also take `<package>-helper` (a package directory in the newer
+    // layout), so an older-layout unit must end in the hexadecimal hash.
+    let mut units: Vec<PathBuf> = prefixed(&target.join("debug/build"), &prefix)
+        .into_iter()
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|name| name.strip_prefix(&prefix))
+                .is_some_and(|hash| !hash.is_empty() && hash.chars().all(|c| c.is_ascii_hexdigit()))
+        })
+        .collect();
+    units.extend(new_layout_units(target, package));
+    units
+}
+
+fn new_layout_units(target: &Path, package: &str) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(target.join("debug/build").join(package)) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect()
 }
 
 fn prefixed(root: &Path, prefix: &str) -> Vec<PathBuf> {
