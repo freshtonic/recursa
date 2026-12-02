@@ -55,7 +55,10 @@ pub use parsed::{
     ArenaAstFamily, ArenaParse, ArenaParsed, DebugProvenance, ElementMetadata, ElementRole,
     ElementView, Elements, Node, NodeView, Parse, Parsed, Repeated, RepeatedIter,
 };
-pub use pretty::{Pretty, PrettyConfig, PrettyContext, PrettySink, SourceMap, SourceMapEntry};
+pub use pretty::{
+    CommentStyle, Pretty, PrettyConfig, PrettyConflict, PrettyConflictKind, PrettyContext,
+    PrettySink, SourceMap, SourceMapEntry,
+};
 pub use rejection::{
     Refusal, Rejection, RejectionKey, RejectionNote, RejectionPair, RejectionRule,
 };
@@ -180,12 +183,14 @@ pub mod __private {
         kind_names: &'static [&'static str],
         atom_names: &'static [&'static str],
         lexical_error_kind: TokenKind,
+        trivia_comments: &'static [Option<crate::CommentStyle>],
     ) -> GrammarInfo {
         GrammarInfo {
             name,
             kind_names,
             atom_names,
             lexical_error_kind,
+            trivia_comments,
         }
     }
 
