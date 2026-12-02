@@ -1444,6 +1444,7 @@ mod tests {
         kind_names: &[";", "x", "begin", "end", "lexical error"],
         atom_names: &["fixed:;", "fixed:x", "fixed:begin", "fixed:end"],
         lexical_error_kind: 4,
+        trivia_comments: &[],
     };
 
     /// The boundary `;` as the root FOLLOW of an island.
