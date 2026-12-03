@@ -779,6 +779,75 @@ fn semantic_fields_with_projections(
         .collect()
 }
 
+/// Renders the choice of one index of `selected` among `choices` (ascending positions in
+/// `selected`), uniformly, preferring a variant that does not recurse once sampling is deep.
+fn render_variant_choice(
+    facade: &Ident,
+    variants: &[VariantParsePlan],
+    selected: &[usize],
+    choices: &[usize],
+) -> proc_macro2::TokenStream {
+    // `int_in_range` deterministically returns the range's lower bound once the input is
+    // exhausted (confirmed empirically, not merely a rare edge case), so a plain uniform
+    // choice can deterministically re-select a recursive variant forever once a
+    // mutually-recursive grammar (any real one) runs out of entropy. Past a bounded
+    // sampling depth, prefer a variant with no Node-typed element at all — one that can
+    // always be constructed without recursing further — falling back to the plain choice
+    // when there is nothing to gain from restricting it (every variant already recurses,
+    // or none does).
+    let pick = |choices: &[usize]| {
+        let upper = choices.len() - 1;
+        if choices.iter().copied().eq(0..choices.len()) {
+            quote!(input.int_in_range(0usize..=#upper)?)
+        } else {
+            let count = choices.len();
+            quote! {
+                {
+                    const __RECURSA_CHOICES: [usize; #count] = [#(#choices),*];
+                    __RECURSA_CHOICES[input.int_in_range(0usize..=#upper)?]
+                }
+            }
+        }
+    };
+    let leaf_choices = choices
+        .iter()
+        .copied()
+        .filter(|choice| !variant_has_node_element(&variants[selected[*choice]]))
+        .collect::<Vec<_>>();
+    let plain = pick(choices);
+    if leaf_choices.len() == choices.len() {
+        // Every variant is already a leaf (never recurses) — nothing to restrict.
+        plain
+    } else if leaf_choices.is_empty() {
+        // No variant can be constructed without recursing into another Node at all (e.g.
+        // even an "atom" case wraps a dedicated Node type rather than a bare content
+        // token) — there is no variant to prefer, so the only way to guarantee
+        // termination once already deep is to refuse to go deeper. This is not merely a
+        // deeper search: `int_in_range` deterministically returns the same variant index
+        // forever once entropy is exhausted, so without this the recursion genuinely never
+        // ends rather than just becoming unlikely.
+        quote! {
+            {
+                if __recursa_arbitrary_depth >= #facade::__private::ARBITRARY_MAX_DEPTH {
+                    return Err(#facade::__private::arbitrary::Error::NotEnoughData);
+                }
+                #plain
+            }
+        }
+    } else {
+        let leaf_count = leaf_choices.len();
+        let leaf_upper = leaf_count - 1;
+        quote! {
+            if __recursa_arbitrary_depth >= #facade::__private::ARBITRARY_MAX_DEPTH {
+                const __RECURSA_LEAF_VARIANTS: [usize; #leaf_count] = [#(#leaf_choices),*];
+                __RECURSA_LEAF_VARIANTS[input.int_in_range(0usize..=#leaf_upper)?]
+            } else {
+                #plain
+            }
+        }
+    }
+}
+
 /// Returns the struct or enum variant shapes participating in structural trait behavior.
 pub(super) fn trait_variants(body: &NodeBodyPlan) -> Vec<VariantParsePlan> {
     match body {
@@ -1251,52 +1320,35 @@ pub(super) fn render_node_arbitrary(
             };
             quote!(#choice => #value)
         });
-        let last = selected.len().saturating_sub(1);
-        // `int_in_range` deterministically returns the range's lower bound once the input is
-        // exhausted (confirmed empirically, not merely a rare edge case), so a plain uniform
-        // choice can deterministically re-select a recursive variant forever once a
-        // mutually-recursive grammar (any real one) runs out of entropy. Past a bounded
-        // sampling depth, prefer a variant with no Node-typed element at all — one that can
-        // always be constructed without recursing further — falling back to the plain choice
-        // when there is nothing to gain from restricting it (every variant already recurses,
-        // or none does).
-        let leaf_indices = selected
+        // A plausible sample chooses among the variants that `#[implausible]` does not mark,
+        // unless every candidate is marked. A grammar that marks no candidate here generates the
+        // code it generated before the marker existed.
+        let all_choices = (0..selected.len()).collect::<Vec<_>>();
+        let plausible_choices = selected
             .iter()
             .enumerate()
-            .filter(|(_, index)| !variant_has_node_element(&variants[**index]))
+            .filter(|(_, index)| {
+                !plan
+                    .unsampled
+                    .is_implausible(node.node, variants[**index].resolved_variant)
+            })
             .map(|(choice, _)| choice)
             .collect::<Vec<_>>();
-        let variant_index = if leaf_indices.len() == selected.len() {
-            // Every variant is already a leaf (never recurses) — nothing to restrict.
-            quote!(input.int_in_range(0usize..=#last)?)
-        } else if leaf_indices.is_empty() {
-            // No variant can be constructed without recursing into another Node at all (e.g.
-            // even an "atom" case wraps a dedicated Node type rather than a bare content
-            // token) — there is no variant to prefer, so the only way to guarantee
-            // termination once already deep is to refuse to go deeper. This is not merely a
-            // deeper search: `int_in_range` deterministically returns the same variant index
-            // forever once entropy is exhausted, so without this the recursion genuinely never
-            // ends rather than just becoming unlikely.
-            quote! {
-                {
-                    if __recursa_arbitrary_depth >= #facade::__private::ARBITRARY_MAX_DEPTH {
-                        return Err(#facade::__private::arbitrary::Error::NotEnoughData);
+        let exhaustive_index = render_variant_choice(facade, &variants, selected, &all_choices);
+        let variant_index =
+            if plausible_choices.is_empty() || plausible_choices.len() == selected.len() {
+                exhaustive_index
+            } else {
+                let plausible_index =
+                    render_variant_choice(facade, &variants, selected, &plausible_choices);
+                quote! {
+                    if #facade::__private::arbitrary_plausible() {
+                        #plausible_index
+                    } else {
+                        #exhaustive_index
                     }
-                    input.int_in_range(0usize..=#last)?
                 }
-            }
-        } else {
-            let leaf_count = leaf_indices.len();
-            let leaf_upper = leaf_count - 1;
-            quote! {
-                if __recursa_arbitrary_depth >= #facade::__private::ARBITRARY_MAX_DEPTH {
-                    const __RECURSA_LEAF_VARIANTS: [usize; #leaf_count] = [#(#leaf_indices),*];
-                    __RECURSA_LEAF_VARIANTS[input.int_in_range(0usize..=#leaf_upper)?]
-                } else {
-                    input.int_in_range(0usize..=#last)?
-                }
-            }
-        };
+            };
         quote! {
             match #variant_index {
                 #(#arms,)*

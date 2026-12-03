@@ -242,6 +242,7 @@ fn configure_emitted_attributes(attrs: &mut Vec<Attribute>, cfg: &CargoCfgSnapsh
                         | "flat"
                         | "greedy"
                         | "omit"
+                        | "implausible"
                         | "restricts"
                         | "config"
                         | "reject"

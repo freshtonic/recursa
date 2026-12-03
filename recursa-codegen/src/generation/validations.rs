@@ -240,26 +240,36 @@ pub(super) fn plan_validations(
 pub(super) struct UnsampledVariants {
     /// The omitted variants, keyed by their enum.
     variants: BTreeSet<(NodeId, ResolvedVariantId)>,
+    /// The variants that `#[implausible]` keeps out of plausible sampling only, keyed by their
+    /// enum.
+    implausible: BTreeSet<(NodeId, ResolvedVariantId)>,
 }
 
 impl UnsampledVariants {
-    /// Reports whether no variant of the grammar is omitted from sampling.
+    /// Reports whether no variant of the grammar is omitted from sampling or implausible.
     pub(super) fn is_empty(&self) -> bool {
-        self.variants.is_empty()
+        self.variants.is_empty() && self.implausible.is_empty()
     }
 
     /// Reports whether sampling omits one variant.
     pub(super) fn omits(&self, node: NodeId, variant: ResolvedVariantId) -> bool {
         self.variants.contains(&(node, variant))
     }
+
+    /// Reports whether plausible sampling avoids one variant.
+    pub(super) fn is_implausible(&self, node: NodeId, variant: ResolvedVariantId) -> bool {
+        self.implausible.contains(&(node, variant))
+    }
 }
 
-/// Plans the variants that `#[omit(Arbitrary)]` keeps out of generated sampling.
+/// Plans the variants that `#[omit(Arbitrary)]` keeps out of generated sampling, and the variants
+/// that `#[implausible]` keeps out of plausible sampling.
 ///
 /// Source-model lowering reports an `#[omit(...)]` on a variant that names another trait, so a
 /// declaration that cannot be read here omits nothing.
 pub(super) fn plan_unsampled_variants(resolved: &ResolvedSourceGrammar) -> UnsampledVariants {
     let mut variants = BTreeSet::new();
+    let mut implausible = BTreeSet::new();
     for node in &resolved.nodes {
         let ResolvedNodeBody::Enum { variants: declared } = &node.body else {
             continue;
@@ -268,9 +278,15 @@ pub(super) fn plan_unsampled_variants(resolved: &ResolvedSourceGrammar) -> Unsam
             if crate::source_syntax::variant_omits_arbitrary(&variant.metas).unwrap_or(false) {
                 variants.insert((node.id, variant.id));
             }
+            if crate::source_syntax::variant_is_implausible(&variant.metas).unwrap_or(false) {
+                implausible.insert((node.id, variant.id));
+            }
         }
     }
-    UnsampledVariants { variants }
+    UnsampledVariants {
+        variants,
+        implausible,
+    }
 }
 
 /// How one reduce reaches the Node it has built.

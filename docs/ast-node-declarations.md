@@ -79,7 +79,8 @@ This document is the declaration and nested-output contract.
 - Accept `#[classify(via = field)]` or `#[classify(via(path, ...), spell = path)]` on a struct,
   which names the fields whose text a classification reads when it reaches the struct, as a field
   type or as the payload of a token-wrapper variant. Accept `#[omit(Arbitrary)]` on an enum
-  variant, which keeps the variant out of generated sampling. See
+  variant, which keeps the variant out of generated sampling, and `#[implausible]` on an enum
+  variant, which keeps it out of `SampleMode::Plausible` sampling only. See
   [declared rejections](declared-rejections.md).
 - Flat AST variant design is out of scope for this session.
 

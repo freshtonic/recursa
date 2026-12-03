@@ -322,6 +322,35 @@ and makes the same choice. An enum whose every variant is omitted or refused ans
 `arbitrary::Error::IncorrectFormat`. A grammar that omits no variant generates the code it
 generated before the declaration existed.
 
+### Implausible variants
+
+Some variants parse in the language and are refused only by a later step that no grammar models.
+PostgreSQL's `any_name` is one: the raw parser takes a dotted name of any length, and only the
+catalog lookup refuses a name of more than three parts. The grammar must keep the variant, and the
+round trip must keep sampling it, but a consumer that shows samples as examples wants the forms
+the language accepts. `#[implausible]` on the variant says so:
+
+```rust,ignore
+pub enum AnyName {
+    #[implausible]
+    Long(boxed!(LongAnyName)),
+    Short(QualifiedName),
+}
+```
+
+The default `SampleMode::Exhaustive` samples the variant as before. In `SampleMode::Plausible` the
+sampler chooses among the other variants, and among all of them when every variant it may sample
+is implausible. A caller selects the mode for one sample:
+
+```rust,ignore
+let statement = recursa::SampleMode::Plausible.scope(|| Statement::arbitrary(&mut input));
+let document = Statement::explorer().sample_with_mode(bytes, recursa::SampleMode::Plausible);
+```
+
+The mode is a thread-local setting that `scope` restores on return and on a panic. The marker is a
+bare path, once on a variant (`RCA3108` otherwise). The arena form's seed mirror reads the same
+marker. A grammar that marks no variant generates the code it generated before the marker existed.
+
 ## Version gating
 
 A rule is gated only through the composition that already exists:

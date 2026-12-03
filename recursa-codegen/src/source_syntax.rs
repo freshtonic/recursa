@@ -879,6 +879,34 @@ pub(crate) fn variant_omits_arbitrary(metas: &[Meta]) -> Result<bool, Configurat
     Ok(omitted)
 }
 
+/// Reads whether a variant is marked `#[implausible]`: a form that parses, but that a later step
+/// of the language always refuses, so [`SampleMode::Plausible`] sampling avoids it.
+///
+/// The marker is a bare path, written at most once.
+///
+/// [`SampleMode::Plausible`]: https://docs.rs/recursa/latest/recursa/enum.SampleMode.html
+pub(crate) fn variant_is_implausible(metas: &[Meta]) -> Result<bool, ConfigurationError> {
+    let mut seen = false;
+    for meta in metas
+        .iter()
+        .filter(|meta| meta.path().is_ident("implausible"))
+    {
+        if std::mem::replace(&mut seen, true) {
+            return Err(configuration_error(
+                meta.span(),
+                "a variant accepts at most one `#[implausible]`",
+            ));
+        }
+        if !matches!(meta, Meta::Path(_)) {
+            return Err(configuration_error(
+                meta.span(),
+                "`#[implausible]` takes no arguments",
+            ));
+        }
+    }
+    Ok(seen)
+}
+
 /// Reads a field path written as `field` or `field.inner.more`.
 fn field_path(expr: &Expr) -> Option<Vec<String>> {
     match expr {

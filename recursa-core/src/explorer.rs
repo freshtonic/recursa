@@ -75,6 +75,19 @@ impl Adapter {
         self.sample.map(|sample| sample(bytes))
     }
 
+    /// Produces a deterministic synthetic document like [`Adapter::sample`], in one
+    /// [`SampleMode`](crate::SampleMode). [`SampleMode::Plausible`](crate::SampleMode::Plausible)
+    /// avoids the variants that the grammar marks `#[implausible]`, the forms that the language's
+    /// parser accepts but a later step always refuses.
+    #[cfg(feature = "arbitrary")]
+    pub fn sample_with_mode(
+        self,
+        bytes: &[u8],
+        mode: crate::SampleMode,
+    ) -> Option<Result<ExplorerDocument<'static>, SampleError>> {
+        mode.scope(|| self.sample(bytes))
+    }
+
     /// Parses a complete source exactly like [`Adapter::parse`], additionally timing the parse
     /// and reporting the resulting explorer document's arena memory usage.
     #[cfg(feature = "statistics")]

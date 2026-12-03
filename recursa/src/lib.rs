@@ -5,6 +5,8 @@
 
 #[cfg(feature = "arbitrary")]
 pub use recursa_core::__private::arbitrary::Arbitrary;
+#[cfg(feature = "arbitrary")]
+pub use recursa_core::SampleMode;
 #[cfg(feature = "explorer")]
 pub use recursa_core::explorer;
 pub use recursa_core::flat_owner::{FlatPool, FlatStorage};
