@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10](https://github.com/freshtonic/recursa/compare/recursa-core-v0.1.9...recursa-core-v0.1.10) - 2026-12-03
+
+### Added
+
+- a plausible sample mode that avoids #[implausible] variants ([#171](https://github.com/freshtonic/recursa/pull/171))
+
+### Fixed
+
+- *(pretty)* leave a line comment's line ending to the layout ([#172](https://github.com/freshtonic/recursa/pull/172))
+
 ## [0.1.9](https://github.com/freshtonic/recursa/compare/recursa-core-v0.1.8...recursa-core-v0.1.9) - 2026-12-02
 
 ### Added
