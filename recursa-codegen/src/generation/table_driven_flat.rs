@@ -882,6 +882,9 @@ fn render_flat_entry_points(
         impl #impl_generics #nested_ty {
             /// Parses this Node into a Flat AST, with one span per Node and per text.
             ///
+            /// **Experimental and unstable:** the Flat AST is not currently faster than the
+            /// arena AST, its API may change, and it may be removed.
+            ///
             /// The Flat AST owns every Node in a pool and every child relationship as a
             /// four-byte handle. It is built directly by the parse: no nested AST is
             /// constructed. Every typed pool comes out in post-order, so each Node's

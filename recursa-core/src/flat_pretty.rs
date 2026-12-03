@@ -1,5 +1,12 @@
 //! The rendering contract one generated flat Node type implements per Flat AST store.
 //!
+//! # Experimental and unstable
+//!
+//! The Flat AST is experimental and unstable. It is not currently faster than the normal arena
+//! AST: the full-corpus benchmarks measured it about 5% slower. Its API may change in any
+//! release, and the feature may be deprecated and removed. Prefer the arena AST unless you are
+//! evaluating the Flat AST. See <https://github.com/freshtonic/recursa/issues/174>.
+//!
 //! A nested Node owns its children, so [`crate::Pretty`] needs nothing but the value itself. A
 //! flat Node holds four-byte handles, so a render of one needs the store that resolves them. This
 //! module supplies the one trait that carries the store beside the value. [`crate::flat_owner`]

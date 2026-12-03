@@ -1007,6 +1007,10 @@ pub(super) fn render_flat_owner(plan: &EmissionPlan) -> Result<proc_macro2::Toke
     Ok(quote! {
         /// One parsed result's Flat AST: every Node in a pool, every child a four-byte handle.
         ///
+        /// **Experimental and unstable.** The Flat AST is not currently faster than the arena AST
+        /// (the full-corpus benchmarks measured it about 5% slower). Its API may change in any
+        /// release, and it may be deprecated and removed.
+        ///
         /// Every store is append-only and every handle stays valid for the life of the result, so
         /// the owner exposes no mutable store access. Index a handle to borrow what it names, or
         /// call `get` for the checked form.

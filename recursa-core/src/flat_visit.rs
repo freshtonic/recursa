@@ -1,6 +1,13 @@
 //! Grammar-erased traversal of a Flat AST: the children contract a generated owner implements,
 //! and the depth-first walk built on it.
 //!
+//! # Experimental and unstable
+//!
+//! The Flat AST is experimental and unstable. It is not currently faster than the normal arena
+//! AST: the full-corpus benchmarks measured it about 5% slower. Its API may change in any
+//! release, and the feature may be deprecated and removed. Prefer the arena AST unless you are
+//! evaluating the Flat AST. See <https://github.com/freshtonic/recursa/issues/174>.
+//!
 //! [`crate::flat`] holds the stores and [`crate::flat_owner`] reads one Node out of them. This
 //! module adds the layer above them. A generated owner reports the direct children of one Node
 //! through [`crate::flat_visit::FlatChildren`]. [`crate::flat_visit::walk`] then drives a

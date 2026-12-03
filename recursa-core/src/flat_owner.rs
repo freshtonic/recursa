@@ -1,6 +1,13 @@
 //! The storage-selection contracts a generated Flat AST owner implements, once per Node
 //! application.
 //!
+//! # Experimental and unstable
+//!
+//! The Flat AST is experimental and unstable. It is not currently faster than the normal arena
+//! AST: the full-corpus benchmarks measured it about 5% slower. Its API may change in any
+//! release, and the feature may be deprecated and removed. Prefer the arena AST unless you are
+//! evaluating the Flat AST. See <https://github.com/freshtonic/recursa/issues/174>.
+//!
 //! [`crate::flat`] supplies the stores. This module supplies the traits that let a generated owner
 //! answer `get`, `span` and `pool` for any Node type. The call site therefore names no pool of its
 //! own. A Node's declaration decides whether its handle resolves into a [`crate::flat::TypedPool`]
