@@ -219,8 +219,8 @@ fn in_action(expression: &restricted::Expr<'_>) -> bool {
     use restricted::Expr;
     match expression {
         Expr::Name(_) => true,
-        Expr::Add(left, _) => in_action(left),
-        Expr::Parenthesized(_) | Expr::And(..) | Expr::Between(..) => false,
+        Expr::And(left, _) | Expr::Add(left, _) => in_action(left),
+        Expr::Parenthesized(_) | Expr::Between(..) => false,
     }
 }
 

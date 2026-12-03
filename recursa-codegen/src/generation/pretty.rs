@@ -4372,7 +4372,7 @@ fn restricted_dispatch_index(
 ///
 /// A restriction that does not admit the atom keeps today's rendering; `Arbitrary` never samples
 /// a value it refuses (`docs/declared-precedence.md`, "Consumers").
-fn repairable_restrictions(
+pub(super) fn repairable_restrictions(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
     node_index: usize,

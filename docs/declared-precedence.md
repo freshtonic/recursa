@@ -231,6 +231,15 @@ and by nothing else.
   atom (a `leading` restriction that refuses `(`, or a restriction of constants)
   keeps the rendering it had, and `Arbitrary` never samples a value it refuses:
   it samples each restricted site through the restriction's own variants.
+  Under such a restriction, `Arbitrary` also never samples an admitted value
+  whose rendering needs the refused atom: Pretty parenthesizes a leading operand
+  by precedence, and those parentheses would lead the rendering. So the leading
+  operand is sampled under the right-edge bound that Pretty gives it, the level
+  of its parent (or, for a parent with no level, the bound the parent received),
+  and a variant below that bound, or equal to it when the parent is not `left`,
+  is not a choice. For example, a `leading` restriction that refuses `(` and
+  admits `INTERSECT` and `EXCEPT` never samples `INTERSECT` with an `EXCEPT` as
+  its left operand, which renders as `(a EXCEPT b) INTERSECT c`.
 
   Synthesized parentheses render through the enclosure frame of the selected
   grouping atom: the same element sequence, layout, groups and hints that the
