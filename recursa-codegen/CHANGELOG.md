@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.10...recursa-codegen-v0.1.11) - 2026-12-03
+
+### Other
+
+- mark the Flat AST experimental and unstable ([#175](https://github.com/freshtonic/recursa/pull/175))
+
 ## [0.1.10](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.9...recursa-codegen-v0.1.10) - 2026-12-03
 
 ### Added
