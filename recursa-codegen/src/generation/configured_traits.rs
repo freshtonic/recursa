@@ -1119,9 +1119,13 @@ pub(super) fn render_node_arbitrary(
             wrappers,
             restriction: Some(restriction),
             ..
-        } if restriction_samples(plan, *base, *restriction) => {
-            render_restricted_arbitrary_value(facade, terminal, wrappers, *restriction)
-        }
+        } if restriction_samples(plan, *base, *restriction) => render_restricted_arbitrary_value(
+            facade,
+            terminal,
+            wrappers,
+            *restriction,
+            &quote!(::core::option::Option::None),
+        ),
         SemanticParseProjection::Direct {
             terminal,
             wrappers,
@@ -1187,6 +1191,11 @@ pub(super) fn render_node_arbitrary(
             quote!(#facade::__private::arbitrary::Arbitrary::arbitrary(input)?)
         }
     };
+    // The restrictions of this Node whose sampled leading operand must render without the
+    // grouping atom: Pretty parenthesizes by declared precedence, and the restriction refuses the
+    // atom, so a parenthesized leading operand would not parse at the site
+    // (`docs/declared-precedence.md`, "Consumers").
+    let bounded_restrictions = leading_bounded_restrictions(plan, node);
     // Renders the choice of one variant among `selected` (indices into the enum's variants) and
     // its construction. Inside a restricted sampler, `restricted` names the restriction, and an
     // operand that the restriction retypes samples that restriction again, as the lowering
@@ -1196,6 +1205,8 @@ pub(super) fn render_node_arbitrary(
             return quote!(return Err(#facade::__private::arbitrary::Error::IncorrectFormat));
         }
         let variants = trait_variants(&node.body);
+        let bounded =
+            restricted.is_some_and(|(index, _)| bounded_restrictions.contains(&usize::from(index)));
         let arms = selected.iter().enumerate().map(|(choice, &index)| {
             let variant = &variants[index];
             let edges = restricted.map(|(_, restriction)| {
@@ -1205,6 +1216,17 @@ pub(super) fn render_node_arbitrary(
                     edges.last.filter(|_| !restriction.leading_only),
                 )
             });
+            // The right-edge bound Pretty gives the leading operand of this variant, which the
+            // operand's sampler must keep below the parenthesization threshold.
+            let leading_bound = bounded
+                .then(|| restricted_edges(variant, node.node))
+                .and_then(|raw| {
+                    let first = raw.first?;
+                    let position = DeclaredOperandPosition::classify(true, raw.last == Some(first));
+                    let (_, next) =
+                        pretty_declared_operand_bound(variant.declared_precedence, position);
+                    Some((first, render_sampled_leading_bound(next)))
+                });
             let values = variant
                 .elements
                 .iter()
@@ -1216,6 +1238,13 @@ pub(super) fn render_node_arbitrary(
                     let edge = edges.is_some_and(|(first, last)| {
                         first == Some(element_index) || last == Some(element_index)
                     });
+                    let bound = leading_bound
+                        .as_ref()
+                        .filter(|(first, _)| *first == element_index)
+                        .map_or_else(
+                            || quote!(::core::option::Option::None),
+                            |(_, bound)| bound.clone(),
+                        );
                     let value = match (edge, restricted, projection.as_ref()) {
                         (
                             true,
@@ -1228,6 +1257,7 @@ pub(super) fn render_node_arbitrary(
                             terminal,
                             wrappers,
                             restriction,
+                            &bound,
                         ),
                         _ => arbitrary_value(projection),
                     };
@@ -1266,7 +1296,52 @@ pub(super) fn render_node_arbitrary(
             .filter(|(_, index)| !variant_has_node_element(&variants[**index]))
             .map(|(choice, _)| choice)
             .collect::<Vec<_>>();
-        let variant_index = if leaf_indices.len() == selected.len() {
+        let levels = selected
+            .iter()
+            .map(|index| {
+                variants[*index]
+                    .declared_precedence
+                    .map(|level| level.ordinal)
+            })
+            .collect::<Vec<_>>();
+        let variant_index = if bounded && levels.iter().any(Option::is_some) {
+            // Under a bound, a variant that Pretty would parenthesize is not a choice, and past
+            // the sampling depth only a leaf variant is.
+            let count = selected.len();
+            let levels = levels.iter().map(|level| match level {
+                Some(level) => quote!(::core::option::Option::Some(#level)),
+                None => quote!(::core::option::Option::None),
+            });
+            let leaves = (0..count).map(|choice| leaf_indices.contains(&choice));
+            quote! {
+                {
+                    const __RECURSA_LEVELS: [::core::option::Option<u32>; #count] = [#(#levels),*];
+                    const __RECURSA_LEAVES: [bool; #count] = [#(#leaves),*];
+                    let __recursa_deep =
+                        __recursa_arbitrary_depth >= #facade::__private::ARBITRARY_MAX_DEPTH;
+                    let __recursa_choices = (0usize..#count)
+                        .filter(|choice| {
+                            let unparenthesized = match (__RECURSA_LEVELS[*choice], __recursa_bound) {
+                                (
+                                    ::core::option::Option::Some(level),
+                                    ::core::option::Option::Some((candidate, tie)),
+                                ) => !(level < candidate || (level == candidate && tie)),
+                                _ => true,
+                            };
+                            unparenthesized && (!__recursa_deep || __RECURSA_LEAVES[*choice])
+                        })
+                        .collect::<::std::vec::Vec<usize>>();
+                    if __recursa_choices.is_empty() {
+                        return Err(if __recursa_deep {
+                            #facade::__private::arbitrary::Error::NotEnoughData
+                        } else {
+                            #facade::__private::arbitrary::Error::IncorrectFormat
+                        });
+                    }
+                    __recursa_choices[input.int_in_range(0usize..=__recursa_choices.len() - 1)?]
+                }
+            }
+        } else if leaf_indices.len() == selected.len() {
             // Every variant is already a leaf (never recurses) — nothing to restrict.
             quote!(input.int_in_range(0usize..=#last)?)
         } else if leaf_indices.is_empty() {
@@ -1372,13 +1447,17 @@ pub(super) fn render_node_arbitrary(
             impl #impl_generics #node_ident #type_generics #where_clause {
                 /// Samples a value of one restricted expression of this enum: an admitted
                 /// variant, with the restriction applied again to every operand the lowering
-                /// retypes.
+                /// retypes. `__recursa_bound` is the right-edge precedence bound Pretty gives the
+                /// value when it leads a rule of a restriction that refuses the grouping atom: a
+                /// variant Pretty would parenthesize under it is not sampled.
                 #[doc(hidden)]
                 #[allow(dead_code)]
                 pub(crate) fn __recursa_arbitrary_restricted(
                     input: &mut #facade::__private::arbitrary::Unstructured<'arbitrary>,
                     restriction: u16,
+                    __recursa_bound: ::core::option::Option<(u32, bool)>,
                 ) -> #facade::__private::arbitrary::Result<Self> {
+                    let _ = __recursa_bound;
                     let (__recursa_arbitrary_depth_guard, __recursa_arbitrary_depth) =
                         #facade::__private::ArbitraryDepthGuard::enter();
                     let _ = &__recursa_arbitrary_depth_guard;
@@ -1447,15 +1526,57 @@ fn restriction_samples(plan: &EmissionPlan, base: NodeId, restriction: u16) -> b
         .is_some_and(|planned| planned.admitted.contains(&true))
 }
 
+/// Returns the restrictions of one declared base whose leading operand the sampler bounds: the
+/// restrictions under which Pretty cannot repair a value, because they refuse the grouping atom.
+///
+/// Pretty parenthesizes an operand by declared precedence wherever it renders it. A leading
+/// operand in parentheses starts the rendering with the atom, which such a restriction refuses,
+/// so the sampler never picks a variant that Pretty would parenthesize there.
+fn leading_bounded_restrictions(plan: &EmissionPlan, node: &NodeParsePlan) -> BTreeSet<usize> {
+    let restrictions = plan.restrictions.of(node.node);
+    let Some(node_index) = plan
+        .nodes
+        .iter()
+        .position(|planned| planned.node == node.node)
+    else {
+        return BTreeSet::new();
+    };
+    let declared = plan.pretty.nodes[node_index]
+        .as_ref()
+        .is_some_and(|behavior| behavior.declared.is_some());
+    if restrictions.is_empty() || !declared {
+        return BTreeSet::new();
+    }
+    let repairable = repairable_restrictions(plan, node, node_index);
+    (0..restrictions.len())
+        .filter(|index| !repairable.contains(index))
+        .collect()
+}
+
+/// Renders the bound one leading operand is sampled under, from the right-edge bound Pretty
+/// passes it: the parent's own level, or the parent's received bound for a level-less parent.
+fn render_sampled_leading_bound(next: PrettyDeclaredNext) -> proc_macro2::TokenStream {
+    match next {
+        PrettyDeclaredNext::None => quote!(::core::option::Option::None),
+        PrettyDeclaredNext::Inner => quote!(__recursa_bound),
+        PrettyDeclaredNext::Binding(bound) => {
+            let level = bound.level;
+            let tie = bound.tie_parenthesizes;
+            quote!(::core::option::Option::Some((#level, #tie)))
+        }
+    }
+}
+
 /// Renders the sampling of one field that names a restricted expression: the base's restricted
-/// sampler, under the field's storage wrappers.
+/// sampler, under the field's storage wrappers, with the precedence bound of a leading operand.
 fn render_restricted_arbitrary_value(
     facade: &Ident,
     terminal: &Type,
     wrappers: &[FieldWrapper],
     restriction: u16,
+    bound: &proc_macro2::TokenStream,
 ) -> proc_macro2::TokenStream {
-    let base = quote!(<#terminal>::__recursa_arbitrary_restricted(input, #restriction)?);
+    let base = quote!(<#terminal>::__recursa_arbitrary_restricted(input, #restriction, #bound)?);
     let more = quote!(<bool as #facade::__private::arbitrary::Arbitrary>::arbitrary(input)?);
     wrappers
         .iter()

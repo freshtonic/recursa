@@ -10,6 +10,8 @@
 //! `Action` is a `leading` restriction: the position after `do` excludes a leading `(`, as
 //! `gram.y`'s single rule action does because `(` there opens the action list. Only the operand
 //! that leads a rule is restricted, so `do a + (b)` is an action and `do (a) + b` is not.
+//! `Action` admits `And`, which binds looser than `+`, so an `Add` whose left operand is an `And`
+//! renders as `(a and b) + c` and the position refuses it: `Arbitrary` never samples that value.
 
 recursa::grammar! {
     module = crate::restricted,
@@ -74,6 +76,7 @@ recursa::ast_node! {
     #[restricts(Expr, leading)]
     pub enum Action {
         Name,
+        And,
         Add,
     }
 }
