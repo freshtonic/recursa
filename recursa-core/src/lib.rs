@@ -1,4 +1,8 @@
 //! Grammar-erased runtime support for Recursa-generated parsers.
+//!
+//! The Flat AST (the `flat`, `flat_owner`, `flat_pretty` and `flat_visit` modules) is experimental
+//! and unstable. It is not currently faster than the arena AST, its API may change, and it may be
+//! removed.
 
 #[cfg(feature = "arbitrary")]
 /// Recursion-depth guard bounding `Arbitrary`-generated Node construction.

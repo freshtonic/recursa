@@ -19,13 +19,20 @@ The public runtime surface includes:
 - `Visit`/`VisitMut` and visitor contracts;
 - `Pretty`, `PrettyConfig`, `PrettyContext`, `PrettySink`, and source maps;
 - `HasSpan` and `Vec1<T>`;
-- Flat AST storage: `Handle`, `Text`, `List`, `List1`, `TypedPool`,
+- Flat AST storage (**experimental and unstable**, see below): `Handle`, `Text`, `List`, `List1`, `TypedPool`,
   `SharedPool`, `ListStore`, `ListScratch`, `TextPool`, and `SideTable`.
 
 Grammar-local token, lexer, input, and parse entry types are generated for each
 authored grammar. The hidden `__private` module in this crate exists only for
 matching-version generated code and is not a general-purpose lexer or parser
 API.
+
+## Experimental: the Flat AST
+
+The Flat AST storage types and the `flat*` modules are experimental and unstable. The Flat AST
+is not currently faster than the normal arena AST (the full-corpus benchmarks measured it about
+5% slower), its API may change in any release, and it may be deprecated and removed. Prefer the
+arena AST. See [#174](https://github.com/freshtonic/recursa/issues/174).
 
 ## Runtime parse diagnostics
 

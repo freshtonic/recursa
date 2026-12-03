@@ -1,6 +1,13 @@
 //! Flat AST storage primitives: handles, typed pools, the shared pool, the list store, the text
 //! pool, and side tables.
 //!
+//! # Experimental and unstable
+//!
+//! The Flat AST is experimental and unstable. It is not currently faster than the normal arena
+//! AST: the full-corpus benchmarks measured it about 5% slower. Its API may change in any
+//! release, and the feature may be deprecated and removed. Prefer the arena AST unless you are
+//! evaluating the Flat AST. See <https://github.com/freshtonic/recursa/issues/174>.
+//!
 //! One parsed result owns one Flat AST store. The store keeps every Node of a pooled Node type in
 //! its own [`TypedPool`]. It keeps every other Node in one [`SharedPool`] of four-byte words. It
 //! keeps every list of handles in one [`ListStore`], and every content token's text in one

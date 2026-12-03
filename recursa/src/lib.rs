@@ -2,6 +2,10 @@
 //!
 //! This facade exports the common runtime contracts and authoring macros.
 //! Grammar-bound lexical and input types are generated in each grammar module.
+//!
+//! The `flat` grammar flag and the Flat AST (`FlatAst`, `FlatPool`, `FlatStorage`, `FlatPretty`
+//! and the `Flat*` traversal types) are experimental and unstable. The Flat AST is not currently
+//! faster than the arena AST, its API may change, and it may be removed.
 
 #[cfg(feature = "arbitrary")]
 pub use recursa_core::__private::arbitrary::Arbitrary;

@@ -584,6 +584,15 @@ No features are enabled by default.
 Build-time diagram, Explorer, or spans generation also enables the same
 feature on `recursa-codegen`.
 
+## Experimental: the Flat AST
+
+The `flat` grammar flag and the Flat AST it generates (`FlatAst`, `FlatPool`, `FlatStorage`,
+`FlatPretty`, the `Flat*` traversal types and the `parse_flat` entry points) are **experimental
+and unstable**. The Flat AST is not currently faster than the normal arena AST: the full-corpus
+benchmarks measured it about 5% slower. Its API may change in any release, and the feature may be
+deprecated and removed. Prefer `arena_ast` unless you are evaluating the Flat AST. Tracked in
+[#174](https://github.com/freshtonic/recursa/issues/174).
+
 ## Public boundary
 
 Use the facade's generated grammar APIs plus its public spans, parse errors,
