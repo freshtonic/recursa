@@ -1011,6 +1011,7 @@ fn a_leading_restriction_substitutes_only_its_first_operand() {
         rules_of(&grammar, "Action"),
         [
             "Action -> restricted::Name",
+            "Action -> Action AND restricted::Expr",
             "Action -> Action PLUS restricted::Expr",
         ]
     );
