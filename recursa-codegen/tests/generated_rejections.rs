@@ -133,13 +133,15 @@ const RESERVED_BEFORE_PG18: &str = "reserved=RCA4105/42601/unrecognized column o
 /// refused describes no value, so fewer columns than seeds survive; every survivor parses back.
 ///
 /// Sampling never chooses an option name variant that `#[omit(Arbitrary)]` names, and still
-/// chooses the other variants.
+/// chooses the other variants. Plausible sampling also never chooses the variant that
+/// `#[implausible]` marks.
 const SAMPLED: &[&str] = &[
     "sampled_frames=1 samples, none refused",
     "sampled=64 samples parse back",
     "sampled_columns=58 samples parse back",
     "sampled_sized=64 samples parse back",
     "sampled_option_names=1 wrapped samples, none escaped",
+    "sampled_plausible_option_names=1 samples, none wrapped",
 ];
 
 /// The sampling lines a storage with no sampler of its own prints.
@@ -149,6 +151,7 @@ const NOT_SAMPLED: &[&str] = &[
     "sampled_columns=not sampled",
     "sampled_sized=not sampled",
     "sampled_option_names=not sampled",
+    "sampled_plausible_option_names=not sampled",
 ];
 
 #[test]

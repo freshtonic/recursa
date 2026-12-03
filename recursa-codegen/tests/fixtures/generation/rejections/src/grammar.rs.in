@@ -211,6 +211,8 @@ recursa::ast_node! {
             #[lex(pattern = r#""[^"]+"|[A-Za-z_][A-Za-z0-9_]*"#, admits(Unreserved))]
             OptionNameText,
         ),
+        /// A plausible sample never chooses this variant, and an exhaustive sample does.
+        #[implausible]
         Wrapped(boxed!(WrappedName)),
         /// Most sampled escape strings name no escape character, so sampling never chooses
         /// this variant: a sample of it would spend the sample of the option list.

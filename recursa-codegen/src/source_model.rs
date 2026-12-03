@@ -36,7 +36,7 @@ use crate::resolution::{
 use crate::source_syntax::{
     CargoCfgSnapshot, ClassifySyntax, ClassifyViaSyntax, RejectCheckSyntax, RejectRuleSyntax,
     configured_attribute_metas as configured_metas, item_attributes as item_attrs, path_text,
-    span_range, variant_omits_arbitrary,
+    span_range, variant_is_implausible, variant_omits_arbitrary,
 };
 
 #[derive(Clone, Debug)]
@@ -5203,6 +5203,13 @@ impl SourceModelBuilder<'_> {
                                 );
                                 self.lower_greedy(origin, &variant.metas);
                                 if let Err(error) = variant_omits_arbitrary(&variant.metas) {
+                                    self.diagnostics.push(SourceModelDiagnostic {
+                                        kind: SourceModelDiagnosticKind::InvalidTraitDelta,
+                                        sites: vec![self.site(origin, error.range.clone())],
+                                        message: error.message,
+                                    });
+                                }
+                                if let Err(error) = variant_is_implausible(&variant.metas) {
                                     self.diagnostics.push(SourceModelDiagnostic {
                                         kind: SourceModelDiagnosticKind::InvalidTraitDelta,
                                         sites: vec![self.site(origin, error.range.clone())],
@@ -14284,6 +14291,9 @@ recursa::ast_node! {
             "#[omit(Arbitrary, Clone)]",
             "#[omit(Arbitrary)] #[omit(Arbitrary)]",
             "#[omit]",
+            "#[implausible] #[implausible]",
+            "#[implausible(Arbitrary)]",
+            "#[implausible = true]",
         ] {
             assert_code(
                 &variants(invalid),
@@ -14291,6 +14301,14 @@ recursa::ast_node! {
                 "RCA3108",
             );
         }
+
+        // A variant is implausible once, as a bare marker.
+        let implausible = variants("#[implausible]");
+        assert!(
+            implausible.source_modeled.is_some(),
+            "{:?}",
+            implausible.diagnostics
+        );
     }
 
     #[test]

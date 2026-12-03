@@ -36,6 +36,9 @@ mod pretty;
 mod rejection;
 /// Declared build-configuration requirements recorded by generation.
 mod requirement;
+#[cfg(feature = "arbitrary")]
+/// The sampling mode that selects which variants generated `Arbitrary` sampling may choose.
+mod sample_mode;
 /// Checked source byte ranges.
 mod span;
 /// Grammar-independent AST traversal contracts.
@@ -63,6 +66,8 @@ pub use rejection::{
     Refusal, Rejection, RejectionKey, RejectionNote, RejectionPair, RejectionRule,
 };
 pub use requirement::{Configuration, Requirement, RequirementNote, RequirementScan, Requires};
+#[cfg(feature = "arbitrary")]
+pub use sample_mode::SampleMode;
 pub use span::{OffsetOverflow, Span};
 pub use visitor::{
     TotalVisitor, TotalVisitorMut, Visit, VisitBreak, VisitMut, Visitor, VisitorMut,
@@ -155,6 +160,8 @@ pub mod __private {
         above_scan as requirement_above_scan, minimum_scan as requirement_minimum_scan,
         scan_root as requirement_scan_root,
     };
+    #[cfg(feature = "arbitrary")]
+    pub use crate::sample_mode::plausible as arbitrary_plausible;
     pub use crate::visitor::{VisitEventFamily, VisitEventFamilyMut, VisitNode};
     #[cfg(feature = "arbitrary")]
     pub use arbitrary;

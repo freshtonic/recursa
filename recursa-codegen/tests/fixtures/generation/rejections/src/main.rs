@@ -224,6 +224,40 @@ fn sampled_option_names() -> String {
     "not sampled".to_owned()
 }
 
+/// Samples option names in the plausible mode and reports whether any of them holds the
+/// implausible variant.
+#[cfg(not(any(feature = "arena-ast", feature = "flat-ast")))]
+fn sampled_plausible_option_names() -> String {
+    use recursa::Arbitrary as _;
+
+    let mut sampled = 0_usize;
+    for seed in 0_u8..64 {
+        let bytes = [seed, seed.wrapping_mul(17), seed ^ 0x4d, seed.wrapping_add(11), seed];
+        let mut input = recursa::__private::arbitrary::Unstructured::new(&bytes);
+        let sample =
+            recursa::SampleMode::Plausible.scope(|| grammar::OptionName::arbitrary(&mut input));
+        let Ok(value) = sample else {
+            continue;
+        };
+        match value {
+            grammar::OptionName::Wrapped(_) => {
+                return "a sample holds the implausible variant".to_owned();
+            }
+            grammar::OptionName::Escaped(_) => {
+                return "a sample holds the omitted variant".to_owned();
+            }
+            grammar::OptionName::Text(_) => sampled += 1,
+        }
+    }
+    format!("{} samples, none wrapped", sampled.min(1))
+}
+
+/// A grammar whose AST holds no sampler of its own reports that it sampled nothing.
+#[cfg(any(feature = "arena-ast", feature = "flat-ast"))]
+fn sampled_plausible_option_names() -> String {
+    "not sampled".to_owned()
+}
+
 /// Samples `FRAME` Nodes and reports whether any of them holds the refused variant.
 #[cfg(not(any(feature = "arena-ast", feature = "flat-ast")))]
 fn sampled_frames() -> String {
@@ -492,4 +526,8 @@ fn main() {
     println!("sampled_columns={}", sampled_columns_round_trip());
     println!("sampled_sized={}", sampled_sized_round_trip());
     println!("sampled_option_names={}", sampled_option_names());
+    println!(
+        "sampled_plausible_option_names={}",
+        sampled_plausible_option_names()
+    );
 }
