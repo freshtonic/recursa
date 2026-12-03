@@ -154,8 +154,9 @@ recursa::tokens! {
 ```
 
 They write every comment once, in source order, with its exact text, and regenerate all other
-whitespace with LF line endings. A carriage return at the end of a line comment belongs to its
-line ending, so it is not written.
+whitespace with LF line endings. The line ending of a line comment, LF or CRLF, is not part of
+the comment, so it is not written, even when the comment's kind matches it (a `physical_line`
+matcher does): the layout writes its own LF after a line comment.
 
 ### Where a comment goes
 

@@ -123,7 +123,7 @@ impl std::error::Error for PrettyConflict {}
 /// One retained comment of a parsed document, as provenance-aware Pretty writes it.
 #[derive(Clone, Debug)]
 pub(crate) struct PrettyComment {
-    /// Exact comment text; a line comment excludes a carriage return before its line ending.
+    /// Exact comment text; a line comment excludes its line ending.
     text: String,
     /// Source span of exactly `text`.
     source: Span,
@@ -134,8 +134,9 @@ pub(crate) struct PrettyComment {
 impl PrettyComment {
     /// Classifies one retained trivia record; whitespace yields `Ok(None)`.
     ///
-    /// A line comment's trailing carriage return belongs to its CRLF line ending, which layout
-    /// regenerates as LF, so it is not part of the comment text.
+    /// A line comment's line ending, LF or CRLF, is not part of the comment text: layout writes
+    /// its own LF after a line comment. A `physical_line` matcher includes the line ending in
+    /// its match, and a `--[^\n]*` pattern leaves only the carriage return of a CRLF ending.
     pub(crate) fn classify(
         text: &str,
         source: Span,
@@ -149,7 +150,10 @@ impl PrettyComment {
             }),
             Some(style) => {
                 let text = match style {
-                    CommentStyle::Line => text.strip_suffix('\r').unwrap_or(text),
+                    CommentStyle::Line => {
+                        let text = text.strip_suffix('\n').unwrap_or(text);
+                        text.strip_suffix('\r').unwrap_or(text)
+                    }
                     CommentStyle::Block => text,
                 };
                 let source = Span::new(
@@ -2170,6 +2174,18 @@ mod tests {
         );
         let conflict = PrettyComment::classify("#!x", span, None).unwrap_err();
         assert_eq!(conflict.kind(), PrettyConflictKind::UnclassifiedTrivia);
+        // A line comment matched with its line ending, as a `physical_line` matcher matches
+        // it, leaves the LF or CRLF to layout.
+        for matched in ["-- c\n", "-- c\r\n", "-- c"] {
+            let span = Span::new(0, matched.len()).unwrap();
+            let line = PrettyComment::classify(matched, span, Some(CommentStyle::Line))
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                (line.text.as_str(), line.source),
+                ("-- c", Span::new(0, 4).unwrap())
+            );
+        }
         // A block comment keeps every byte, including a carriage return.
         let block = PrettyComment::classify("/*\r", span, Some(CommentStyle::Block));
         assert_eq!(block.unwrap().unwrap().text, "/*\r");
