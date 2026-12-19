@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/freshtonic/recursa/compare/recursa-v0.1.11...recursa-v0.2.0) - 2026-12-19
+
+### Added
+
+- [**breaking**] share element tables, add arena views, remove the Flat AST ([#178](https://github.com/freshtonic/recursa/pull/178))
+
 ## [0.1.11](https://github.com/freshtonic/recursa/compare/recursa-v0.1.10...recursa-v0.1.11) - 2026-12-03
 
 ### Other
