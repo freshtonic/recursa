@@ -46,7 +46,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::parsing::{
     ElementParseKind, ElementParsePlan, ExpectedAtomIndex, FieldPlan, FieldWrapper,
     NodeApplicationParsePlan, NodeBodyPlan, NodeParsePlan, SemanticParseProjection,
-    render_construction,
+    render_construction, render_construction_at,
 };
 use super::*;
 use crate::lr::tables::EncodedTable;
@@ -1382,7 +1382,36 @@ pub(super) fn render_node_application(
                 application.parse_index,
                 action_index
             );
-            let body = render_reduce_body(plan, node, application, lr, action.rule)?;
+            let ReduceBody { body, simple } =
+                render_reduce_body(plan, node, application, lr, action.rule)?;
+            if let Some(simple) = &simple {
+                // A simple action calls a shared helper from its shim and has no method.
+                let call = render_simple_reduce(ty, simple)?;
+                let shim = if plan.arena_ast {
+                    quote! {
+                        #[doc = #safety]
+                        #[inline(always)]
+                        pub(in #module_anchor) fn #reducer_ident<#input_lifetime: #semantic_lifetime, #semantic_lifetime, A>(
+                            reduction: &mut #facade::__private::LrReduction<'_, '_, #input_lifetime, #semantic_lifetime, A>,
+                        ) -> Result<(), #facade::ParseError> {
+                            #call
+                            Ok(())
+                        }
+                    }
+                } else {
+                    quote! {
+                        #[doc = #safety]
+                        #[inline(always)]
+                        pub(in #module_anchor) fn #reducer_ident<#input_lifetime, A>(
+                            reduction: &mut #facade::__private::LrReduction<'_, '_, #input_lifetime, '_, A>,
+                        ) -> Result<(), #facade::ParseError> {
+                            #call
+                            Ok(())
+                        }
+                    }
+                };
+                return Ok::<_, String>((shim, quote!()));
+            }
             let shim = if plan.arena_ast {
                 quote! {
                     #[doc = #safety]
@@ -1454,9 +1483,9 @@ fn render_reduce_body(
     application: &NodeApplicationParsePlan,
     lr: &TableDrivenRendering,
     rule: &Rule,
-) -> Result<proc_macro2::TokenStream, String> {
+) -> Result<ReduceBody, String> {
     let RuleAction::Construct { variant, sites, .. } = &rule.action else {
-        return Ok(quote!({}));
+        return Ok(ReduceBody::general(quote!({})));
     };
     let (variant_ident, variant_id, style, elements): (
         Option<&Ident>,
@@ -1500,6 +1529,12 @@ fn render_reduce_body(
     }
     let mut pops = Vec::new();
     let mut values: Vec<(FieldPlan, Ident)> = Vec::new();
+    // The pop kind of every value, last first, while each is a plain stack value.
+    let plain_pop = boxed_stack_value(plan, 0).to_string();
+    let plain_pop_boxed = plan
+        .arena_ast
+        .then(|| boxed_stack_value(plan, 1).to_string());
+    let mut kinds = Some(Vec::new());
     for (position, (element, form)) in elements.iter().zip(forms.iter()).enumerate().rev() {
         let ElementParseKind::Semantic { field, projection } = &element.kind else {
             continue;
@@ -1533,10 +1568,31 @@ fn render_reduce_body(
                 },
             )?,
         };
+        let rendered = expression.to_string();
+        let kind = if rendered == plain_pop {
+            Some(PopKind::Plain)
+        } else if plain_pop_boxed.as_ref() == Some(&rendered) {
+            Some(PopKind::Boxed)
+        } else {
+            None
+        };
+        match (kind, kinds.as_mut()) {
+            (Some(kind), Some(kinds)) => kinds.push(kind),
+            _ => kinds = None,
+        }
         pops.push(quote!(let #value = #expression;));
         values.push((field.clone(), value));
     }
     values.reverse();
+    let simple = kinds.map(|mut kinds| {
+        kinds.reverse();
+        SimpleReduce {
+            kinds,
+            variant: variant_ident.cloned(),
+            style,
+            values: values.clone(),
+        }
+    });
     let construction = render_construction(variant_ident, style, &values);
     // A refused variant or a validation hook reads the value it has just built, before it is
     // pushed (`docs/declared-rejections.md`, "Refused variants and validation hooks").
@@ -1563,7 +1619,7 @@ fn render_reduce_body(
             },
             quote!(reduction.symbol_range_extent(#start, #len)),
         )?;
-        return Ok(quote! {
+        return Ok(ReduceBody::general(quote! {
             {
                 #(#pops)*
                 let #built: Self = #construction;
@@ -1571,24 +1627,120 @@ fn render_reduce_body(
                 #validation
                 reduction.push(#built);
             }
-        });
+        }));
     }
     if !validation.is_empty() {
-        return Ok(quote! {
+        return Ok(ReduceBody::general(quote! {
             {
                 #(#pops)*
                 let #built: Self = #construction;
                 #validation
                 reduction.push(#built);
             }
-        });
+        }));
     }
-    Ok(quote! {
-        {
-            #(#pops)*
-            reduction.push(#construction);
-        }
+    Ok(ReduceBody {
+        body: quote! {
+            {
+                #(#pops)*
+                reduction.push(#construction);
+            }
+        },
+        simple: simple.filter(|simple| simple.kinds.len() <= MAX_SHARED_REDUCE_ARITY),
     })
+}
+
+/// The most values a shared reduce helper of `recursa-core` pops (`reduce_ppp`, `reduce_bbb`).
+const MAX_SHARED_REDUCE_ARITY: usize = 3;
+
+/// How a reduce action takes one value off the stack.
+#[derive(Clone, Copy)]
+enum PopKind {
+    /// `reduction.pop()`.
+    Plain,
+    /// `reduction.pop_boxed()`, moving the value into an arena box.
+    Boxed,
+}
+
+/// A reduce action that only pops plain stack values and builds the node from them, with no
+/// checks. It calls a shared `recursa-core` helper instead of carrying its own body.
+struct SimpleReduce {
+    /// The pop kind of each value, in right-hand-side order.
+    kinds: Vec<PopKind>,
+    /// The enum variant the action builds, or `None` for a struct.
+    variant: Option<Ident>,
+    /// The field style of the built body.
+    style: ResolvedFieldStyle,
+    /// The fields and the value idents bound to them, in right-hand-side order.
+    values: Vec<(FieldPlan, Ident)>,
+}
+
+/// One rendered reduce action: its general body, and its shared-helper form when it has one.
+struct ReduceBody {
+    /// The general body, which pops, builds, checks, and pushes in place.
+    body: proc_macro2::TokenStream,
+    /// The shared-helper form, when the action is simple.
+    simple: Option<SimpleReduce>,
+}
+
+impl ReduceBody {
+    fn general(body: proc_macro2::TokenStream) -> Self {
+        Self { body, simple: None }
+    }
+}
+
+/// Renders a simple reduce action as one call to a shared `recursa-core` helper.
+///
+/// `ty` is the node application's type. The call names the built type as the helper's result,
+/// and the construction names the node by its path without generic arguments, which the result
+/// type then infers, because a struct expression cannot name a type with generic arguments.
+fn render_simple_reduce(
+    ty: &Type,
+    simple: &SimpleReduce,
+) -> Result<proc_macro2::TokenStream, String> {
+    let Type::Path(type_path) = ty else {
+        return Err("a materialized node application must have a path type".to_owned());
+    };
+    let mut path = type_path.path.clone();
+    if let Some(last) = path.segments.last_mut() {
+        last.arguments = syn::PathArguments::None;
+    }
+    let target = match &simple.variant {
+        Some(variant) => quote!(#path::#variant),
+        None => quote!(#path),
+    };
+    if simple.kinds.is_empty() {
+        return Ok(quote!(reduction.push::<#ty>(#target);));
+    }
+    let helper = format_ident!(
+        "reduce_{}",
+        simple
+            .kinds
+            .iter()
+            .map(|kind| match kind {
+                PopKind::Plain => 'p',
+                PopKind::Boxed => 'b',
+            })
+            .collect::<String>()
+    );
+    let in_order = simple
+        .values
+        .iter()
+        .enumerate()
+        .all(|(index, (field, _))| field.index == index);
+    let build = match simple.style {
+        // A tuple body whose fields come in right-hand-side order is its own constructor.
+        ResolvedFieldStyle::Unnamed if in_order => target,
+        _ => {
+            let parameters = simple.values.iter().map(|(_, value)| value);
+            let construction = render_construction_at(&target, simple.style, &simple.values);
+            quote!(|#(#parameters),*| #construction)
+        }
+    };
+    let holes = simple.kinds.iter().map(|_| quote!(_));
+    // SAFETY: as for the general body; every pop names the pushed type through the field it
+    // builds, and the helper pops in reverse right-hand-side order.
+    Ok(quote!(unsafe { reduction.#helper::<#(#holes,)* #ty>(#build) };))
 }
 
 /// Finds the classified field of a struct with declared text rules in one reduce: the
@@ -1947,14 +2099,15 @@ recursa::ast_node! {
             .iter()
             .find_map(|(_, output)| {
                 output
-                    .contains("reduction . push (Self (")
+                    .contains("reduction . reduce_b ::")
                     .then_some(output)
             })
             .expect("rendered Root node");
         let root = root.split_whitespace().collect::<Vec<_>>().join(" ");
 
+        // The action is simple, so it calls the shared helper that pops with `pop_boxed`.
         assert!(
-            root.contains("unsafe { reduction . pop_boxed () }"),
+            root.contains("unsafe { reduction . reduce_b :: < _ ,"),
             "an arena-boxed stack value must move directly into its allocation: {root}",
         );
         assert!(
