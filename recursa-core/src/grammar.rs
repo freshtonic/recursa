@@ -30,6 +30,7 @@ impl GrammarInfo {
     }
 
     /// Returns the exact grammar-local token-kind cardinality.
+    #[cfg(all(feature = "explorer", feature = "spans"))]
     pub(crate) fn kind_count(&self) -> usize {
         self.kind_names.len()
     }
@@ -90,17 +91,6 @@ impl FollowSet {
             kind_count,
             kinds: Cow::Borrowed(kinds),
             expected: Cow::Borrowed(expected),
-        }
-    }
-
-    /// Builds the owned expected set computed by LR lookahead correction.
-    pub(crate) fn owned(kind_count: u32, kinds: Vec<u64>, expected: Vec<ExpectedAtomId>) -> Self {
-        debug_assert_eq!(kinds.len(), (kind_count as usize).div_ceil(64));
-        debug_assert!(expected.windows(2).all(|pair| pair[0] < pair[1]));
-        Self {
-            kind_count,
-            kinds: Cow::Owned(kinds),
-            expected: Cow::Owned(expected),
         }
     }
 

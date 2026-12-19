@@ -1,8 +1,11 @@
 use std::fmt;
 
+use std::sync::Arc;
+
 use crate::lex::LexDiagnosticCode;
+use crate::lr::lac::DeferredExpected;
 use crate::rejection::RejectionNote;
-use crate::{ExpectedAtomId, FollowSet, GrammarInfo, Input, Span, TokenKind};
+use crate::{ExpectedAtomId, GrammarInfo, Input, Span, TokenKind};
 
 /// A low-level parse failure.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -18,11 +21,48 @@ pub struct ParseError {
     /// Grammar-local found kind, absent at EOF.
     found: Option<TokenKind>,
     /// Symbolic expectations retained in analysis order.
-    expected: Vec<ExpectedAtomId>,
+    expected: Expected,
     /// Message data of the rejection rule that refused the parse, for that kind alone.
     rejection: Option<&'static RejectionNote>,
     /// Static metadata used to render kind and expectation names.
     grammar: &'static GrammarInfo,
+}
+
+/// The symbolic expectations of a parse error.
+///
+/// The table-driven parser's lookahead correction is costly and most rejections are never
+/// rendered, so its set is [`Expected::Deferred`] until [`ParseError::expected`] first reads it.
+/// Equality and `Debug` see the computed atoms either way.
+#[derive(Clone)]
+enum Expected {
+    /// Atoms known when the error was built.
+    Ready(Vec<ExpectedAtomId>),
+    /// Atoms the lookahead correction computes on first read.
+    Deferred(Arc<DeferredExpected>),
+}
+
+impl Expected {
+    /// Returns the atoms, computing a deferred set on first use.
+    fn atoms(&self) -> &[ExpectedAtomId] {
+        match self {
+            Self::Ready(atoms) => atoms,
+            Self::Deferred(deferred) => deferred.atoms(),
+        }
+    }
+}
+
+impl PartialEq for Expected {
+    fn eq(&self, other: &Self) -> bool {
+        self.atoms() == other.atoms()
+    }
+}
+
+impl Eq for Expected {}
+
+impl fmt::Debug for Expected {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.atoms().fmt(formatter)
+    }
 }
 
 /// Classification of a low-level parse failure.
@@ -61,17 +101,19 @@ impl ParseErrorKind {
 }
 
 impl ParseError {
-    /// Builds an unexpected-input error at the current cursor.
-    pub(crate) fn unexpected<A>(input: &Input<'_, A>, expected: &FollowSet) -> Self {
-        Self::unexpected_at(input, expected, 0)
+    /// Builds an unexpected-input error at the cursor with a known expected set.
+    #[cfg(all(test, feature = "explorer", feature = "spans"))]
+    pub(crate) fn unexpected<A>(input: &Input<'_, A>, expected: &crate::FollowSet) -> Self {
+        Self::unexpected_with(input, Expected::Ready(expected.expected().to_vec()), 0)
     }
 
-    /// Builds an unexpected-input error at an arbitrary lookahead distance.
-    pub(crate) fn unexpected_at<A>(
-        input: &Input<'_, A>,
-        expected: &FollowSet,
-        distance: usize,
-    ) -> Self {
+    /// Builds an unexpected-input error whose expected set is computed on first read.
+    pub(crate) fn unexpected_deferred<A>(input: &Input<'_, A>, expected: DeferredExpected) -> Self {
+        Self::unexpected_with(input, Expected::Deferred(Arc::new(expected)), 0)
+    }
+
+    /// Builds an unexpected-input error for the record `distance` ahead of the cursor.
+    fn unexpected_with<A>(input: &Input<'_, A>, expected: Expected, distance: usize) -> Self {
         let (kind, lexical_code, span, anchor, found) = match input.peek(distance) {
             Some(record) if record.kind == input.grammar().lexical_error_kind => {
                 let diagnostic = record.diagnostic;
@@ -103,7 +145,7 @@ impl ParseError {
             span,
             anchor,
             found,
-            expected: expected.expected().to_vec(),
+            expected,
             rejection: None,
             grammar: input.grammar(),
         }
@@ -122,7 +164,7 @@ impl ParseError {
             span,
             anchor: span,
             found,
-            expected: Vec::new(),
+            expected: Expected::Ready(Vec::new()),
             rejection: None,
             grammar: input.grammar(),
         }
@@ -148,7 +190,7 @@ impl ParseError {
             span,
             anchor: span,
             found,
-            expected: Vec::new(),
+            expected: Expected::Ready(Vec::new()),
             rejection: None,
             grammar: input.grammar(),
         }
@@ -171,7 +213,7 @@ impl ParseError {
             span,
             anchor: span,
             found: None,
-            expected: Vec::new(),
+            expected: Expected::Ready(Vec::new()),
             rejection: Some(note),
             grammar: input.grammar(),
         }
@@ -218,6 +260,7 @@ impl ParseError {
     /// Grammar-local display names for the symbolic expectations.
     pub fn expected(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.expected
+            .atoms()
             .iter()
             .filter_map(|atom| self.grammar.atom_name(*atom))
     }

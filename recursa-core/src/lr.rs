@@ -368,7 +368,7 @@ fn merge_extents(extents: &[Span]) -> Option<Span> {
 /// and the root is returned without provenance.
 pub fn run<'input, 'arena, T, A, F>(
     context: &mut ParseContext<'_, 'input, 'arena, A>,
-    tables: &LrTables,
+    tables: &'static LrTables,
     start_state: u32,
     accept_rule: u32,
     reduce: F,
@@ -385,7 +385,7 @@ where
 /// the input cursor is restored and every partial value is dropped.
 fn run_transactional<'input, 'arena, T, A, R>(
     context: &mut ParseContext<'_, 'input, 'arena, A>,
-    tables: &LrTables,
+    tables: &'static LrTables,
     start_state: u32,
     accept_rule: u32,
     mut reduce: R,
@@ -426,7 +426,7 @@ where
 /// acceptance counts as a continuation (see [`lac::ErrorSite::accepts`]).
 fn unexpected_here<A>(
     context: &ParseContext<'_, '_, '_, A>,
-    tables: &LrTables,
+    tables: &'static LrTables,
     start_state: u32,
     accept_rule: u32,
     origin: usize,
@@ -439,8 +439,7 @@ fn unexpected_here<A>(
         failing: context.cursor(),
         accepts,
     };
-    let expected = lac::expected_set(context, tables, site);
-    context.unexpected(&expected)
+    context.unexpected_deferred(lac::DeferredExpected::capture(context, tables, site))
 }
 
 /// The automaton loop proper; `run_transactional` wraps it with the transactional restore.
@@ -460,7 +459,7 @@ fn unexpected_here<A>(
 /// enclosing expression and what follows belongs to whatever encloses it.
 fn drive<'input, 'arena, T, A, R>(
     context: &mut ParseContext<'_, 'input, 'arena, A>,
-    tables: &LrTables,
+    tables: &'static LrTables,
     start_state: u32,
     accept_rule: u32,
     reduce: &mut R,
