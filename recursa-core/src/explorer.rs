@@ -1055,6 +1055,43 @@ impl<'document> Element<'document> {
     }
 }
 
+/// Finds the occurrence cursor of `child`, a value stored directly in `parent`.
+///
+/// Generated `View::child` calls this: it walks the parent's active elements through the
+/// generated Explorer field protocol and matches the child by address, so a view reaches any
+/// child's span without a generated accessor per field. A child behind a `Box` matches by the
+/// address of the boxed value. Returns `None` when `child` is not one of `parent`'s children.
+#[doc(hidden)]
+pub fn child_cursor<'document>(
+    parent: &'document dyn ExplorerNode,
+    cursor: ViewCursor<'document>,
+    child: *const (),
+) -> Option<ViewCursor<'document>> {
+    let node = Node {
+        data: parent.__recursa_explorer_node(cursor),
+    };
+    for element in node.elements() {
+        let field = element.field();
+        for index in 0..field.len() {
+            let Some(value) = field.get(index) else {
+                continue;
+            };
+            let found = std::ptr::addr_eq(value as *const dyn ExplorerNode, child) || {
+                let inner = value.__recursa_explorer_node(ViewCursor::detached()).value;
+                std::ptr::addr_eq(inner as *const dyn ExplorerNode, child)
+            };
+            if found {
+                let mut cursor = cursor.child(element.index).child(index);
+                if let Some(attachment_child) = element.schema.attachment_child {
+                    cursor = cursor.child(attachment_child);
+                }
+                return Some(cursor);
+            }
+        }
+    }
+    None
+}
+
 /// Typed static descriptor for a Node occurrence.
 #[derive(Clone, Copy)]
 pub enum OccurrenceSchema {

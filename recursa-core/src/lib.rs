@@ -60,7 +60,7 @@ pub use output::{ArenaVec1, HasSpan, Vec1};
 pub use parse::{ParseError, ParseErrorKind};
 pub use parsed::{
     ArenaAstFamily, ArenaParse, ArenaParsed, DebugProvenance, ElementMetadata, ElementRole,
-    ElementView, Elements, Node, NodeView, Parse, Parsed, Repeated, RepeatedIter,
+    ElementView, Elements, Node, NodeId, NodeView, Parse, Parsed, Repeated, RepeatedIter,
 };
 pub use pretty::{
     CommentStyle, Pretty, PrettyConfig, PrettyConflict, PrettyConflictKind, PrettyContext,
@@ -103,7 +103,7 @@ pub mod __private {
         NodeData as ExplorerNodeData, NodeSchemaData as ExplorerNodeSchemaData,
         RawLexFn as ExplorerRawLexFn, SampleFn as ExplorerSampleFn,
         TokenSchemaData as ExplorerTokenSchemaData, VariantSchemaData as ExplorerVariantSchemaData,
-        construct_adapter as explorer_adapter,
+        child_cursor as explorer_child_cursor, construct_adapter as explorer_adapter,
         content_token_target as explorer_content_token_target,
         element_schema as explorer_element_schema, field_many as explorer_field_many,
         field_one as explorer_field_one, field_optional as explorer_field_optional,

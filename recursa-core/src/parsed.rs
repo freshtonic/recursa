@@ -97,6 +97,17 @@ impl<F: ArenaAstFamily> ArenaParsed<'_, F> {
         unsafe { self.cell.borrow_dependent().ast.cast::<F>() }
     }
 
+    /// Returns the provenance-bearing view of the arena-backed root.
+    ///
+    /// The view borrows this wrapper, as [`ArenaParsed::ast`] does. A parse without spans gives
+    /// a view whose spans are all `None`.
+    pub fn root<'parsed>(&'parsed self) -> <F::Ast<'parsed> as Node>::View<'parsed>
+    where
+        F::Ast<'parsed>: Node,
+    {
+        self.ast().__view(self.view_cursor())
+    }
+
     /// Projects the captured provenance retained beside the arena-backed root.
     fn view_cursor(&self) -> ViewCursor<'_> {
         ViewCursor {
@@ -1054,6 +1065,33 @@ pub struct ViewCursor<'view> {
     bounds: Option<Span>,
     /// Lexical records and classified trivia retained for opted-in gap views and comments.
     document: Option<&'view RetainedDocument>,
+}
+
+/// The identity of one node occurrence in a parsed document.
+///
+/// A generated `View` returns it from `node_id()`, and views compare and hash by it, so an analysis
+/// can key a map by view. Two views are the same node when they view the same value at the
+/// same parsed occurrence. The identity is valid while the document is borrowed; it is not
+/// stable across parses.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct NodeId {
+    /// Address of the viewed value.
+    value: usize,
+    /// Address of the matching occurrence, zero without provenance.
+    occurrence: usize,
+}
+
+impl NodeId {
+    #[doc(hidden)]
+    /// Builds the identity of `value` at `cursor`.
+    pub fn of<T: ?Sized>(value: &T, cursor: ViewCursor<'_>) -> Self {
+        Self {
+            value: (value as *const T).cast::<()>() as usize,
+            occurrence: cursor
+                .occurrence
+                .map_or(0, |occurrence| std::ptr::from_ref(occurrence) as usize),
+        }
+    }
 }
 
 /// Preserves one absent generated child ordinal in copied Pretty provenance.

@@ -1207,6 +1207,28 @@ pub(super) fn render_root(
     let private_protocol = plan.private_abi.protocol;
     let protocol = format_ident!("protocol_{private_protocol}");
     let grammar_name = &plan.grammar_name;
+    // Generic child access walks the generated Explorer field protocol, so it exists only in a
+    // grammar that generates the Explorer.
+    let view_child = plan.explorer.as_ref().map(|_| {
+        quote! {
+            /// The view of `child`, a value stored directly in this node: a field, the value of
+            /// an optional field, an element of a repeated field, or a boxed field's value.
+            ///
+            /// Returns `None` when `child` is not one of this node's children. The lookup scans
+            /// the node's active elements, so it costs one comparison per child.
+            pub fn child<C: ?Sized>(self, child: &'view C) -> Option<View<'view, C>>
+            where
+                T: #facade::__private::ExplorerNode + Sized,
+            {
+                let cursor = #facade::__private::explorer_child_cursor(
+                    self.value,
+                    self.cursor,
+                    (child as *const C).cast::<()>(),
+                )?;
+                Some(View { value: child, cursor })
+            }
+        }
+    });
     let view_trivia_gaps = (!plan.trivia_kinds.is_empty()).then(|| {
         quote! {
             /// Iterates immutable source gaps retained by the complete parsed document.
@@ -1482,6 +1504,44 @@ pub(super) fn render_root(
         }
 
         impl<T: ?Sized> Copy for View<'_, T> {}
+
+        impl<'view, T: ?Sized> View<'view, T> {
+            /// The viewed value, borrowed for the whole view lifetime.
+            pub fn get(self) -> &'view T {
+                self.value
+            }
+
+            /// The identity of this node occurrence, by which views compare and hash.
+            pub fn node_id(self) -> #facade::NodeId {
+                #facade::NodeId::of(self.value, self.cursor)
+            }
+
+            #view_child
+        }
+
+        impl<T: ?Sized> PartialEq for View<'_, T> {
+            fn eq(&self, other: &Self) -> bool {
+                self.node_id() == other.node_id()
+            }
+        }
+
+        impl<T: ?Sized> Eq for View<'_, T> {}
+
+        impl<T: ?Sized> ::core::hash::Hash for View<'_, T> {
+            fn hash<H: ::core::hash::Hasher>(&self, state: &mut H) {
+                self.node_id().hash(state);
+            }
+        }
+
+        impl<T: ?Sized> ::core::fmt::Debug for View<'_, T> {
+            fn fmt(&self, formatter: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                formatter
+                    .debug_struct("View")
+                    .field("type", &::core::any::type_name::<T>())
+                    .field("span", &self.cursor.span())
+                    .finish()
+            }
+        }
 
         impl<'view, T: ?Sized + #facade::__private::NodeElements> View<'view, T> {
             /// Active grammar elements in authored source order.

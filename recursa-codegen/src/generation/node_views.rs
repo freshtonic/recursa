@@ -302,7 +302,7 @@ pub(super) fn render_accessor(
                     Some(quote! {
                         pub fn #accessor(
                             &self,
-                        ) -> Option<impl #facade::NodeView<Value = #terminal> + 'view>
+                        ) -> Option<<#terminal as #facade::__private::NodeViewFactory>::View<'view>>
                         where
                             #terminal: #facade::__private::NodeViewFactory,
                         {
@@ -322,7 +322,7 @@ pub(super) fn render_accessor(
                     Some(quote! {
                         pub fn #accessor(
                             &self,
-                        ) -> Option<impl #facade::NodeView<Value = #terminal> + 'view>
+                        ) -> Option<<#terminal as #facade::__private::NodeViewFactory>::View<'view>>
                         where
                             #terminal: #facade::__private::NodeViewFactory,
                         {
@@ -343,7 +343,7 @@ pub(super) fn render_accessor(
                     Some(quote! {
                         pub fn #accessor(
                             &self,
-                        ) -> impl #facade::NodeView<Value = #terminal> + 'view
+                        ) -> <#terminal as #facade::__private::NodeViewFactory>::View<'view>
                         where
                             #terminal: #facade::__private::NodeViewFactory,
                         {
