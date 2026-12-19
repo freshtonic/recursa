@@ -59,8 +59,9 @@ pub(crate) use input::Input;
 pub use output::{ArenaVec1, HasSpan, Vec1};
 pub use parse::{ParseError, ParseErrorKind};
 pub use parsed::{
-    ArenaAstFamily, ArenaParse, ArenaParsed, DebugProvenance, ElementMetadata, ElementRole,
+    ArenaAstFamily, ArenaParse, ArenaParsed, AsNode, DebugProvenance, ElementMetadata, ElementRole,
     ElementView, Elements, Node, NodeId, NodeView, Parse, Parsed, Repeated, RepeatedIter,
+    TokenText,
 };
 pub use pretty::{
     CommentStyle, Pretty, PrettyConfig, PrettyConflict, PrettyConflictKind, PrettyContext,

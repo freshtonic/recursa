@@ -595,6 +595,10 @@ fn render_token_impl(
             #kind_method
         }
 
+        impl<'input> #facade::TokenText for #ident<'input> {
+            fn token_text(&self) -> &str { self.text.as_str() }
+        }
+
         impl<'input> #facade::__private::NodeElements for #ident<'input> {}
         impl<'input> #facade::__private::NodeViewFactory for #ident<'input> {
             type View<'view> = #module_anchor::View<'view, #ident<'input>> where Self: 'view;

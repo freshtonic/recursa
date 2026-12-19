@@ -186,6 +186,18 @@ impl<F: ArenaAstFamily> ArenaParsed<'_, F> {
     }
 }
 
+#[cfg(feature = "explorer")]
+impl<F: ArenaAstFamily> ArenaParsed<'_, F> {
+    /// Indexes every value of this parse by address and type, for span and view lookups from
+    /// plain AST references. See [`crate::explorer::NodeIndex`].
+    pub fn node_index<'parsed>(&'parsed self) -> crate::explorer::NodeIndex<'parsed>
+    where
+        F::Ast<'parsed>: crate::explorer::ExplorerNode,
+    {
+        crate::explorer::NodeIndex::new(self.ast(), self.view_cursor())
+    }
+}
+
 #[cfg(feature = "statistics")]
 impl<F: ArenaAstFamily> ArenaParsed<'_, F> {
     /// Reports the total bytes this parse's arena has allocated.
@@ -1065,6 +1077,63 @@ pub struct ViewCursor<'view> {
     bounds: Option<Span>,
     /// Lexical records and classified trivia retained for opted-in gap views and comments.
     document: Option<&'view RetainedDocument>,
+}
+
+/// A content-bearing token: one whose value keeps the text it matched.
+///
+/// Every generated content token implements it, so code that reads tokens generically, such as an
+/// analysis walking an arena AST, can take any token and read its text. Fixed tokens store no
+/// text and do not implement it.
+pub trait TokenText {
+    /// The token's text, exactly as matched or as synthesized.
+    fn token_text(&self) -> &str;
+}
+
+impl<T: TokenText + ?Sized> TokenText for &T {
+    fn token_text(&self) -> &str {
+        (**self).token_text()
+    }
+}
+
+impl<T: TokenText + ?Sized> TokenText for Box<T> {
+    fn token_text(&self) -> &str {
+        (**self).token_text()
+    }
+}
+
+impl<T: TokenText + ?Sized> TokenText for bumpalo::boxed::Box<'_, T> {
+    fn token_text(&self) -> &str {
+        (**self).token_text()
+    }
+}
+
+/// A node, or an arena box holding one.
+///
+/// Arena ASTs box recursive fields, so code that walks them by reference meets both `&Node` and
+/// `&ArenaBox<Node>`. `as_node` reaches the node either way, which lets a generic helper take
+/// any field and match on the node it holds.
+pub trait AsNode {
+    /// The node itself.
+    type Node: ?Sized;
+
+    /// Returns the node, through any arena boxes.
+    fn as_node(&self) -> &Self::Node;
+}
+
+impl<T: NodeElements + ?Sized> AsNode for T {
+    type Node = T;
+
+    fn as_node(&self) -> &T {
+        self
+    }
+}
+
+impl<T: AsNode + ?Sized> AsNode for bumpalo::boxed::Box<'_, T> {
+    type Node = T::Node;
+
+    fn as_node(&self) -> &T::Node {
+        (**self).as_node()
+    }
 }
 
 /// The identity of one node occurrence in a parsed document.
