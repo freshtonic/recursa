@@ -2,10 +2,6 @@
 //!
 //! This facade exports the common runtime contracts and authoring macros.
 //! Grammar-bound lexical and input types are generated in each grammar module.
-//!
-//! The `flat` grammar flag and the Flat AST (`FlatAst`, `FlatPool`, `FlatStorage`, `FlatPretty`
-//! and the `Flat*` traversal types) are experimental and unstable. The Flat AST is not currently
-//! faster than the arena AST, its API may change, and it may be removed.
 
 #[cfg(feature = "arbitrary")]
 pub use recursa_core::__private::arbitrary::Arbitrary;
@@ -13,23 +9,17 @@ pub use recursa_core::__private::arbitrary::Arbitrary;
 pub use recursa_core::SampleMode;
 #[cfg(feature = "explorer")]
 pub use recursa_core::explorer;
-pub use recursa_core::flat_owner::{FlatPool, FlatStorage};
-pub use recursa_core::flat_pretty::FlatPretty;
-pub use recursa_core::flat_visit::{
-    FlatChildren, FlatVisitor, OpaqueRef, OpaqueTable, PostOrderViolation, check_post_order_pair,
-    walk,
-};
 #[cfg(all(feature = "explorer", feature = "spans"))]
 pub use recursa_core::framing;
 pub use recursa_core::{
-    ArenaAstFamily, ArenaBox, ArenaParse, ArenaParsed, ArenaVec, ArenaVec1, CommentStyle,
-    Configuration, DebugProvenance, ElementMetadata, ElementRole, ElementView, Elements, FlatNode,
-    Handle, HasSpan, List, List1, ListItem, Node, NodeView, OffsetOverflow, Parse, ParseError,
-    ParseErrorKind, Parsed, Pretty, PrettyConfig, PrettyConflict, PrettyConflictKind,
-    PrettyContext, PrettySink, Refusal, Rejection, RejectionKey, RejectionNote, RejectionPair,
-    RejectionRule, Repeated, RepeatedIter, Requirement, RequirementNote, RequirementScan, Requires,
-    SideTable, SourceMap, SourceMapEntry, Span, Text, TotalVisitor, TotalVisitorMut, Vec1, Visit,
-    VisitBreak, VisitMut, Visitor, VisitorMut,
+    ArenaAstFamily, ArenaBox, ArenaParse, ArenaParsed, ArenaVec, ArenaVec1, AsNode, CommentStyle,
+    Configuration, DebugProvenance, ElementMetadata, ElementRole, ElementView, Elements, HasSpan,
+    Node, NodeId, NodeView, OffsetOverflow, Parse, ParseError, ParseErrorKind, Parsed, Pretty,
+    PrettyConfig, PrettyConflict, PrettyConflictKind, PrettyContext, PrettySink, Refusal,
+    Rejection, RejectionKey, RejectionNote, RejectionPair, RejectionRule, Repeated, RepeatedIter,
+    Requirement, RequirementNote, RequirementScan, Requires, SourceMap, SourceMapEntry, Span,
+    TokenText, TotalVisitor, TotalVisitorMut, Vec1, Visit, VisitBreak, VisitMut, Visitor,
+    VisitorMut,
 };
 pub use recursa_macros::{Node, TotalVisitor, TotalVisitorMut, ast_node, grammar, tokens};
 

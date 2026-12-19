@@ -559,9 +559,8 @@ fn input_accessors() -> proc_macro2::TokenStream {
 /// Renders the closed generated-code lint policy as one outer attribute.
 ///
 /// Every entry is a lint a downstream crate cannot act on, because the code it fires against is
-/// generated and nobody edits it. `clippy::match_like_matches_macro` is one: the flat traversal
-/// splits its wide `NodeRef` match into leaf helpers of bounded width, and a leaf whose
-/// applications all have no children is exactly the `Pat => true, _ => false` shape the lint
+/// generated and nobody edits it. `clippy::match_like_matches_macro` is one: a generated match
+/// whose arms all answer the same boolean is exactly the `Pat => true, _ => false` shape the lint
 /// rewrites to `matches!`.
 fn generated_lint_policy() -> proc_macro2::TokenStream {
     quote! {
@@ -1207,6 +1206,28 @@ pub(super) fn render_root(
     let private_protocol = plan.private_abi.protocol;
     let protocol = format_ident!("protocol_{private_protocol}");
     let grammar_name = &plan.grammar_name;
+    // Generic child access walks the generated Explorer field protocol, so it exists only in a
+    // grammar that generates the Explorer.
+    let view_child = plan.explorer.as_ref().map(|_| {
+        quote! {
+            /// The view of `child`, a value stored directly in this node: a field, the value of
+            /// an optional field, an element of a repeated field, or a boxed field's value.
+            ///
+            /// Returns `None` when `child` is not one of this node's children. The lookup scans
+            /// the node's active elements, so it costs one comparison per child.
+            pub fn child_view<C: ?Sized>(self, child: &'view C) -> Option<View<'view, C>>
+            where
+                T: #facade::__private::ExplorerNode + Sized,
+            {
+                let cursor = #facade::__private::explorer_child_cursor(
+                    self.value,
+                    self.cursor,
+                    (child as *const C).cast::<()>(),
+                )?;
+                Some(View { value: child, cursor })
+            }
+        }
+    });
     let view_trivia_gaps = (!plan.trivia_kinds.is_empty()).then(|| {
         quote! {
             /// Iterates immutable source gaps retained by the complete parsed document.
@@ -1283,9 +1304,13 @@ pub(super) fn render_root(
     } = render_trivia_root_fragments(plan, facade);
     let visit_events = render_visit_events(plan);
     let configurations = render_configurations(plan);
-    let flat_owner = render_flat_owner(plan)?;
-    let flat_traversal = render_flat_traversal(plan)?;
-    let flat_requires = render_flat_requires(plan)?;
+    // Element metadata lives at the root, where the parser's provenance views and the Explorer
+    // schema both read the same tables.
+    let element_metadata = plan
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(node_index, node)| render_metadata(plan, node, node_index));
     let explorer_schema = plan
         .explorer
         .as_ref()
@@ -1475,6 +1500,44 @@ pub(super) fn render_root(
         }
 
         impl<T: ?Sized> Copy for View<'_, T> {}
+
+        impl<'view, T: ?Sized> View<'view, T> {
+            /// The viewed value, borrowed for the whole view lifetime.
+            pub fn node_value(self) -> &'view T {
+                self.value
+            }
+
+            /// The identity of this node occurrence, by which views compare and hash.
+            pub fn node_id(self) -> #facade::NodeId {
+                #facade::NodeId::of(self.value, self.cursor)
+            }
+
+            #view_child
+        }
+
+        impl<T: ?Sized> PartialEq for View<'_, T> {
+            fn eq(&self, other: &Self) -> bool {
+                self.node_id() == other.node_id()
+            }
+        }
+
+        impl<T: ?Sized> Eq for View<'_, T> {}
+
+        impl<T: ?Sized> ::core::hash::Hash for View<'_, T> {
+            fn hash<H: ::core::hash::Hasher>(&self, state: &mut H) {
+                self.node_id().hash(state);
+            }
+        }
+
+        impl<T: ?Sized> ::core::fmt::Debug for View<'_, T> {
+            fn fmt(&self, formatter: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                formatter
+                    .debug_struct("View")
+                    .field("type", &::core::any::type_name::<T>())
+                    .field("span", &self.cursor.span())
+                    .finish()
+            }
+        }
 
         impl<'view, T: ?Sized + #facade::__private::NodeElements> View<'view, T> {
             /// Active grammar elements in authored source order.
@@ -1925,9 +1988,7 @@ pub(super) fn render_root(
         #arbitrary_seed_module
         #visit_events
         #configurations
-        #flat_owner
-        #flat_traversal
-        #flat_requires
+        #(#element_metadata)*
         #explorer_schema
         #explorer_lex
 
@@ -2083,10 +2144,8 @@ pub(super) fn render_node(
             #without_spans_entry_point
         }
     };
-    let flat_items = render_node_flat_items(plan, node)?;
-    let metadata = render_metadata(plan, node, node_index);
     let accessors = render_accessors(plan, node);
-    let span_elements = render_span_elements(node, node_index);
+    let span_elements = render_span_elements(plan, node, node_index);
     let parse_implementations = node
         .parse_applications
         .iter()
@@ -2146,11 +2205,8 @@ pub(super) fn render_node(
 
         #concrete_declaration
 
-        #flat_items
 
         #(#token_bindings)*
-
-        #metadata
 
         #view_accessors
 

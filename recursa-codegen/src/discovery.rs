@@ -110,9 +110,8 @@ pub(crate) struct DiscoveredModuleTree {
 
 /// Reports whether every module segment and the declaration itself are public.
 ///
-/// A generated capability that must name a declaration from the grammar root, and a
-/// `#[flat(pool)]` declaration whose pool field the Flat AST owner names, are both admissible
-/// only when this returns true.
+/// A generated capability that must name a declaration from the grammar root is admissible only
+/// when this returns true.
 pub(crate) fn publicly_reachable(
     tree: &DiscoveredModuleTree,
     module: ModuleId,

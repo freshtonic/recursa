@@ -97,6 +97,17 @@ impl<F: ArenaAstFamily> ArenaParsed<'_, F> {
         unsafe { self.cell.borrow_dependent().ast.cast::<F>() }
     }
 
+    /// Returns the provenance-bearing view of the arena-backed root.
+    ///
+    /// The view borrows this wrapper, as [`ArenaParsed::ast`] does. A parse without spans gives
+    /// a view whose spans are all `None`.
+    pub fn root<'parsed>(&'parsed self) -> <F::Ast<'parsed> as Node>::View<'parsed>
+    where
+        F::Ast<'parsed>: Node,
+    {
+        self.ast().__view(self.view_cursor())
+    }
+
     /// Projects the captured provenance retained beside the arena-backed root.
     fn view_cursor(&self) -> ViewCursor<'_> {
         ViewCursor {
@@ -172,6 +183,18 @@ impl<F: ArenaAstFamily> ArenaParsed<'_, F> {
     /// Exposes the typed root and occurrence cursor to the erased Explorer ABI.
     pub(crate) fn explorer_parts(&self) -> (&F::Ast<'_>, ViewCursor<'_>) {
         (self.ast(), self.view_cursor())
+    }
+}
+
+#[cfg(feature = "explorer")]
+impl<F: ArenaAstFamily> ArenaParsed<'_, F> {
+    /// Indexes every value of this parse by address and type, for span and view lookups from
+    /// plain AST references. See [`crate::explorer::NodeIndex`].
+    pub fn node_index<'parsed>(&'parsed self) -> crate::explorer::NodeIndex<'parsed>
+    where
+        F::Ast<'parsed>: crate::explorer::ExplorerNode,
+    {
+        crate::explorer::NodeIndex::new(self.ast(), self.view_cursor())
     }
 }
 
@@ -1056,6 +1079,90 @@ pub struct ViewCursor<'view> {
     document: Option<&'view RetainedDocument>,
 }
 
+/// A content-bearing token: one whose value keeps the text it matched.
+///
+/// Every generated content token implements it, so code that reads tokens generically, such as an
+/// analysis walking an arena AST, can take any token and read its text. Fixed tokens store no
+/// text and do not implement it.
+pub trait TokenText {
+    /// The token's text, exactly as matched or as synthesized.
+    fn token_text(&self) -> &str;
+}
+
+impl<T: TokenText + ?Sized> TokenText for &T {
+    fn token_text(&self) -> &str {
+        (**self).token_text()
+    }
+}
+
+impl<T: TokenText + ?Sized> TokenText for Box<T> {
+    fn token_text(&self) -> &str {
+        (**self).token_text()
+    }
+}
+
+impl<T: TokenText + ?Sized> TokenText for bumpalo::boxed::Box<'_, T> {
+    fn token_text(&self) -> &str {
+        (**self).token_text()
+    }
+}
+
+/// A node, or an arena box holding one.
+///
+/// Arena ASTs box recursive fields, so code that walks them by reference meets both `&Node` and
+/// `&ArenaBox<Node>`. `as_node` reaches the node either way, which lets a generic helper take
+/// any field and match on the node it holds.
+pub trait AsNode {
+    /// The node itself.
+    type Node: ?Sized;
+
+    /// Returns the node, through any arena boxes.
+    fn as_node(&self) -> &Self::Node;
+}
+
+impl<T: NodeElements + ?Sized> AsNode for T {
+    type Node = T;
+
+    fn as_node(&self) -> &T {
+        self
+    }
+}
+
+impl<T: AsNode + ?Sized> AsNode for bumpalo::boxed::Box<'_, T> {
+    type Node = T::Node;
+
+    fn as_node(&self) -> &T::Node {
+        (**self).as_node()
+    }
+}
+
+/// The identity of one node occurrence in a parsed document.
+///
+/// A generated `View` returns it from `node_id()`, and views compare and hash by it, so an analysis
+/// can key a map by view. Two views are the same node when they view the same value at the
+/// same parsed occurrence. The identity is valid while the document is borrowed; it is not
+/// stable across parses.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct NodeId {
+    /// Address of the viewed value.
+    value: usize,
+    /// Address of the matching occurrence, zero without provenance.
+    occurrence: usize,
+}
+
+impl NodeId {
+    #[doc(hidden)]
+    /// Builds the identity of `value` at `cursor`.
+    pub fn of<T: ?Sized>(value: &T, cursor: ViewCursor<'_>) -> Self {
+        Self {
+            value: (value as *const T).cast::<()>() as usize,
+            occurrence: cursor
+                .occurrence
+                .map_or(0, |occurrence| std::ptr::from_ref(occurrence) as usize),
+        }
+    }
+}
+
 /// Preserves one absent generated child ordinal in copied Pretty provenance.
 fn empty_pretty_provenance() -> crate::pretty::PrettyProvenance {
     crate::pretty::PrettyProvenance::new(None, None, Box::new([]), Box::new([]))
@@ -1242,14 +1349,6 @@ impl<'input> ContentText<'input> {
             .map(|text| Self(ContentTextStorage::Matched(text)))
     }
 
-    /// Reports whether the text owns its bytes instead of borrowing the input.
-    ///
-    /// The Flat AST text pool counts owned texts so that it can release a pool of borrowed texts
-    /// without walking every entry for drop glue ([`crate::flat::TextPool`]).
-    pub(crate) fn is_owned(&self) -> bool {
-        matches!(self.0, ContentTextStorage::Owned(_))
-    }
-
     /// Borrows the token text independently of its storage mode.
     pub fn as_str(&self) -> &str {
         match &self.0 {
@@ -1328,24 +1427,12 @@ pub(crate) enum CaptureRequest {
     Spanned,
     /// Suppress every optional and mandatory provenance capture.
     WithoutSpans,
-    /// Request one span per flat Node: the LR loop tracks token extents and never collects
-    /// occurrence provenance, which is what `docs/adr/0008-keep-flat-asts-semantic-only.md`
-    /// requires of a flat parse.
-    FlatSpans,
 }
 
 impl CaptureRequest {
     /// Reports whether this build and entry point permit span retention of any kind.
     const fn permits_spans(self) -> bool {
         cfg!(feature = "spans") && !matches!(self, Self::WithoutSpans)
-    }
-
-    /// Reports whether the LR loop keeps an extent stack for this request.
-    ///
-    /// Only flat construction asks for extents, and it never asks for provenance, so the two are
-    /// mutually exclusive by construction.
-    const fn tracks_extents(self) -> bool {
-        matches!(self, Self::FlatSpans) && cfg!(feature = "spans")
     }
 }
 
@@ -1356,9 +1443,7 @@ impl CapturePolicy {
             return false;
         }
         match (self, request) {
-            // A flat parse retains spans on its own Nodes and never an occurrence tree, so no
-            // grammar policy makes it capture provenance.
-            (Self::Off, _) | (_, CaptureRequest::FlatSpans) => false,
+            (Self::Off, _) => false,
             (Self::Optional, CaptureRequest::Spanned) | (Self::Mandatory, _) => true,
             (Self::Optional, CaptureRequest::WithoutSpans) => false,
         }
@@ -1619,7 +1704,7 @@ impl<'context, 'input, 'arena, A> ParseContext<'context, 'input, 'arena, A> {
 
     /// Reports whether the LR loop keeps the extent stack for this parse.
     pub(crate) fn keeps_extents(&self) -> bool {
-        self.request.tracks_extents() || (self.extents_demanded && cfg!(feature = "spans"))
+        self.extents_demanded && cfg!(feature = "spans")
     }
 
     /// Reports a set of repetition items that a declared rejection rule refuses.
@@ -1677,30 +1762,8 @@ impl<'context, 'input, 'arena, A> ParseContext<'context, 'input, 'arena, A> {
     }
 
     /// Reports whether this invocation needs an occurrence stack, including mandatory sites.
-    ///
-    /// A flat parse never needs one, not even for a mandatory site: flat construction has no
-    /// occurrence sites to fill, so the request's extent tracking replaces provenance entirely.
     pub(crate) fn captures_provenance(&self, has_mandatory_sites: bool) -> bool {
-        !self.request.tracks_extents()
-            && self.request.permits_spans()
-            && (self.captures() || has_mandatory_sites)
-    }
-
-    /// Reports whether the LR loop tracks one source extent per state-stack frame.
-    ///
-    /// Generated flat construction reads it to decide whether its stores keep a span per Node.
-    pub fn tracks_extents(&self) -> bool {
-        self.request.tracks_extents()
-    }
-
-    /// Returns the number of token records from the cursor to the end of the lexed input.
-    ///
-    /// Generated flat construction reads it once, before the automaton runs, to pre-size every
-    /// store of the Flat AST from measured per-token multipliers. It is an upper bound on the
-    /// tokens this parse can consume, because a parse never reads past the end of its window, and
-    /// it is zero at EOF. It is a sizing hint only: a store that runs past its reservation grows.
-    pub fn remaining_tokens(&self) -> usize {
-        self.input.remaining_tokens()
+        self.request.permits_spans() && (self.captures() || has_mandatory_sites)
     }
 
     /// Reports whether one resolved fold policy retains its own span for this parse.
@@ -2030,56 +2093,6 @@ where
     parse_arena_with_request_and_follow::<T, A>(input, CaptureRequest::Spanned, follow)
 }
 
-/// Runs one generated flat construction transactionally over the same tables nested parsing uses.
-///
-/// This is the entry-point half of `Type::parse_flat`: generated code owns the automaton call and
-/// its Flat AST stores, and this function owns everything that does not depend on the grammar's
-/// own types. It checks that the input belongs to `grammar`, checkpoints the cursor, binds a
-/// context whose request tracks token extents when `spans` asks for them and this build has the
-/// `spans` feature, and restores the cursor when `drive` fails.
-///
-/// The context never collects occurrence provenance, whatever the grammar's capture policy or
-/// mandatory sites say ([`ParseContext::captures_provenance`]), because a Flat AST has no
-/// occurrence tree to fill. `drive` learns whether spans are retained from
-/// [`ParseContext::tracks_extents`], so a build without the `spans` feature costs nothing.
-///
-/// The FOLLOW is the empty table-driven root set, exactly as [`GeneratedParse::root_follow`]
-/// returns for the nested path, so prefix acceptance is identical.
-#[doc(hidden)]
-pub fn parse_flat_with<'input, A, R>(
-    input: &mut Input<'input, A>,
-    grammar: &'static GrammarInfo,
-    spans: bool,
-    drive: impl FnOnce(&mut ParseContext<'_, 'input, '_, A>) -> Result<R, ParseError>,
-) -> Result<R, ParseError> {
-    if !std::ptr::eq(input.grammar(), grammar) {
-        return Err(ParseError::grammar_mismatch(input));
-    }
-    let request = if spans {
-        CaptureRequest::FlatSpans
-    } else {
-        CaptureRequest::WithoutSpans
-    };
-    let checkpoint = input.cursor();
-    // A flat parse retains no provenance, so this arena stays empty; the context still needs one
-    // because every table parse shares the same context type.
-    let arena = Bump::new();
-    let mut context = ParseContext::new(
-        input,
-        crate::__private::empty_follow(),
-        CapturePolicy::Off,
-        request,
-        &arena,
-    );
-    match drive(&mut context) {
-        Ok(result) => Ok(result),
-        Err(error) => {
-            input.restore(checkpoint);
-            Err(error)
-        }
-    }
-}
-
 /// Runs a root parser transactionally under one capture request.
 fn parse_with_request<'input, T, A>(
     input: &mut Input<'input, A>,
@@ -2157,15 +2170,6 @@ pub(crate) fn test_context_spanned<'input, A, R>(
     operation: impl FnOnce(&mut ParseContext<'_, 'input, '_, A>) -> R,
 ) -> R {
     test_context_with_request(input, CaptureRequest::Spanned, operation)
-}
-
-/// Binds a root-style [`ParseContext`] that tracks extents, as `parse_flat` does.
-#[cfg(all(test, feature = "spans"))]
-pub(crate) fn test_context_flat<'input, A, R>(
-    input: &mut Input<'input, A>,
-    operation: impl FnOnce(&mut ParseContext<'_, 'input, '_, A>) -> R,
-) -> R {
-    test_context_with_request(input, CaptureRequest::FlatSpans, operation)
 }
 
 /// Binds a root-style [`ParseContext`] under an optional policy and the given request.

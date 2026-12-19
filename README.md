@@ -157,6 +157,25 @@ variant. The result is transactional: either every island remains a strict
 island's strict diagnostics. See the
 [document-framing contract](docs/document-framing.md).
 
+A spanned parse exposes its root as a generated `View<'view, T>`: a `Copy`
+pair of the value and its occurrence in the parse. A view reports its span and
+elements, and its field accessors return the concrete `View` of each child, so
+views can be stored, passed and named like any other type. `view.node_value()` borrows
+the value for the whole view lifetime. Views compare and hash by
+`view.node_id()`, a `NodeId` that names one node occurrence, so an analysis can key
+side tables by view. In a grammar generated with the `explorer` capability,
+`view.child_view(&value)` turns any child value reached by matching on `view.node_value()`
+into that child's view, without a named accessor:
+
+```rust,ignore
+fn walk(expr: View<'_, Expr<'_>>) {
+    match expr.node_value() {
+        Expr::Not(inner) => walk(expr.child_view(&**inner).expect("a child of expr")),
+        _ => {}
+    }
+}
+```
+
 Run both compiled examples from a checkout:
 
 ```console

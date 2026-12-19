@@ -8,16 +8,14 @@ const FIXTURE: &str = "tests/fixtures/generation/rejections";
 
 /// The AST storage the scaffolded grammar declares.
 ///
-/// One grammar template serves all three, because all three run one rule table through one walk
-/// and must therefore accept and reject exactly the same sources.
+/// One grammar template serves both, because both run one rule table through one walk and must
+/// therefore accept and reject exactly the same sources.
 #[derive(Clone, Copy)]
 enum Ast {
     /// Ordinary nested storage: a parse returns `Parsed<Unique>`.
     Value,
     /// `arena_ast`: a parse returns `ArenaParsed`.
     Arena,
-    /// `flat`: a parse returns `FlatAst`, whose Nodes live in the pools.
-    Flat,
 }
 
 /// Every line the fixture prints, whichever storage it holds and whatever it samples.
@@ -232,19 +230,6 @@ fn an_arena_parse_rejects_what_a_value_parse_rejects_with_the_same_note_and_span
     assert_eq!(reported(&output), expected);
 }
 
-#[test]
-fn a_flat_parse_rejects_what_an_arena_parse_rejects_with_the_same_note_and_span() {
-    let package = scaffold_fixture(Ast::Flat);
-    let output = run_fixture(&package, Ast::Flat, &["since-pg18"]);
-
-    // The flat action reads each item's variant out of its pool and reports the extent of the
-    // element symbol the step consumed, which is the extent the nested action reports. Every
-    // line therefore matches, span included.
-    let mut expected = REJECTED_BY_PG18.to_vec();
-    expected.extend(NOT_SAMPLED);
-    assert_eq!(reported(&output), expected);
-}
-
 /// Returns the lines the fixture printed, or fails with everything it wrote.
 fn reported(output: &Output) -> Vec<&str> {
     assert!(
@@ -278,7 +263,6 @@ fn scaffold_fixture(ast: Ast) -> TempDir {
             match ast {
                 Ast::Value => "",
                 Ast::Arena => "arena_ast,",
-                Ast::Flat => "flat,",
             },
         );
     fs::write(package.path().join("src/grammar.rs"), grammar)
@@ -312,7 +296,6 @@ fn run_fixture(package: &TempDir, ast: Ast, features: &[&str]) -> Output {
     match ast {
         Ast::Value => {}
         Ast::Arena => selected.push("arena-ast"),
-        Ast::Flat => selected.push("flat-ast"),
     }
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut command = Command::new(cargo);

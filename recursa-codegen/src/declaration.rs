@@ -209,9 +209,9 @@ fn prepare_emitted_item(item: &mut Item, cfg: &CargoCfgSnapshot) {
 ///
 /// `pratt` and `greedy` are removed authoring surfaces the list still consumes, so that the
 /// source-aware migration diagnostic reaches the author instead of Rust's unknown-attribute
-/// error (`docs/declared-precedence.md`). `flat` selects Flat AST storage for the declaration and
-/// is likewise consumed here, because it never reaches rustc
-/// (`docs/flat-ast-design.md`). `reject` and `classify` are consumed here too, and they are the
+/// error (`docs/declared-precedence.md`). `flat` is consumed for the same reason: it selected
+/// storage of the removed Flat AST, and its migration diagnostic must win. `reject` and
+/// `classify` are consumed here too, and they are the
 /// consumed attributes that leave something behind: one generated documentation line stating the
 /// declaration's rejection rules and its classifications (`docs/declared-rejections.md`).
 fn configure_emitted_attributes(attrs: &mut Vec<Attribute>, cfg: &CargoCfgSnapshot) -> bool {
@@ -1052,7 +1052,7 @@ mod tests {
                     pub enum Bound {
                         First,
                         Last,
-                        #[validate(crate::check_many, flat = crate::check_many_flat)]
+                        #[validate(crate::check_many)]
                         Many(Name),
                     }
                 }"#,

@@ -108,5 +108,5 @@ jobs:
         uses: dtolnay/rust-toolchain@nightly
         with:
           components: miri
-      - name: Run the Flat AST storage tests under Miri
-        run: "cargo +nightly miri test -p recursa-core flat:: --locked"
+      - name: Run the LR value stack tests under Miri
+        run: "cargo +nightly miri test -p recursa-core lr::value_stack:: --locked"

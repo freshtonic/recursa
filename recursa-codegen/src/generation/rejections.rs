@@ -85,27 +85,6 @@ enum ClassifiedTerminal {
     Projected(Box<Projection>),
 }
 
-impl ClassifiedTerminal {
-    /// Reports whether reading the text through this terminal reads the flat pool of `node`.
-    fn reads_pool(&self, node: NodeId) -> bool {
-        match self {
-            Self::Content => false,
-            Self::Wrapper { node: wrapper, .. } => *wrapper == node,
-            Self::ProjectingWrapper {
-                node: wrapper,
-                variants,
-            } => {
-                *wrapper == node
-                    || variants.iter().any(|variant| match variant {
-                        WrappedText::Token(_) => false,
-                        WrappedText::Projected { projection, .. } => projection.reads_pool(node),
-                    })
-            }
-            Self::Projected(projection) => projection.reads_pool(node),
-        }
-    }
-}
-
 /// One variant of a [`ClassifiedTerminal::ProjectingWrapper`].
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 enum WrappedText {
@@ -131,16 +110,6 @@ struct Projection {
     /// The consumer's spelling function, as written, which makes one text of the texts of the
     /// paths. A projection of one path without it reads the text of that path.
     spell: Option<String>,
-}
-
-impl Projection {
-    /// Reports whether reading the text through this projection reads the flat pool of `node`.
-    fn reads_pool(&self, node: NodeId) -> bool {
-        self.node == node
-            || self.paths.iter().any(|path| {
-                path.steps.iter().any(|(_, step)| *step == node) || path.terminal.reads_pool(node)
-            })
-    }
 }
 
 /// One projected field path of a [`Projection`].
@@ -252,24 +221,6 @@ impl RejectionPlan {
     /// Returns the text rules of one struct, which the struct runs when it is reduced.
     pub(super) fn struct_rules(&self, node: NodeId) -> Option<&NodeRejections> {
         self.nodes.get(&node).filter(|rules| rules.on_struct)
-    }
-
-    /// Reports whether any enum classifies a variant, so a flat parse reads the text pool.
-    pub(super) fn reads_texts(&self) -> bool {
-        self.nodes
-            .values()
-            .any(|node| !node.classifications.is_empty())
-    }
-
-    /// Reports whether a flat list check reads the pool of `node`: the enum with the rules, the
-    /// payload of a classified variant, or the token wrapper of a classified field.
-    pub(super) fn reads_pool(&self, node: NodeId) -> bool {
-        self.nodes.contains_key(&node)
-            || self.nodes.values().any(|rules| {
-                rules.classifications.iter().any(|classification| {
-                    classification.payload == node || classification.terminal.reads_pool(node)
-                })
-            })
     }
 }
 
@@ -905,7 +856,7 @@ pub(super) fn render_rule_table(
 
 /// Renders the key of one classified item from its raw identifier text.
 ///
-/// `raw` is an `Option<&str>`: the source text of the identifier, or `None` when a flat result
+/// `raw` is an `Option<&str>`: the source text of the identifier, or `None` when the result
 /// lacks it. The consumer's fold function turns it into the folded text, and the item counts as
 /// the label its folded text maps to. An item whose text no declaration names keeps its own
 /// variant as its class and has no text index.
@@ -1309,258 +1260,14 @@ pub(super) fn render_key_function(
     })
 }
 
-/// Reads one pooled flat value during a list check: the handle expression and the Node it names.
-pub(super) type FlatPoolRead<'a> =
-    &'a dyn Fn(NodeId, proc_macro2::TokenStream) -> Result<proc_macro2::TokenStream, String>;
-
-/// Renders the flat key computation of one list check as a closure over `builder`.
-///
-/// A flat item is a handle into a pool, so a classified item reads its payload out of that
-/// payload's pool, its identifier out of the wrapper's pool, and the identifier's text out of
-/// the text pool. Nothing is materialized.
-pub(super) fn render_flat_key_closure(
-    plan: &EmissionPlan,
-    node: &NodeParsePlan,
-    flat_ty: &Type,
-    flat_path: &proc_macro2::TokenStream,
-    read_pool: FlatPoolRead<'_>,
-    flat_path_of: &dyn Fn(NodeId) -> Result<proc_macro2::TokenStream, String>,
-) -> Result<proc_macro2::TokenStream, String> {
-    let facade = &plan.facade;
-    let NodeBodyPlan::Enum { variants } = &node.body else {
-        return Ok(quote!());
-    };
-    let rejections = plan.rejections.rules(node.node);
-    let mut arms = Vec::new();
-    for (index, variant) in variants.iter().enumerate() {
-        let tag = u32::try_from(index).unwrap_or(u32::MAX);
-        let variant_ident = &variant.ident;
-        let classification = rejections.and_then(|rejections| {
-            rejections
-                .classifications
-                .iter()
-                .find(|classification| classification.variant == tag)
-                .map(|classification| (rejections, classification))
-        });
-        if let Some((rejections, classification)) = classification {
-            let payload = read_pool(classification.payload, quote!(*__recursa_payload))?;
-            let field = format_ident!("{}", classification.field);
-            let text = render_flat_field_text(
-                classification,
-                quote!(__recursa_struct.#field),
-                read_pool,
-                flat_path_of,
-            )?;
-            let key = render_classified_key(facade, classification, &rejections.texts, text)?;
-            arms.push(quote! {
-                #flat_path::#variant_ident(__recursa_payload) => {
-                    let __recursa_struct = #payload;
-                    #key
-                }
-            });
-            continue;
-        }
-        let pattern = match variant.style {
-            ResolvedFieldStyle::Named => quote!(#flat_path::#variant_ident { .. }),
-            ResolvedFieldStyle::Unnamed => quote!(#flat_path::#variant_ident(..)),
-            ResolvedFieldStyle::Unit => quote!(#flat_path::#variant_ident),
-        };
-        arms.push(quote!(#pattern => #facade::RejectionKey::plain(#tag),));
-    }
-    Ok(quote! {
-        |__recursa_value: &#flat_ty| -> #facade::RejectionKey {
-            match __recursa_value { #(#arms)* }
-        }
-    })
-}
-
-/// Renders the source text of a classified flat field.
-///
-/// `handle` is the field's flat value: a text handle for a content token, or a handle into the
-/// wrapper's pool. A flat field holds no `boxed!` layer.
-fn render_flat_field_text(
-    classification: &Classification,
-    handle: proc_macro2::TokenStream,
-    read_pool: FlatPoolRead<'_>,
-    flat_path_of: &dyn Fn(NodeId) -> Result<proc_macro2::TokenStream, String>,
-) -> Result<RenderedText, String> {
-    render_flat_terminal_text(&classification.terminal, handle, read_pool, flat_path_of, 0)
-}
-
-/// Renders the text of one flat field from its flat value, through `terminal`.
-///
-/// A projected struct is read out of its pool, then each struct its path passes through, so
-/// nothing is materialized. `depth` numbers the bindings, as it does for a nested text.
-fn render_flat_terminal_text(
-    terminal: &ClassifiedTerminal,
-    handle: proc_macro2::TokenStream,
-    read_pool: FlatPoolRead<'_>,
-    flat_path_of: &dyn Fn(NodeId) -> Result<proc_macro2::TokenStream, String>,
-    depth: usize,
-) -> Result<RenderedText, String> {
-    let token_text = |token: proc_macro2::TokenStream| {
-        quote! {
-            builder
-                .texts()
-                .get(#token)
-                .map(|__recursa_text| __recursa_text.as_str())
-        }
-    };
-    Ok(match terminal {
-        ClassifiedTerminal::Content => RenderedText::Borrowed(token_text(handle)),
-        ClassifiedTerminal::Wrapper {
-            node: wrapper,
-            variants: wrapped,
-        } => {
-            let wrapper_value = read_pool(*wrapper, handle)?;
-            let wrapper_path = flat_path_of(*wrapper)?;
-            let arms = wrapped.iter().map(|variant| {
-                let variant = format_ident!("{variant}");
-                quote! {
-                    #wrapper_path::#variant(__recursa_token) => builder
-                        .texts()
-                        .get(*__recursa_token)
-                        .map(|__recursa_text| __recursa_text.as_str()),
-                }
-            });
-            RenderedText::Borrowed(quote!(match #wrapper_value { #(#arms)* }))
-        }
-        ClassifiedTerminal::ProjectingWrapper {
-            node: wrapper,
-            variants,
-        } => {
-            let wrapper_value = read_pool(*wrapper, handle)?;
-            let wrapper_path = flat_path_of(*wrapper)?;
-            let binding = format_ident!("__recursa_projected_{depth}");
-            let mut arms = Vec::new();
-            for wrapped in variants {
-                arms.push(match wrapped {
-                    WrappedText::Token(variant) => (
-                        format_ident!("{variant}"),
-                        quote!(__recursa_token),
-                        RenderedText::Borrowed(token_text(quote!(*__recursa_token))),
-                    ),
-                    WrappedText::Projected {
-                        variant,
-                        projection,
-                    } => {
-                        let value = read_pool(projection.node, quote!(*#binding))?;
-                        let text = render_flat_projection_text(
-                            projection,
-                            &binding,
-                            read_pool,
-                            flat_path_of,
-                            depth + 1,
-                        )?;
-                        (
-                            format_ident!("{variant}"),
-                            quote!(#binding),
-                            text.wrap(|text| quote!({ let #binding = #value; #text })),
-                        )
-                    }
-                });
-            }
-            let owned = arms.iter().any(|(_, _, text)| text.is_owned());
-            let arms = arms.into_iter().map(|(variant, binding, text)| {
-                let text = if owned {
-                    text.into_owned()
-                } else {
-                    text.tokens()
-                };
-                quote!(#wrapper_path::#variant(#binding) => #text,)
-            });
-            let rendered = quote!(match #wrapper_value { #(#arms)* });
-            if owned {
-                RenderedText::Owned(rendered)
-            } else {
-                RenderedText::Borrowed(rendered)
-            }
-        }
-        ClassifiedTerminal::Projected(projection) => {
-            let binding = format_ident!("__recursa_projected_{depth}");
-            let value = read_pool(projection.node, handle)?;
-            let text = render_flat_projection_text(
-                projection,
-                &binding,
-                read_pool,
-                flat_path_of,
-                depth + 1,
-            )?;
-            text.wrap(|text| quote!({ let #binding = #value; #text }))
-        }
-    })
-}
-
-/// Renders the text of one flat struct, bound to `binding`, through its declared projection.
-fn render_flat_projection_text(
-    projection: &Projection,
-    binding: &Ident,
-    read_pool: FlatPoolRead<'_>,
-    flat_path_of: &dyn Fn(NodeId) -> Result<proc_macro2::TokenStream, String>,
-    depth: usize,
-) -> Result<RenderedText, String> {
-    let mut texts = Vec::new();
-    for (index, path) in projection.paths.iter().enumerate() {
-        // Each struct the path passes through is read out of its own pool.
-        let mut reads = Vec::new();
-        let mut current = quote!(#binding);
-        for (step, (field, node)) in path.steps.iter().enumerate() {
-            let field = format_ident!("{field}");
-            let local = format_ident!("__recursa_step_{depth}_{index}_{step}");
-            let value = read_pool(*node, quote!(#current.#field))?;
-            reads.push(quote!(let #local = #value;));
-            current = quote!(#local);
-        }
-        let field = format_ident!("{}", path.field);
-        let text = if path.field_optional {
-            let present = format_ident!("__recursa_present_{depth}_{index}");
-            let text = render_flat_terminal_text(
-                &path.terminal,
-                quote!(#present),
-                read_pool,
-                flat_path_of,
-                depth,
-            )?;
-            render_optional(quote!(#current.#field), &present, text)
-        } else {
-            render_flat_terminal_text(
-                &path.terminal,
-                quote!(#current.#field),
-                read_pool,
-                flat_path_of,
-                depth,
-            )?
-        };
-        // A path through no struct reads nothing first, and needs no block.
-        texts.push(match text {
-            text if reads.is_empty() => text,
-            text => text.wrap(|text| quote!({ #(#reads)* #text })),
-        });
-    }
-    render_spelled(projection, texts, depth)
-}
-
-/// Where a struct check finds the text of its classified field.
-///
-/// Both reduces check the struct they have just built, bound to a local, so the field's type is
-/// known from the struct's own declaration.
-pub(super) enum StructFieldText<'a> {
-    /// The value or arena reduce: the local that holds the built struct.
-    Nested {
-        /// The local the reduce bound the struct to.
-        value: &'a Ident,
-        /// How the key names a token wrapper.
-        naming: &'a NestedNaming<'a>,
-    },
-    /// The flat reduce: the local that holds the built flat struct.
-    Flat {
-        /// The local the reduce bound the flat struct to.
-        value: &'a Ident,
-        /// Reads one pooled flat value.
-        read_pool: FlatPoolRead<'a>,
-        /// Names one Node's flat type in a pattern.
-        flat_path_of: &'a dyn Fn(NodeId) -> Result<proc_macro2::TokenStream, String>,
-    },
+/// Where a struct check finds the text of its classified field: the local the value or arena
+/// reduce bound the struct it has just built to, so the field's type is known from the struct's
+/// own declaration.
+pub(super) struct StructFieldText<'a> {
+    /// The local the reduce bound the struct to.
+    pub(super) value: &'a Ident,
+    /// How the key names a token wrapper.
+    pub(super) naming: &'a NestedNaming<'a>,
 }
 
 /// Returns the name of the classified field of a struct with text rules.
@@ -1594,21 +1301,8 @@ pub(super) fn render_struct_check(
         ));
     };
     let field = format_ident!("{}", classification.field);
-    let raw = match text {
-        StructFieldText::Nested { value, naming } => {
-            render_field_text(plan, classification, naming, quote!(#value.#field))?
-        }
-        StructFieldText::Flat {
-            value,
-            read_pool,
-            flat_path_of,
-        } => render_flat_field_text(
-            classification,
-            quote!(#value.#field),
-            read_pool,
-            flat_path_of,
-        )?,
-    };
+    let StructFieldText { value, naming } = text;
+    let raw = render_field_text(plan, classification, naming, quote!(#value.#field))?;
     let table = format_ident!("__RECURSA_STRUCT_REJECTIONS");
     let table_items = render_rule_table(plan, node, &table);
     let key = render_classified_key(facade, classification, &rejections.texts, raw)?;

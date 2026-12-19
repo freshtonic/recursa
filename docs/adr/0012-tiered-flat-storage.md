@@ -1,8 +1,8 @@
 # Store Flat ASTs in author-selected typed pools over one shared pool
 
-Status: accepted
+Status: superseded by [ADR 0015](0015-remove-the-flat-ast.md), which removed the Flat AST
 
-Design: [`docs/flat-ast-design.md`](../flat-ast-design.md).
+Design: `docs/flat-ast-design.md`, removed with the Flat AST (see the repository history).
 
 ADR 0009 gave every Node type its own `Vec` store. pg-sql has 1,463 declarations, so one result
 would carry roughly 35 KB of empty vectors and pay one allocation per type it touches, and the

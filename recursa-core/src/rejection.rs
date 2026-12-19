@@ -15,10 +15,9 @@
 //! ([`crate::RequirementNote`]), because both answer the same consumer question: which source
 //! rule refused this construct, and what does that source say about it.
 //!
-//! Three storages run the rule set, and this module holds the one walk all three use. A value
-//! parse and an arena parse share one generated list action; a flat parse has a parallel one.
-//! Both hand `first_rejection` the same thing: the key of every item in source order, with the
-//! extent of the item that the step just added. Nothing below that differs.
+//! A value parse and an arena parse share one generated list action, and this module holds the
+//! one walk it uses. The action hands `first_rejection` the key of every item in source order,
+//! with the extent of the item that the step just added.
 
 use crate::span::Span;
 

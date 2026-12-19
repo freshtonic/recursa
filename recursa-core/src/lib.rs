@@ -1,21 +1,10 @@
 //! Grammar-erased runtime support for Recursa-generated parsers.
-//!
-//! The Flat AST (the `flat`, `flat_owner`, `flat_pretty` and `flat_visit` modules) is experimental
-//! and unstable. It is not currently faster than the arena AST, its API may change, and it may be
-//! removed.
 
 #[cfg(feature = "arbitrary")]
 /// Recursion-depth guard bounding `Arbitrary`-generated Node construction.
 mod arbitrary_depth;
 #[cfg(feature = "explorer")]
 pub mod explorer;
-pub mod flat;
-/// The storage-selection contracts a generated Flat AST owner implements.
-pub mod flat_owner;
-/// The rendering contract a generated flat Node type implements per Flat AST store.
-pub mod flat_pretty;
-/// Grammar-erased Flat AST traversal: the children contract and the depth-first walk.
-pub mod flat_visit;
 #[cfg(all(feature = "explorer", feature = "spans"))]
 pub mod framing;
 /// Static grammar identity, token kinds, and compact follow-set representation.
@@ -50,17 +39,14 @@ mod visitor;
 
 pub use bumpalo::boxed::Box as ArenaBox;
 pub use bumpalo::collections::Vec as ArenaVec;
-pub use flat::{
-    FlatNode, Handle, List, List1, ListItem, ListScratch, ListStore, OpenList, SharedPool,
-    SideTable, Text, TextPool, TypedPool,
-};
 pub(crate) use grammar::{ExpectedAtomId, FollowSet, GrammarInfo, TokenKind};
 pub(crate) use input::Input;
 pub use output::{ArenaVec1, HasSpan, Vec1};
 pub use parse::{ParseError, ParseErrorKind};
 pub use parsed::{
-    ArenaAstFamily, ArenaParse, ArenaParsed, DebugProvenance, ElementMetadata, ElementRole,
-    ElementView, Elements, Node, NodeView, Parse, Parsed, Repeated, RepeatedIter,
+    ArenaAstFamily, ArenaParse, ArenaParsed, AsNode, DebugProvenance, ElementMetadata, ElementRole,
+    ElementView, Elements, Node, NodeId, NodeView, Parse, Parsed, Repeated, RepeatedIter,
+    TokenText,
 };
 pub use pretty::{
     CommentStyle, Pretty, PrettyConfig, PrettyConflict, PrettyConflictKind, PrettyContext,
@@ -103,7 +89,7 @@ pub mod __private {
         NodeData as ExplorerNodeData, NodeSchemaData as ExplorerNodeSchemaData,
         RawLexFn as ExplorerRawLexFn, SampleFn as ExplorerSampleFn,
         TokenSchemaData as ExplorerTokenSchemaData, VariantSchemaData as ExplorerVariantSchemaData,
-        construct_adapter as explorer_adapter,
+        child_cursor as explorer_child_cursor, construct_adapter as explorer_adapter,
         content_token_target as explorer_content_token_target,
         element_schema as explorer_element_schema, field_many as explorer_field_many,
         field_one as explorer_field_one, field_optional as explorer_field_optional,
@@ -116,15 +102,6 @@ pub mod __private {
         parse_root as explorer_parse_root, pretty_root as explorer_pretty_root,
         token_node as explorer_token_node, token_schema as explorer_token_schema,
         variant_schema as explorer_variant_schema,
-    };
-    pub use crate::flat::{
-        FlatNode, Handle, List, List1, ListItem, ListScratch, ListStore, OpenList, SharedPool,
-        SideTable, Text, TextPool, TypedPool, run_extent as flat_run_extent,
-    };
-    pub use crate::flat_owner::{FlatPool, FlatStorage};
-    pub use crate::flat_visit::{
-        FlatChildren, FlatVisitor, OpaqueRef, OpaqueTable, PostOrderViolation,
-        check_post_order_pair, walk,
     };
     #[cfg(all(feature = "explorer", feature = "spans"))]
     pub use crate::framing::{
@@ -142,9 +119,7 @@ pub mod __private {
         LexFailure, LexPlan, LexRule, LexTokenIndex, OperatorRunRule, lex, lex_nested,
         lex_next_exclusion, lex_pair_fuses, lex_physical_line, lex_same_delimiter, scan_closed,
     };
-    pub use crate::lr::{
-        LrTables, Reduction as LrReduction, run as lr_run, run_flat as lr_run_flat,
-    };
+    pub use crate::lr::{LrTables, Reduction as LrReduction, run as lr_run};
     pub use crate::output::span_seal::Sealed as HasSpanSealed;
     #[cfg(feature = "arbitrary")]
     pub use crate::parsed::ArenaSynthetic;
@@ -152,17 +127,13 @@ pub mod __private {
         ArenaGeneratedParse, CapturePolicy, ContentText, ElementMetadata, GeneratedInput,
         GeneratedParse as Parse, NodeElements, NodeViewFactory, Occurrence, Occurrences,
         ParseContext, ParsedNode, Repeated, RepeatedIter, ViewCursor, parse, parse_arena,
-        parse_arena_spanned, parse_arena_without_spans, parse_flat_with,
-        parse_seal::Sealed as ParseSealed, parse_spanned, parse_without_spans, pretty_view,
+        parse_arena_spanned, parse_arena_without_spans, parse_seal::Sealed as ParseSealed,
+        parse_spanned, parse_without_spans, pretty_view,
     };
     pub use crate::pretty::stricter_bound as pretty_stricter_bound;
     pub use crate::rejection::{
         RejectionFilter, RejectionKey, RejectionNote, RejectionPair, RejectionRule,
         first_rejection as first_declared_rejection,
-    };
-    pub use crate::requirement::{
-        above_scan as requirement_above_scan, minimum_scan as requirement_minimum_scan,
-        scan_root as requirement_scan_root,
     };
     #[cfg(feature = "arbitrary")]
     pub use crate::sample_mode::plausible as arbitrary_plausible;
@@ -274,21 +245,6 @@ pub mod __private {
         }
         assert!(output_index == N);
         output
-    }
-
-    /// Rebuilds the shared-pool handle of one Node an opaque traversal reference names.
-    ///
-    /// Raw handle construction is private to this crate, because a forged handle would break
-    /// invariant I2 of `docs/flat-ast-design.md`. This function is the one door through it, and
-    /// generated traversal code is the only caller that needs it. A Node the grammar root cannot
-    /// name has no `NodeRef` variant, so an [`OpaqueRef`] carries the raw handle value instead of
-    /// a typed handle. The children function beside that Node's declaration receives the raw
-    /// value and must rebuild the handle to read the shared pool.
-    ///
-    /// The door cannot reach a typed pool: a pooled declaration is always publicly reachable, so
-    /// a Node the root cannot name is always in the shared pool.
-    pub const fn opaque_handle<T>(raw: ::core::num::NonZeroU32) -> Handle<T> {
-        Handle::from_raw(raw)
     }
 
     /// Returns the source retained by a grammar-local generated lexing result.

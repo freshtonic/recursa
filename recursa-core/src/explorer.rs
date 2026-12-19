@@ -6,8 +6,8 @@ use crate::parsed::ArenaSynthetic;
 use crate::parsed::ViewCursor;
 use crate::parsed::{ArenaAstFamily, ArenaGeneratedParse, GeneratedParse};
 use crate::{
-    ArenaParsed, ElementRole, GrammarInfo, Input, ParseErrorKind, Parsed, PrettyConfig, SourceMap,
-    Span,
+    ArenaParsed, ElementMetadata, ElementRole, GrammarInfo, Input, ParseErrorKind, Parsed,
+    PrettyConfig, SourceMap, Span,
 };
 #[cfg(feature = "arbitrary")]
 use bumpalo::Bump;
@@ -840,12 +840,12 @@ pub struct ElementSchema {
 impl ElementSchema {
     /// Returns the authored field name or generated fixed-token label.
     pub const fn name(self) -> &'static str {
-        self.data.name
+        self.data.name()
     }
 
     /// Returns whether this element is semantic or fixed syntax.
     pub const fn role(self) -> ElementRole {
-        self.data.role
+        self.data.metadata.role()
     }
 
     /// Returns the semantic occurrence cardinality.
@@ -1032,7 +1032,7 @@ impl<'document> Element<'document> {
 
     /// Exact matched fixed-token text, or its canonical spelling if synthetic.
     pub fn text(self) -> Option<&'document str> {
-        if self.schema.role != ElementRole::FixedToken {
+        if self.schema.metadata.role() != ElementRole::FixedToken {
             return None;
         }
         self.cursor
@@ -1053,6 +1053,119 @@ impl<'document> Element<'document> {
     fn field(self) -> ExplorerField<'document> {
         self.node.data.value.__recursa_explorer_field(self.index)
     }
+}
+
+/// The occurrence of every value of a parsed document, by the value's address and type.
+///
+/// Analyses that walk the semantic AST by plain references use it to find any value's span or
+/// view without carrying the parent's view: build it once from a parsed root, then ask it about
+/// any node or content token reached from that root. Zero-sized values all share one address,
+/// so they are not indexed and are never found.
+pub struct NodeIndex<'document> {
+    /// The occurrence cursor of each indexed value, by address and type name.
+    cursors: std::collections::HashMap<(usize, &'static str), ViewCursor<'document>>,
+}
+
+impl<'document> NodeIndex<'document> {
+    /// Indexes every value reachable from `root` at `cursor`.
+    pub(crate) fn new(root: &'document dyn ExplorerNode, cursor: ViewCursor<'document>) -> Self {
+        let mut index = Self {
+            cursors: std::collections::HashMap::new(),
+        };
+        let mut pending = vec![Node {
+            data: root.__recursa_explorer_node(cursor),
+        }];
+        while let Some(node) = pending.pop() {
+            let value = node.data.value;
+            if std::mem::size_of_val(value) != 0 {
+                let address = (value as *const dyn ExplorerNode).cast::<()>() as usize;
+                index
+                    .cursors
+                    .insert((address, value.__recursa_type_name()), node.data.cursor);
+            }
+            for element in node.elements() {
+                pending.extend(element.children());
+            }
+        }
+        index
+    }
+
+    /// Returns the occurrence cursor of `value`, when the index holds it. A boxed value is
+    /// found by the value it holds.
+    #[doc(hidden)]
+    pub fn cursor<T: ExplorerNode + ?Sized>(&self, value: &T) -> Option<ViewCursor<'document>> {
+        self.cursors
+            .get(&(value.__recursa_address(), value.__recursa_type_name()))
+            .copied()
+    }
+
+    /// Returns the source span of the value at `address` with type `type_name`, as
+    /// `ExplorerNode::__recursa_address` and `__recursa_type_name` report them. Lets a caller
+    /// that keyed a table by those two find a span again without the value.
+    #[doc(hidden)]
+    pub fn span_at(&self, address: usize, type_name: &'static str) -> Option<Span> {
+        self.cursors.get(&(address, type_name))?.span()
+    }
+
+    /// Returns the source span of `value`, when the index holds it and the parse kept spans.
+    pub fn span<T: ExplorerNode + ?Sized>(&self, value: &T) -> Option<Span> {
+        self.cursor(value)?.span()
+    }
+
+    /// Returns the provenance-bearing view of `value`, when the index holds it.
+    pub fn view<T: crate::Node + ExplorerNode>(
+        &self,
+        value: &'document T,
+    ) -> Option<T::View<'document>> {
+        Some(value.__view(self.cursor(value)?))
+    }
+
+    /// The number of indexed values.
+    pub fn len(&self) -> usize {
+        self.cursors.len()
+    }
+
+    /// Whether the index holds no value.
+    pub fn is_empty(&self) -> bool {
+        self.cursors.is_empty()
+    }
+}
+
+/// Finds the occurrence cursor of `child`, a value stored directly in `parent`.
+///
+/// Generated `View::child_view` calls this: it walks the parent's active elements through the
+/// generated Explorer field protocol and matches the child by address, so a view reaches any
+/// child's span without a generated accessor per field. A child behind a `Box` matches by the
+/// address of the boxed value. Returns `None` when `child` is not one of `parent`'s children.
+#[doc(hidden)]
+pub fn child_cursor<'document>(
+    parent: &'document dyn ExplorerNode,
+    cursor: ViewCursor<'document>,
+    child: *const (),
+) -> Option<ViewCursor<'document>> {
+    let node = Node {
+        data: parent.__recursa_explorer_node(cursor),
+    };
+    for element in node.elements() {
+        let field = element.field();
+        for index in 0..field.len() {
+            let Some(value) = field.get(index) else {
+                continue;
+            };
+            let found = std::ptr::addr_eq(value as *const dyn ExplorerNode, child) || {
+                let inner = value.__recursa_explorer_node(ViewCursor::detached()).value;
+                std::ptr::addr_eq(inner as *const dyn ExplorerNode, child)
+            };
+            if found {
+                let mut cursor = cursor.child(element.index).child(index);
+                if let Some(attachment_child) = element.schema.attachment_child {
+                    cursor = cursor.child(attachment_child);
+                }
+                return Some(cursor);
+            }
+        }
+    }
+    None
 }
 
 /// Typed static descriptor for a Node occurrence.
@@ -1247,10 +1360,8 @@ pub struct VariantSchemaData {
 #[derive(Clone, Copy)]
 /// Generated static schema backing one [`ElementSchema`] handle.
 pub struct ElementSchemaData {
-    /// Authored field name or generated fixed-token label.
-    name: &'static str,
-    /// Semantic-field or fixed-token classification.
-    role: ElementRole,
+    /// The element's name and role, shared with the parser's provenance element table.
+    metadata: &'static ElementMetadata,
     /// Type-level semantic cardinality.
     cardinality: Cardinality,
     /// Semantic target, absent for fixed syntax.
@@ -1259,6 +1370,16 @@ pub struct ElementSchemaData {
     token: Option<&'static TokenSchemaData>,
     /// Attachment child ordinal that owns each semantic child occurrence.
     attachment_child: Option<usize>,
+}
+
+impl ElementSchemaData {
+    /// The element's name; generated element metadata always names its element.
+    const fn name(&self) -> &'static str {
+        match self.metadata.name() {
+            Some(name) => name,
+            None => "",
+        }
+    }
 }
 
 #[doc(hidden)]
@@ -1345,6 +1466,18 @@ pub unsafe trait ExplorerNode {
     /// Child counting and child cursors derive from this field and the static
     /// element schema, so generated bodies carry no per-element traversal code.
     fn __recursa_explorer_field(&self, element: usize) -> ExplorerField<'_>;
+
+    /// Names the concrete type of this value, so a [`NodeIndex`] tells apart a struct and its
+    /// first field, which share an address. Wrappers forward to the value they hold.
+    fn __recursa_type_name(&self) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+
+    /// The address of this value, by which a [`NodeIndex`] finds it. Wrappers forward to the
+    /// value they hold.
+    fn __recursa_address(&self) -> usize {
+        (self as *const Self).cast::<()>() as usize
+    }
 }
 
 unsafe impl<T: ExplorerNode + ?Sized> ExplorerNode for Box<T> {
@@ -1358,6 +1491,35 @@ unsafe impl<T: ExplorerNode + ?Sized> ExplorerNode for Box<T> {
     fn __recursa_explorer_field(&self, element: usize) -> ExplorerField<'_> {
         (**self).__recursa_explorer_field(element)
     }
+
+    fn __recursa_type_name(&self) -> &'static str {
+        (**self).__recursa_type_name()
+    }
+
+    fn __recursa_address(&self) -> usize {
+        (**self).__recursa_address()
+    }
+}
+
+unsafe impl<T: ExplorerNode + ?Sized> ExplorerNode for &T {
+    fn __recursa_explorer_node<'document>(
+        &'document self,
+        cursor: ViewCursor<'document>,
+    ) -> NodeData<'document> {
+        (**self).__recursa_explorer_node(cursor)
+    }
+
+    fn __recursa_explorer_field(&self, element: usize) -> ExplorerField<'_> {
+        (**self).__recursa_explorer_field(element)
+    }
+
+    fn __recursa_type_name(&self) -> &'static str {
+        (**self).__recursa_type_name()
+    }
+
+    fn __recursa_address(&self) -> usize {
+        (**self).__recursa_address()
+    }
 }
 
 unsafe impl<T: ExplorerNode + ?Sized> ExplorerNode for bumpalo::boxed::Box<'_, T> {
@@ -1370,6 +1532,14 @@ unsafe impl<T: ExplorerNode + ?Sized> ExplorerNode for bumpalo::boxed::Box<'_, T
 
     fn __recursa_explorer_field(&self, element: usize) -> ExplorerField<'_> {
         (**self).__recursa_explorer_field(element)
+    }
+
+    fn __recursa_type_name(&self) -> &'static str {
+        (**self).__recursa_type_name()
+    }
+
+    fn __recursa_address(&self) -> usize {
+        (**self).__recursa_address()
     }
 }
 
@@ -1673,16 +1843,14 @@ pub const fn variant_schema(
 #[doc(hidden)]
 /// Constructs generated static element schema under the matching protocol.
 pub const fn element_schema(
-    name: &'static str,
-    role: ElementRole,
+    metadata: &'static ElementMetadata,
     cardinality: Cardinality,
     target: Option<ElementTargetData>,
     token: Option<&'static TokenSchemaData>,
     attachment_child: Option<usize>,
 ) -> ElementSchemaData {
     ElementSchemaData {
-        name,
-        role,
+        metadata,
         cardinality,
         target,
         token,
@@ -2057,9 +2225,12 @@ mod tests {
     );
     static CHILD_ELEMENTS: [ElementSchemaData; 0] = [];
     static CHILD: NodeSchemaData = node_schema("Child", "grammar::Child", &CHILD_ELEMENTS, &[]);
-    static ROOT_ELEMENTS: [ElementSchemaData; 1] = [element_schema(
-        "child",
+    static ROOT_METADATA: [ElementMetadata; 1] = [crate::__private::element_metadata(
+        Some("child"),
         ElementRole::SemanticField,
+    )];
+    static ROOT_ELEMENTS: [ElementSchemaData; 1] = [element_schema(
+        &ROOT_METADATA[0],
         Cardinality::One,
         Some(node_target(&CHILD)),
         None,

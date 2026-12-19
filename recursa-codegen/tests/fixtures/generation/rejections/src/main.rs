@@ -30,7 +30,6 @@ fn describe(error: &recursa::ParseError) -> String {
 ///
 /// No wrapper type is named, so one function serves an ordinary parse and an arena parse: both
 /// run the same generated list action over the same rule table.
-#[cfg(not(feature = "flat-ast"))]
 fn unique(source: &str) -> String {
     let lexed = grammar::lex(source);
     assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
@@ -41,20 +40,7 @@ fn unique(source: &str) -> String {
     }
 }
 
-/// Parses one `UNIQUE` constraint into a Flat AST and reports `ok` or the failure.
-#[cfg(feature = "flat-ast")]
-fn unique(source: &str) -> String {
-    let lexed = grammar::lex(source);
-    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
-    let mut input = lexed.input();
-    match grammar::Unique::parse_flat(&mut input) {
-        Ok(_) => "ok".to_owned(),
-        Err(error) => describe(&error),
-    }
-}
-
 /// Parses one `CHECK` constraint, whose attribute list is a one-or-more repetition.
-#[cfg(not(feature = "flat-ast"))]
 fn check(source: &str) -> String {
     let lexed = grammar::lex(source);
     let mut input = lexed.input();
@@ -64,19 +50,7 @@ fn check(source: &str) -> String {
     }
 }
 
-/// Parses one `CHECK` constraint into a Flat AST.
-#[cfg(feature = "flat-ast")]
-fn check(source: &str) -> String {
-    let lexed = grammar::lex(source);
-    let mut input = lexed.input();
-    match grammar::Check::parse_flat(&mut input) {
-        Ok(_) => "ok".to_owned(),
-        Err(error) => describe(&error),
-    }
-}
-
 /// Parses one `COLUMN` with its option list and reports `ok` or the failure.
-#[cfg(not(feature = "flat-ast"))]
 fn column(source: &str) -> String {
     let lexed = grammar::lex(source);
     assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
@@ -87,20 +61,7 @@ fn column(source: &str) -> String {
     }
 }
 
-/// Parses one `COLUMN` with its option list into a Flat AST.
-#[cfg(feature = "flat-ast")]
-fn column(source: &str) -> String {
-    let lexed = grammar::lex(source);
-    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
-    let mut input = lexed.input();
-    match grammar::Column::parse_flat(&mut input) {
-        Ok(_) => "ok".to_owned(),
-        Err(error) => describe(&error),
-    }
-}
-
 /// Parses one `SIZED` Node, whose optional width is a struct with text rules.
-#[cfg(not(feature = "flat-ast"))]
 fn sized(source: &str) -> String {
     let lexed = grammar::lex(source);
     assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
@@ -111,20 +72,7 @@ fn sized(source: &str) -> String {
     }
 }
 
-/// Parses one `SIZED` Node into a Flat AST.
-#[cfg(feature = "flat-ast")]
-fn sized(source: &str) -> String {
-    let lexed = grammar::lex(source);
-    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
-    let mut input = lexed.input();
-    match grammar::Sizing::parse_flat(&mut input) {
-        Ok(_) => "ok".to_owned(),
-        Err(error) => describe(&error),
-    }
-}
-
 /// Parses one `FRAME` Node and reports `ok` or the failure.
-#[cfg(not(feature = "flat-ast"))]
 fn frame(source: &str) -> String {
     let lexed = grammar::lex(source);
     assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
@@ -135,20 +83,7 @@ fn frame(source: &str) -> String {
     }
 }
 
-/// Parses one `FRAME` Node into a Flat AST.
-#[cfg(feature = "flat-ast")]
-fn frame(source: &str) -> String {
-    let lexed = grammar::lex(source);
-    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
-    let mut input = lexed.input();
-    match grammar::Frame::parse_flat(&mut input) {
-        Ok(_) => "ok".to_owned(),
-        Err(error) => describe(&error),
-    }
-}
-
 /// Parses one `PAIR` Node and reports `ok` or the failure.
-#[cfg(not(feature = "flat-ast"))]
 fn pair(source: &str) -> String {
     let lexed = grammar::lex(source);
     assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
@@ -159,20 +94,7 @@ fn pair(source: &str) -> String {
     }
 }
 
-/// Parses one `PAIR` Node into a Flat AST.
-#[cfg(feature = "flat-ast")]
-fn pair(source: &str) -> String {
-    let lexed = grammar::lex(source);
-    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
-    let mut input = lexed.input();
-    match grammar::Pair::parse_flat(&mut input) {
-        Ok(_) => "ok".to_owned(),
-        Err(error) => describe(&error),
-    }
-}
-
 /// Parses one `TAG` Node and reports `ok` or the failure.
-#[cfg(not(feature = "flat-ast"))]
 fn tag(source: &str) -> String {
     let lexed = grammar::lex(source);
     assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
@@ -183,20 +105,8 @@ fn tag(source: &str) -> String {
     }
 }
 
-/// Parses one `TAG` Node into a Flat AST.
-#[cfg(feature = "flat-ast")]
-fn tag(source: &str) -> String {
-    let lexed = grammar::lex(source);
-    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
-    let mut input = lexed.input();
-    match grammar::Tag::parse_flat(&mut input) {
-        Ok(_) => "ok".to_owned(),
-        Err(error) => describe(&error),
-    }
-}
-
 /// Samples option names and reports whether any of them holds the omitted variant.
-#[cfg(not(any(feature = "arena-ast", feature = "flat-ast")))]
+#[cfg(not(feature = "arena-ast"))]
 fn sampled_option_names() -> String {
     use recursa::Arbitrary as _;
 
@@ -219,14 +129,14 @@ fn sampled_option_names() -> String {
 }
 
 /// A grammar whose AST holds no sampler of its own reports that it sampled nothing.
-#[cfg(any(feature = "arena-ast", feature = "flat-ast"))]
+#[cfg(feature = "arena-ast")]
 fn sampled_option_names() -> String {
     "not sampled".to_owned()
 }
 
 /// Samples option names in the plausible mode and reports whether any of them holds the
 /// implausible variant.
-#[cfg(not(any(feature = "arena-ast", feature = "flat-ast")))]
+#[cfg(not(feature = "arena-ast"))]
 fn sampled_plausible_option_names() -> String {
     use recursa::Arbitrary as _;
 
@@ -253,13 +163,13 @@ fn sampled_plausible_option_names() -> String {
 }
 
 /// A grammar whose AST holds no sampler of its own reports that it sampled nothing.
-#[cfg(any(feature = "arena-ast", feature = "flat-ast"))]
+#[cfg(feature = "arena-ast")]
 fn sampled_plausible_option_names() -> String {
     "not sampled".to_owned()
 }
 
 /// Samples `FRAME` Nodes and reports whether any of them holds the refused variant.
-#[cfg(not(any(feature = "arena-ast", feature = "flat-ast")))]
+#[cfg(not(feature = "arena-ast"))]
 fn sampled_frames() -> String {
     use recursa::Arbitrary as _;
 
@@ -279,7 +189,7 @@ fn sampled_frames() -> String {
 }
 
 /// A grammar whose AST holds no sampler of its own reports that it sampled nothing.
-#[cfg(any(feature = "arena-ast", feature = "flat-ast"))]
+#[cfg(feature = "arena-ast")]
 fn sampled_frames() -> String {
     "not sampled".to_owned()
 }
@@ -290,7 +200,7 @@ fn sampled_frames() -> String {
 /// out is absent, so every seed gives a value and every value parses back. The digits token
 /// samples its one canonical spelling, `0`, which the first rule refuses, so no sample here holds
 /// a width: the fixture proves that the refusal neither escapes nor starves the holder.
-#[cfg(not(any(feature = "arena-ast", feature = "flat-ast")))]
+#[cfg(not(feature = "arena-ast"))]
 fn sampled_sized_round_trip() -> String {
     use recursa::Arbitrary as _;
     use recursa::Pretty as _;
@@ -314,7 +224,7 @@ fn sampled_sized_round_trip() -> String {
 }
 
 /// A grammar whose AST holds no sampler of its own reports that it sampled nothing.
-#[cfg(any(feature = "arena-ast", feature = "flat-ast"))]
+#[cfg(feature = "arena-ast")]
 fn sampled_sized_round_trip() -> String {
     "not sampled".to_owned()
 }
@@ -323,8 +233,8 @@ fn sampled_sized_round_trip() -> String {
 ///
 /// A sampled repetition drops every item that would complete a forbidden pair, so a rendered
 /// sample always parses. The value form is the one that samples the authored type directly; the
-/// arena form samples its seed mirror, and a flat grammar has no sampler of its own.
-#[cfg(not(any(feature = "arena-ast", feature = "flat-ast")))]
+/// arena form samples its seed mirror.
+#[cfg(not(feature = "arena-ast"))]
 fn sampled_round_trips() -> String {
     use recursa::Arbitrary as _;
     use recursa::Pretty as _;
@@ -351,7 +261,7 @@ fn sampled_round_trips() -> String {
 ///
 /// A sampled option list drops every option a rule refuses, and a list whose every option is
 /// refused describes no value, so the count is whatever survives; every survivor must parse.
-#[cfg(not(any(feature = "arena-ast", feature = "flat-ast")))]
+#[cfg(not(feature = "arena-ast"))]
 fn sampled_columns_round_trip() -> String {
     use recursa::Arbitrary as _;
     use recursa::Pretty as _;
@@ -375,13 +285,13 @@ fn sampled_columns_round_trip() -> String {
 }
 
 /// A grammar whose AST holds no sampler of its own reports that it sampled nothing.
-#[cfg(any(feature = "arena-ast", feature = "flat-ast"))]
+#[cfg(feature = "arena-ast")]
 fn sampled_columns_round_trip() -> String {
     "not sampled".to_owned()
 }
 
 /// A grammar whose AST holds no sampler of its own reports that it sampled nothing.
-#[cfg(any(feature = "arena-ast", feature = "flat-ast"))]
+#[cfg(feature = "arena-ast")]
 fn sampled_round_trips() -> String {
     "not sampled".to_owned()
 }

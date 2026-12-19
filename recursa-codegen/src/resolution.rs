@@ -963,7 +963,6 @@ pub(crate) fn resolve_local_semantics(input: ResolutionInput<'_>) -> ResolutionR
         spans: configuration.syntax.spans,
         diagrams: configuration.syntax.diagrams,
         arena_ast: configuration.syntax.arena_ast,
-        flat: configuration.syntax.flat,
         pretty: configuration.syntax.pretty,
         configurations: configuration.syntax.configurations.clone(),
         configuration_active,

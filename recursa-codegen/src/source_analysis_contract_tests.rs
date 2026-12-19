@@ -410,11 +410,11 @@ const PRODUCER_EVIDENCE: &[ProducerEvidence] = &[
         command: "cargo test -p recursa-codegen source_model::tests::invalid_admission_graphs_and_keyword_metadata_have_structured_diagnostics --locked",
     },
     ProducerEvidence {
-        codes: &["RCA3141", "RCA3142", "RCA3143"],
+        codes: &["RCA3141"],
         producer_source: "src/source_analysis.rs",
         test_source: "src/source_model.rs",
-        test_name: "invalid_flat_declaration_attributes_have_structured_diagnostics",
-        command: "cargo test -p recursa-codegen source_model::tests::invalid_flat_declaration_attributes_have_structured_diagnostics --locked",
+        test_name: "a_removed_flat_attribute_has_a_structured_migration_diagnostic",
+        command: "cargo test -p recursa-codegen source_model::tests::a_removed_flat_attribute_has_a_structured_migration_diagnostic --locked",
     },
     ProducerEvidence {
         codes: &["RCA3132"],
@@ -855,7 +855,7 @@ fn diagnostic_code_registry_is_unique_and_stage_partitioned() {
         [
             "RCA0001", "RCA0002", "RCA0100", "RCA0200", "RCA0201", "RCA0202", "RCA0203", "RCA0300",
             "RCA0301", "RCA0302", "RCA0303", "RCA0402", "RCA0404", "RCA3115", "RCA3117", "RCA3130",
-            "RCA3209", "RCA3212",
+            "RCA3142", "RCA3143", "RCA3209", "RCA3212",
         ],
         "retired diagnostic assignments remain reserved and cannot be reused",
     );
