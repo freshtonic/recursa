@@ -653,8 +653,11 @@ pub fn lex<'input, Token>(source: &'input str, plan: &LexPlan) -> LexResult<'inp
 where
     Token: Logos<'input, Source = str, Extras = LexExtras> + LexTokenIndex,
 {
-    let mut records = Vec::new();
-    let mut trivia = plan.retains_trivia.then(Vec::new);
+    // A token averages several source bytes, so a quarter of the source length covers ordinary
+    // input without regrowing the record vectors from empty for every statement.
+    let estimate = source.len() / 4 + 8;
+    let mut records = Vec::with_capacity(estimate);
+    let mut trivia = plan.retains_trivia.then(|| Vec::with_capacity(estimate));
     let mut decisions: Vec<OperatorRunDecision> = Vec::new();
     let mut base = 0_usize;
     let mut lexer = Token::lexer(source);
@@ -672,7 +675,15 @@ where
         };
         let machine_end = base + lexer.span().end;
         consider_closed_region(&mut selected, remaining, plan);
-        if !plan.operator_runs.is_empty() {
+        // An operator run matches only when its family admits the first byte (see
+        // `scan_operator_run`), so a word or whitespace never pays for the scan, and with no
+        // decisions there is no fence to cross either.
+        let first = remaining.as_bytes()[0];
+        if plan
+            .operator_runs
+            .iter()
+            .any(|run| run.characters.contains(first))
+        {
             operator_run_decisions(remaining, plan, &mut decisions);
             for decision in &decisions {
                 consider(
