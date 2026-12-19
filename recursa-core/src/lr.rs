@@ -47,6 +47,53 @@ const NO_TOKEN: u32 = u32::MAX;
 /// Initial state-stack capacity, avoiding geometric growth for ordinary generated parses.
 const INITIAL_STATE_CAPACITY: usize = 32;
 
+/// The largest value-stack buffer, in bytes, that a finished parse hands back for reuse.
+///
+/// A parse of an unusually deep input grows its stacks; keeping that buffer for the life of the
+/// thread would pin its memory, so a larger stack is dropped instead of being returned.
+const MAX_RETAINED_VALUE_BYTES: usize = 1 << 20;
+
+/// The stacks one parse needs, kept per thread between parses.
+///
+/// A statement-at-a-time caller parses many short inputs, and growing two stacks from empty for
+/// each of them was a measurable share of parse time. Both stacks are empty whenever they sit in
+/// [`SCRATCH`]: a parse takes them, drives the automaton, and returns them only after acceptance
+/// popped the root or the error path unwound every partial value.
+struct Scratch {
+    /// The semantic value stack.
+    values: ValueStack,
+    /// The state stack, cleared before each parse.
+    states: Vec<Frame>,
+}
+
+thread_local! {
+    /// This thread's spare parse stacks. A nested parse, started from inside a reduce action,
+    /// finds the slot empty and allocates its own.
+    static SCRATCH: std::cell::Cell<Option<Box<Scratch>>> = const { std::cell::Cell::new(None) };
+}
+
+impl Scratch {
+    /// Takes this thread's spare stacks, or allocates fresh ones when none are free.
+    fn take() -> Box<Self> {
+        SCRATCH.with(std::cell::Cell::take).unwrap_or_else(|| {
+            Box::new(Self {
+                values: ValueStack::new(),
+                states: Vec::with_capacity(INITIAL_STATE_CAPACITY),
+            })
+        })
+    }
+
+    /// Returns empty stacks for the next parse on this thread, unless they grew too large.
+    fn give_back(mut self: Box<Self>) {
+        debug_assert_eq!(self.values.depth(), 0, "only empty stacks are reused");
+        if self.values.capacity_bytes() > MAX_RETAINED_VALUE_BYTES {
+            return;
+        }
+        self.states.clear();
+        SCRATCH.with(|slot| slot.set(Some(self)));
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 /// One state-stack frame: the automaton state and, for a frame entered by a shift, the index of
 /// the token shifted into it.
@@ -347,7 +394,7 @@ where
     R: Reducer<'input, 'arena, A>,
 {
     let checkpoint = context.cursor();
-    let mut values = ValueStack::new();
+    let mut scratch = Scratch::take();
     let mut occurrences = context
         .captures_provenance(tables.mandatory_provenance())
         .then(|| OccurrenceStack::new(context.provenance_arena()));
@@ -357,15 +404,17 @@ where
         start_state,
         accept_rule,
         &mut reduce,
-        &mut values,
+        &mut scratch,
         &mut occurrences,
     ) {
         Ok(parsed) => {
-            debug_assert_eq!(values.depth(), 0, "accept leaves exactly one value");
+            debug_assert_eq!(scratch.values.depth(), 0, "accept leaves exactly one value");
+            scratch.give_back();
             Ok(parsed)
         }
         Err(error) => {
-            values.unwind();
+            scratch.values.unwind();
+            scratch.give_back();
             context.restore(checkpoint);
             Err(error)
         }
@@ -415,18 +464,19 @@ fn drive<'input, 'arena, T, A, R>(
     start_state: u32,
     accept_rule: u32,
     reduce: &mut R,
-    values: &mut ValueStack,
+    scratch: &mut Scratch,
     occurrences: &mut Option<OccurrenceStack<'arena>>,
 ) -> Result<(T, Occurrence<'arena>), ParseError>
 where
     R: Reducer<'input, 'arena, A>,
 {
+    let Scratch { values, states } = scratch;
+    states.clear();
     let decoded = tables.decoded();
     let end_marker = tables.end_marker();
     // The one thing the error path needs from the hot path: where this parse began, so that
     // lookahead correction can replay the state stack up to the failing token.
     let origin = context.cursor();
-    let mut states = Vec::with_capacity(INITIAL_STATE_CAPACITY);
     states.push(Frame {
         state: start_state,
         token: NO_TOKEN,

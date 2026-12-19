@@ -73,6 +73,11 @@ impl ValueStack {
         }
     }
 
+    /// Returns the size of the byte buffer the stack has grown to.
+    pub fn capacity_bytes(&self) -> usize {
+        self.units.len() * UNIT_ALIGN
+    }
+
     /// Returns the number of values on the stack.
     pub fn depth(&self) -> usize {
         self.slots.len()

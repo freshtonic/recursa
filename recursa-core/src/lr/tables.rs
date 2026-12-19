@@ -297,6 +297,7 @@ impl DecodedTables {
     /// `next`: the merged terminal of the lookahead filter whose token is `kind` and whose
     /// triggers hold `next`, otherwise `kind` itself. Only the table lookup sees the merged
     /// terminal; the records themselves keep their lexed kinds.
+    #[inline]
     pub fn merged_terminal(&self, kind: u32, next: Option<u32>) -> u32 {
         let Some(next) = next else {
             return kind;
@@ -317,6 +318,7 @@ impl DecodedTables {
     }
 
     /// Reports whether this source terminal can be rewritten by one-token lookahead.
+    #[inline]
     pub fn requires_lookahead(&self, kind: u32) -> bool {
         self.lookahead_index
             .get(kind as usize)
@@ -324,11 +326,13 @@ impl DecodedTables {
     }
 
     /// Reports whether a state acts without reading a lookahead.
+    #[inline]
     pub fn acts_by_default(&self, state: u32) -> bool {
         self.pact[state as usize] == PACT_NINF
     }
 
     /// Looks the action on a terminal up in a state, following the module's lookup contract.
+    #[inline]
     pub fn action(&self, state: u32, terminal: u32) -> TableAction {
         let base = self.pact[state as usize];
         if base != PACT_NINF {
@@ -357,11 +361,13 @@ impl DecodedTables {
     /// state with no action for it is a syntax error. The source terminal is never retried, so a
     /// grammar that admits the source token where a trigger may follow it must admit the merged
     /// kind there too, the way `gram.y` writes `opt_with: WITH | WITH_LA`.
+    #[inline]
     pub fn filtered_action(&self, state: u32, kind: u32, next: Option<u32>) -> TableAction {
         self.action(state, self.merged_terminal(kind, next))
     }
 
     /// Returns a state's default action: its default reduction, or an error when it has none.
+    #[inline]
     pub fn default_action(&self, state: u32) -> TableAction {
         match self.defact[state as usize] {
             0 => TableAction::Error,
@@ -370,6 +376,7 @@ impl DecodedTables {
     }
 
     /// Looks the goto on a nonterminal up from a state.
+    #[inline]
     pub fn goto(&self, state: u32, nonterminal: u32) -> u32 {
         let base = self.pgoto[nonterminal as usize];
         if base != PACT_NINF {
