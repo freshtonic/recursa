@@ -1452,7 +1452,20 @@ pub(super) fn render_node_application(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let shims = actions.iter().map(|(shim, _)| shim);
-    let methods = actions.iter().map(|(_, method)| method);
+    let methods = actions
+        .iter()
+        .map(|(_, method)| method)
+        .filter(|method| !method.is_empty())
+        .collect::<Vec<_>>();
+    // When every action is simple, no method remains, and an empty impl would leave its
+    // lifetime unused.
+    let methods_impl = (!methods.is_empty()).then(|| {
+        quote! {
+            impl #helper_impl_generics #ty #helper_where_clause {
+                #(#methods)*
+            }
+        }
+    });
     let flat_items = super::table_driven_flat::render_node_application_flat(
         plan,
         node,
@@ -1465,9 +1478,7 @@ pub(super) fn render_node_application(
 
         #(#shims)*
 
-        impl #helper_impl_generics #ty #helper_where_clause {
-            #(#methods)*
-        }
+        #methods_impl
 
         #flat_items
     })
