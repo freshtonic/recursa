@@ -9,11 +9,12 @@
 //! error path only.
 //!
 //! The pre-reduction stack is not kept on the hot path. The state stack at any cursor is a
-//! function of the tokens consumed since the parse began, so [`expected_set`] replays the
-//! automaton, states only, from the parse's origin to the moment the failing token was first
-//! read (default reductions taken without a lookahead do not depend on the token, so replaying
-//! them is exact), then simulates every terminal of the grammar on a scratch copy of that stack
-//! until it is shifted, accepted or rejected. The terminals that are shifted or accepted form
+//! function of the tokens consumed since the parse began, so [`DeferredExpected::capture`]
+//! replays the automaton, states only, from the parse's origin to the moment the failing token
+//! was first read (default reductions taken without a lookahead do not depend on the token, so
+//! replaying them is exact). The first read of the expected set then simulates every terminal
+//! of the grammar on a scratch copy of that stack until it is shifted, accepted or rejected;
+//! most rejected parses are never rendered, so most never pay for that exploration. The terminals that are shifted or accepted form
 //! the expected set; each is named by the canonical atom of its token kind, so
 //! [`ParseError::expected`](crate::ParseError::expected) renders stable names. The end marker is not explored: it has no atom
 //! and no kind bit, so nothing could report it. A terminal whose exploration reaches the accept
