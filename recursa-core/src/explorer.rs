@@ -1133,7 +1133,7 @@ impl<'document> NodeIndex<'document> {
 
 /// Finds the occurrence cursor of `child`, a value stored directly in `parent`.
 ///
-/// Generated `View::child` calls this: it walks the parent's active elements through the
+/// Generated `View::child_view` calls this: it walks the parent's active elements through the
 /// generated Explorer field protocol and matches the child by address, so a view reaches any
 /// child's span without a generated accessor per field. A child behind a `Box` matches by the
 /// address of the boxed value. Returns `None` when `child` is not one of `parent`'s children.

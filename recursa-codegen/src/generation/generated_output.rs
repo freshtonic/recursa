@@ -1215,7 +1215,7 @@ pub(super) fn render_root(
             ///
             /// Returns `None` when `child` is not one of this node's children. The lookup scans
             /// the node's active elements, so it costs one comparison per child.
-            pub fn child<C: ?Sized>(self, child: &'view C) -> Option<View<'view, C>>
+            pub fn child_view<C: ?Sized>(self, child: &'view C) -> Option<View<'view, C>>
             where
                 T: #facade::__private::ExplorerNode + Sized,
             {
@@ -1503,7 +1503,7 @@ pub(super) fn render_root(
 
         impl<'view, T: ?Sized> View<'view, T> {
             /// The viewed value, borrowed for the whole view lifetime.
-            pub fn get(self) -> &'view T {
+            pub fn node_value(self) -> &'view T {
                 self.value
             }
 
