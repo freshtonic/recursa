@@ -270,7 +270,6 @@ reduce_helpers! {
     reduce_bbb: v0: b V0, v1: b V1, v2: b V2;
 }
 
-
 /// The reduce dispatcher the automaton loop calls for one rule.
 ///
 /// The loop needs two shapes of dispatcher: nested parsing's, which owns everything it builds on

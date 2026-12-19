@@ -2097,11 +2097,7 @@ recursa::ast_node! {
         let root = rendered
             .nodes
             .iter()
-            .find_map(|(_, output)| {
-                output
-                    .contains("reduction . reduce_b ::")
-                    .then_some(output)
-            })
+            .find_map(|(_, output)| output.contains("reduction . reduce_b ::").then_some(output))
             .expect("rendered Root node");
         let root = root.split_whitespace().collect::<Vec<_>>().join(" ");
 
