@@ -9,7 +9,7 @@
 //! error path only.
 //!
 //! The pre-reduction stack is not kept on the hot path. The state stack at any cursor is a
-//! function of the tokens consumed since the parse began, so [`DeferredExpected::capture`]
+//! function of the tokens consumed since the parse began, so `DeferredExpected::capture`
 //! replays the automaton, states only, from the parse's origin to the moment the failing token
 //! was first read (default reductions taken without a lookahead do not depend on the token, so
 //! replaying them is exact). The first read of the expected set then simulates every terminal
