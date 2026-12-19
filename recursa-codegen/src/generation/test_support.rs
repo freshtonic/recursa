@@ -555,7 +555,6 @@ pub(super) fn explorer_rendering_consumes_its_frozen_schema_plan() {
         .join("\n");
     for frozen in [
         "FrozenExplorerSchema",
-        "frozen_element",
         "OptionalOneOrMore",
         "FROZEN_DISPLAY",
     ] {
@@ -564,6 +563,16 @@ pub(super) fn explorer_rendering_consumes_its_frozen_schema_plan() {
             "rendered explorer content must consume frozen decision {frozen}"
         );
     }
+    // An element's name and role come from the provenance element table the parser shares, so
+    // the Explorer element schema points at that entry instead of repeating the frozen name.
+    assert!(
+        !generated.contains("frozen_element"),
+        "explorer element names must come from the shared element table"
+    );
+    assert!(
+        generated.contains("& __RECURSA_ELEMENTS_"),
+        "explorer element schemas must point at the shared element table"
+    );
     assert!(
         generated.contains("Option < recursa :: __private :: ExplorerSampleFn >"),
         "capable roots must name the runtime sample callback alias instead of emitting a lint-prone nested function type"
