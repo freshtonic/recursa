@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.11...recursa-codegen-v0.2.0) - 2026-12-19
+
+### Added
+
+- [**breaking**] share element tables, add arena views, remove the Flat AST ([#178](https://github.com/freshtonic/recursa/pull/178))
+
+### Other
+
+- share generic reduce helpers across simple reduce actions ([#177](https://github.com/freshtonic/recursa/pull/177))
+
 ## [0.1.11](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.10...recursa-codegen-v0.1.11) - 2026-12-03
 
 ### Other
