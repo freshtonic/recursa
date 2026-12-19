@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.2.0...recursa-codegen-v0.2.1) - 2026-12-19
+
+### Other
+
+- compute a parse error's expected set only when it is read ([#181](https://github.com/freshtonic/recursa/pull/181))
+
 ## [0.2.0](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.1.11...recursa-codegen-v0.2.0) - 2026-12-19
 
 ### Added

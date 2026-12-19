@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/freshtonic/recursa/compare/recursa-core-v0.2.0...recursa-core-v0.2.1) - 2026-12-19
+
+### Other
+
+- compute a parse error's expected set only when it is read ([#181](https://github.com/freshtonic/recursa/pull/181))
+- *(recursa-core)* reuse parse stacks and skip needless operator scans ([#180](https://github.com/freshtonic/recursa/pull/180))
+
 ## [0.2.0](https://github.com/freshtonic/recursa/compare/recursa-core-v0.1.11...recursa-core-v0.2.0) - 2026-12-19
 
 ### Added
