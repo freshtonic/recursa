@@ -1721,11 +1721,6 @@ impl<'context, 'input, 'arena, A> ParseContext<'context, 'input, 'arena, A> {
         self.input.source()
     }
 
-    /// Returns matching static grammar metadata.
-    pub(crate) fn grammar(&self) -> &'static GrammarInfo {
-        self.input.grammar()
-    }
-
     /// Returns mutable caller construction state.
     pub(crate) fn builder(&mut self) -> &mut A {
         self.input.builder()
@@ -1810,8 +1805,12 @@ impl<'context, 'input, 'arena, A> ParseContext<'context, 'input, 'arena, A> {
     }
 
     /// Constructs an unexpected-input diagnostic at the current cursor.
-    pub(crate) fn unexpected(&self, expected: &FollowSet) -> ParseError {
-        ParseError::unexpected(self.input, expected)
+    /// Builds the error for the token at the cursor with an expected set computed on first read.
+    pub(crate) fn unexpected_deferred(
+        &self,
+        expected: crate::lr::lac::DeferredExpected,
+    ) -> ParseError {
+        ParseError::unexpected_deferred(self.input, expected)
     }
 
     /// Converts a matched record into borrowed content-token text.

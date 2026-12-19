@@ -53,6 +53,34 @@ impl<'src> LexResult<'src> {
         self.input_with_builder(grammar, ())
     }
 
+    /// Creates parser input that takes ownership of the records instead of copying them.
+    ///
+    /// [`LexResult::input`] copies every token and trivia record so the result stays usable;
+    /// a caller that lexes only to parse once should prefer this.
+    pub fn into_input(self, grammar: &'static GrammarInfo) -> Input<'src> {
+        self.into_input_with_builder(grammar, ())
+    }
+
+    /// Creates parser input carrying caller-owned construction state, taking ownership of the
+    /// records instead of copying them.
+    pub fn into_input_with_builder<A>(
+        self,
+        grammar: &'static GrammarInfo,
+        builder: A,
+    ) -> Input<'src, A> {
+        let bounds = Span::new(0, self.source.len())
+            .expect("lexed source length was validated before input construction");
+        Input {
+            source: self.source,
+            bounds,
+            records: Cow::Owned(self.records),
+            trivia: self.trivia.map(Cow::Owned),
+            cursor: 0,
+            grammar,
+            builder,
+        }
+    }
+
     /// Creates parser input carrying caller-owned construction state.
     pub fn input_with_builder<A>(
         &self,

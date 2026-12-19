@@ -1945,6 +1945,21 @@ pub(super) fn render_root(
                     inner: self.inner.input_with_builder(&super::__RECURSA_GRAMMAR, builder),
                 }
             }
+
+            /// Creates parser input that takes ownership of the lexed records instead of
+            /// copying them, for a caller that lexes only to parse once.
+            pub fn into_input(self) -> Input<'input> {
+                Input {
+                    inner: self.inner.into_input(&super::__RECURSA_GRAMMAR),
+                }
+            }
+
+            /// Like [`Self::into_input`], with caller-owned construction state.
+            pub fn into_input_with_builder<A>(self, builder: A) -> Input<'input, A> {
+                Input {
+                    inner: self.inner.into_input_with_builder(&super::__RECURSA_GRAMMAR, builder),
+                }
+            }
         }
 
         pub fn lex(source: &str) -> LexResult<'_> {

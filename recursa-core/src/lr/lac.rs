@@ -20,8 +20,8 @@
 //! rule counts as a continuation, since the parse would have ended without an error on it.
 
 use super::tables::{DecodedTables, LrTables, TableAction};
+use crate::ExpectedAtomId;
 use crate::parsed::ParseContext;
-use crate::{ExpectedAtomId, FollowSet};
 
 /// The most reductions one terminal's exploration may take before it counts as rejected.
 ///
@@ -48,41 +48,73 @@ pub struct ErrorSite {
     pub accepts: bool,
 }
 
-/// Computes the expected set of a failed parse by lookahead correction.
+/// The expected set of one failed parse, computed only when someone reads it.
 ///
-/// Replays the state stack to the point the failing token was first read, then explores every
-/// terminal from it; see the module documentation.
-pub fn expected_set<A>(
-    context: &ParseContext<'_, '_, '_, A>,
-    tables: &LrTables,
+/// Exploring every terminal of a large grammar costs far more than the parse that failed, and
+/// most callers that reject a statement never render what was expected. So the error path does
+/// only the cheap part eagerly, the replay of the state stack, which needs the parse's records,
+/// and keeps that stack here; the per-terminal exploration runs on the first read.
+pub(crate) struct DeferredExpected {
+    /// The grammar's tables.
+    tables: &'static LrTables,
+    /// The state stack as it was when the failing token was first read.
+    stack: Vec<u32>,
+    /// The kind of the record after the failing one, for lookahead filters.
+    next: Option<u32>,
+    /// Where the parse failed.
     site: ErrorSite,
-) -> FollowSet {
-    let decoded = tables.decoded();
-    let stack = replay(context, decoded, site);
-    let atoms = tables.expected_atoms();
-    let end_marker = tables.end_marker();
-    let next = context
-        .record(site.failing + 1)
-        .map(|record| u32::from(record.kind));
-    let kind_count = context.grammar().kind_count();
-    let mut words = vec![0_u64; kind_count.div_ceil(64)];
-    let mut expected = Vec::new();
-    let mut scratch = Scratch::over(&stack);
-    for terminal in 0..=end_marker {
-        if terminal == end_marker || !scratch.continues(decoded, terminal, next, &site) {
-            continue;
-        }
-        let index = terminal as usize;
-        if index < kind_count {
-            words[index / 64] |= 1 << (index % 64);
-        }
-        if let Some(atom) = atoms.get(index).copied().filter(|atom| *atom != 0) {
-            expected.push(ExpectedAtomId(atom - 1));
+    /// The expected atoms, once computed.
+    atoms: std::sync::OnceLock<Vec<ExpectedAtomId>>,
+}
+
+impl DeferredExpected {
+    /// Replays the failed parse's state stack and keeps what the exploration will need.
+    pub(crate) fn capture<A>(
+        context: &ParseContext<'_, '_, '_, A>,
+        tables: &'static LrTables,
+        site: ErrorSite,
+    ) -> Self {
+        let stack = replay(context, tables.decoded(), site);
+        let next = context
+            .record(site.failing + 1)
+            .map(|record| u32::from(record.kind));
+        Self {
+            tables,
+            stack,
+            next,
+            site,
+            atoms: std::sync::OnceLock::new(),
         }
     }
-    expected.sort_unstable();
-    expected.dedup();
-    FollowSet::owned(kind_count as u32, words, expected)
+
+    /// Returns the expected atoms, exploring every terminal on the first call.
+    pub(crate) fn atoms(&self) -> &[ExpectedAtomId] {
+        self.atoms.get_or_init(|| self.explore())
+    }
+
+    /// Explores every terminal from the replayed stack; see the module documentation.
+    fn explore(&self) -> Vec<ExpectedAtomId> {
+        let decoded = self.tables.decoded();
+        let atoms = self.tables.expected_atoms();
+        let end_marker = self.tables.end_marker();
+        let mut expected = Vec::new();
+        let mut scratch = Scratch::over(&self.stack);
+        for terminal in 0..end_marker {
+            if !scratch.continues(decoded, terminal, self.next, &self.site) {
+                continue;
+            }
+            if let Some(atom) = atoms
+                .get(terminal as usize)
+                .copied()
+                .filter(|atom| *atom != 0)
+            {
+                expected.push(ExpectedAtomId(atom - 1));
+            }
+        }
+        expected.sort_unstable();
+        expected.dedup();
+        expected
+    }
 }
 
 /// Rebuilds the state stack as it was when the failing token was first read.

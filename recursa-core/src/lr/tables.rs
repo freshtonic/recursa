@@ -415,12 +415,25 @@ impl DecodedTables {
 
 /// Reads one base64 digit.
 fn digit(byte: u8) -> u32 {
-    ALPHABET
-        .iter()
-        .position(|candidate| *candidate == byte)
-        .map(|value| value as u32)
-        .unwrap_or_else(|| panic!("byte {byte:#04x} is outside the LR table alphabet"))
+    match DIGITS[usize::from(byte)] {
+        u8::MAX => panic!("byte {byte:#04x} is outside the LR table alphabet"),
+        value => u32::from(value),
+    }
 }
+
+/// The value of each byte of [`ALPHABET`], or `u8::MAX` for a byte outside it.
+///
+/// Decoding reads several hundred thousand digits on a grammar's first parse, so each digit is
+/// one table load rather than a search of the alphabet.
+const DIGITS: [u8; 256] = {
+    let mut digits = [u8::MAX; 256];
+    let mut value = 0;
+    while value < ALPHABET.len() {
+        digits[ALPHABET[value] as usize] = value as u8;
+        value += 1;
+    }
+    digits
+};
 
 /// Decodes an unsigned table literal: a width digit, then `width` digits per cell.
 fn decode_unsigned(literal: &[u8]) -> Vec<u32> {
