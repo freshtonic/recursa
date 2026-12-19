@@ -259,11 +259,8 @@ let rejected = parsed.requirement_above(grammar::Configuration::V1.id());
 
 Each answer is a `Requirement` with the gate's configuration, site, message data, citation and
 the extent of the construct. An `arena_ast` grammar answers the same two questions with the
-same two methods on its `ArenaParsed`, and a `flat` grammar with the same two methods on its
-`FlatAst`, so a consumer reads the configuration, the construct and the extent whichever storage
-the grammar declares. A flat result keeps one span per Node and per text rather than an
-occurrence tree, so it reports the extent of a gated element with attached fixed syntax as the
-value's own, which the design note tabulates. `Requires::minimum_requirement` and
+same two methods on its `ArenaParsed`, so a consumer reads the configuration, the construct and
+the extent whichever storage the grammar declares. `Requires::minimum_requirement` and
 `Requires::requirement_above` answer the same questions for a detached value and report no
 span, because a span lives in the parse provenance and not in the value. A gate on a `tokens!`
 entry removes its entry and records nothing: two same-named
@@ -334,7 +331,7 @@ if let Err(error) = grammar::Unique::parse_spanned(&mut input) {
 }
 ```
 
-The value, arena and flat parses accept and reject the same sources with the same note and the
+The value and arena parses accept and reject the same sources with the same note and the
 same span. See the [design note](../docs/declared-rejections.md).
 
 A `next_exclusion` matcher can also limit a numeric value. Write a pattern that
@@ -584,14 +581,12 @@ No features are enabled by default.
 Build-time diagram, Explorer, or spans generation also enables the same
 feature on `recursa-codegen`.
 
-## Experimental: the Flat AST
+## The Flat AST was removed
 
-The `flat` grammar flag and the Flat AST it generates (`FlatAst`, `FlatPool`, `FlatStorage`,
-`FlatPretty`, the `Flat*` traversal types and the `parse_flat` entry points) are **experimental
-and unstable**. The Flat AST is not currently faster than the normal arena AST: the full-corpus
-benchmarks measured it about 5% slower. Its API may change in any release, and the feature may be
-deprecated and removed. Prefer `arena_ast` unless you are evaluating the Flat AST. Tracked in
-[#174](https://github.com/freshtonic/recursa/issues/174).
+The experimental `flat` grammar flag, the `#[flat(...)]` attribute, the `flat = path` argument of
+`#[validate(...)]` and the generated Flat AST types are gone: the Flat AST was not faster than the
+arena AST. Each removed surface reports a migration error. Use `arena_ast` for a compact AST. See
+[ADR 0015](../docs/adr/0015-remove-the-flat-ast.md).
 
 ## Public boundary
 

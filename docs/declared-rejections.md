@@ -155,8 +155,8 @@ PostgreSQL 16 and later, every radix fold to the same text.
 The struct is refused when it is reduced, which is the one place that holds its field. The rule is
 planned as a text rule over a single variant, tag 0, so the runtime walk is the one above with one
 item. The error span is the extent of the field's own value, without the fixed tokens its
-`#[tok(...)]` group writes around it, as `parser_errposition(@2)` gives. The value, arena and flat
-reduces each check the struct they have just built, so all three agree. A struct takes text rules
+`#[tok(...)]` group writes around it, as `parser_errposition(@2)` gives. The value and arena
+reduces each check the struct they have just built, so both agree. A struct takes text rules
 only: `pair(...)` and `once(...)` read a repetition, and on a struct they are `RCA3145`.
 
 ### Classification through a projection
@@ -208,10 +208,8 @@ with no projection generates the code it generated before projections existed. A
 no classification of the struct, so the struct can also classify one of its own fields for its own
 text rules, as `EscapeClause` can refuse an escape character that is not valid.
 
-The nested key reads the paths through field access. The flat key reads the struct and each
-struct a path passes through out of their pools, and the token texts out of the text pool, so
-nothing is materialized and all three storages still agree. A text that a spelling function makes
-is owned, so only a key that reads one holds a `Cow<str>`.
+The key reads the paths through field access. A text that a spelling function makes is owned, so
+only a key that reads one holds a `Cow<str>`.
 
 A projection is written on a struct, once. On an enum it is `RCA3145`, a second one on one struct
 is `RCA3154`, and a declaration that cannot be read, or that names more than one path without
@@ -222,10 +220,8 @@ error, because the shape is known only once the Nodes are planned.
 
 The walk reads one **key** per item: its variant tag, its class tag, and the index of its folded
 text in the enum's text table (classification texts first, then rule texts), or none. Generated
-code computes the key and the runtime compares integers, so the walk never sees text. The
-nested key reads the field through the payload; the flat key reads the payload and the wrapper
-out of their pools and the text out of the text pool, so nothing is materialized and all three
-storages still accept and reject the same sources with the same note and span.
+code computes the key and the runtime compares integers, so the walk never sees text. The key
+reads the field through the payload.
 
 ### Order and a known difference
 
@@ -268,28 +264,19 @@ On a struct it is `RCA3145`.
 ### `#[validate(...)]`
 
 ```rust,ignore
-#[validate(crate::validation::overlaps, flat = crate::validation::overlaps_flat)]
+#[validate(crate::validation::overlaps)]
 Overlaps(boxed!(Row), #[tok(OVERLAPS, this)] boxed!(Row)),
 ```
 
-A validation hook names consumer functions, on a Node or on one variant of an enum. The generated
-reduce calls them when it has built the Node, after the Node's own text rules:
-
-- the value and the arena reduces call `path` with `&Node`;
-- the flat reduce calls `flat = path` with `&FlatNode` and `&FlatAst<'_, FlatNode>`. The builder
-  lends its stores as a result rooted at a placeholder handle and takes them back after the call,
-  so the hook indexes handles and lists, and renders a child, with the owner's own API.
-
-A grammar that emits the Flat AST requires `flat = path`, because the three storages must accept
-and reject the same sources. Each function answers `Result<(), Refusal>`. A `Refusal` names a
+A validation hook names a consumer function, on a Node or on one variant of an enum. The value and
+the arena reduces call it with `&Node` when they have built the Node, after the Node's own text
+rules. The function answers `Result<(), Refusal>`. A `Refusal` names a
 static `RejectionNote`, which the consumer builds with `RejectionNote::new`, and optionally the
 semantic field (counted in declaration order over the fields of the Node's variant) whose extent
 the error reports, as `parser_errposition` names one. Without a field, the error is at the extent
 of the whole Node. The failure is the ordinary declared rejection, `RCA4105`.
 
-The nested and the flat function of one check read the same fields in the same order. A check that
-compares values compares their Pretty renderings, which are equal in both storages by
-construction, because one renderer serves both.
+A check that compares values can compare their Pretty renderings.
 
 A hook adds the extent stack to the parse, as a declared rule does. A grammar with neither pays
 nothing.
@@ -394,23 +381,16 @@ already emits, so no LR table changes.
 
 `recursa-core`'s `rejection` module owns the walk. It takes the variant tag of every item in
 source order, with the extent the caller projected for the item the step added, and the static
-rule table, and it answers with the rule's note and that extent. Generation emits one thin call
-site per backend:
-
-- The value parse and the arena parse share the one generated list action, so one call site
-  serves both. It reads each passed item's variant off the `Vec1` it is extending.
-- The flat parse has a parallel generated action. A flat list is a run of handles, and a flat enum
-  is one `Flat{Ident}` in a pool, so the variant of an item is a `match` on the pooled value and
-  nothing is materialized. The items the list has passed are still on the list scratch stack.
-
-Both take the extent from the same place — the extent of the element symbol the step consumed —
-so all three storages accept and reject the same sources with the same note and the same span.
+rule table, and it answers with the rule's note and that extent. The value parse and the arena
+parse share the one generated list action, so one call site serves both. It reads each passed
+item's variant off the `Vec1` it is extending, and takes the extent of the element symbol the step
+consumed, so both storages accept and reject the same sources with the same note and the same
+span.
 `docs/acceptance` has no row that differs.
 
 ### The extent stack
 
-A nested parse never kept the LR extent stack: only flat construction asked for one
-(`recursa-core/src/lr.rs`). The extent of a reduced nonterminal lives nowhere else, so a grammar
+A parse keeps the LR extent stack only on demand (`recursa-core/src/lr.rs`). The extent of a reduced nonterminal lives nowhere else, so a grammar
 that declares a rejection rule now asks for the stack in its generated parse entry point, through
 `ParseContext::demand_extents`. The request is independent of the capture request, because
 accepting or rejecting a parse must not depend on the entry point and neither must the position of
@@ -450,8 +430,7 @@ sampled value always parses back. A text rule can refuse every item of a sampled
 bytes describe no value.
 
 The arena form samples its seed mirror and then materializes it, and the mirror receives the same
-filter from the same rendering, so the two forms drop the same items. A flat grammar has no
-sampler of its own.
+filter from the same rendering, so the two forms drop the same items.
 
 A struct with text rules samples again when a rule refuses the sampled value, at most
 `ARBITRARY_REJECTION_ATTEMPTS` (8) times, and then answers `arbitrary::Error::IncorrectFormat`.

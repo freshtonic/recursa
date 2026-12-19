@@ -1,6 +1,6 @@
 # Let a validation hook refuse a Node when its reduce builds it
 
-Status: accepted
+Status: accepted; amended by [ADR 0015](0015-remove-the-flat-ast.md), which removed the Flat AST and with it the `flat = path` hook
 
 Design: [`docs/declared-rejections.md`](../declared-rejections.md), "Refused variants and
 validation hooks". Raised by freshtonic/pgtk#55.

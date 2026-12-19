@@ -1,7 +1,7 @@
 // The scaffolder writes this template to `src/grammar.rs` and replaces `{{AST}}` with the AST
-// storage under test: nothing for ordinary nested storage, `arena_ast,` for an arena AST, or
-// `flat,` for a Flat AST. One grammar therefore serves every storage, and all three must accept
-// and reject the same sources, with the same note and the same span.
+// storage under test: nothing for ordinary nested storage, or `arena_ast,` for an arena AST. One
+// grammar therefore serves both storages, and both must accept and reject the same sources, with
+// the same note and the same span.
 recursa::grammar! {
     module = crate::grammar,
     {{AST}}
@@ -333,7 +333,7 @@ recursa::ast_node! {
         First,
         #[tok(LAST)]
         Last,
-        #[validate(crate::at_most_two, flat = crate::at_most_two_flat)]
+        #[validate(crate::at_most_two)]
         #[tok(MANY, LPAREN, this, RPAREN)]
         Many(one_or_many!(ColumnName)),
     }
@@ -342,7 +342,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `PAIR (<name>...)`: a validation hook of the struct refuses a list that is not two names,
     /// as the `row OVERLAPS row` action refuses a row that is not two values.
-    #[validate(crate::two_names, flat = crate::two_names_flat)]
+    #[validate(crate::two_names)]
     #[tok(PAIR, LPAREN, this, RPAREN)]
     pub struct Pair {
         pub names: one_or_many!(ColumnName),

@@ -34,8 +34,6 @@ pub(super) fn emission_plan_validation_count() -> usize {
 pub(super) struct EmissionPlan {
     /// Whether semantic boxes and vectors borrow the parse-owned arena.
     pub(super) arena_ast: bool,
-    /// Whether the grammar emits the Flat AST representation beside the nested one.
-    pub(super) flat: bool,
     /// Generation identity over canonical lowered content and emitter protocol.
     pub(super) identity: String,
     /// Authored facade mapping used by all generated Rust paths.
@@ -337,8 +335,7 @@ fn plan_framing(
 
 /// Reports whether every module segment and the declaration itself are public.
 ///
-/// The walk itself lives in [`crate::discovery::publicly_reachable`], because source modeling
-/// applies the same reachability rule to a `#[flat(pool)]` declaration before generation runs.
+/// The walk itself lives in [`crate::discovery::publicly_reachable`].
 pub(super) fn publicly_reachable(
     tree: &crate::discovery::DiscoveredModuleTree,
     module: ModuleId,
@@ -993,11 +990,6 @@ impl EmissionPlan {
         } else {
             ";arena_ast=false"
         });
-        canonical.push_str(if resolved.build_inputs.flat {
-            ";flat=true"
-        } else {
-            ";flat=false"
-        });
         let requirements = plan_requirements(resolved, &nodes);
         canonical.push_str(&format!(";requirements={requirements:?}"));
         // A rejection rule changes the generated list action and the parse entry point, so the
@@ -1010,7 +1002,7 @@ impl EmissionPlan {
         canonical.push_str(&format!(";restrictions={restrictions:?}"));
         // A refused variant or a hook changes the generated reduce, so the table belongs to the
         // identity of the Generation it produced.
-        let validations = plan_validations(resolved, resolved.build_inputs.flat)?;
+        let validations = plan_validations(resolved)?;
         canonical.push_str(&format!(";validations={validations:?}"));
         // A variant that sampling omits changes the generated `Arbitrary` choice. A grammar that
         // omits none adds nothing, so its identity is the one it had before the declaration
@@ -1022,7 +1014,6 @@ impl EmissionPlan {
         let identity = format!("g_{:016x}", stable_hash(canonical.as_bytes()));
         let plan = Self {
             arena_ast: resolved.build_inputs.arena_ast,
-            flat: resolved.build_inputs.flat,
             identity,
             facade,
             module_anchor,

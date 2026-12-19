@@ -5,8 +5,8 @@ This document is the declaration and nested-output contract.
 
 ## Settled requirements
 
-- Node declarations are the canonical source. Nested and flat ASTs are concrete representations,
-  neither of which supplies the other's schema. See
+- Node declarations are the canonical source. The nested AST, in its value and arena forms, is a
+  concrete representation of them, not the source of the schema. See
   [ADR 0010](adr/0010-declare-nodes-independently-of-ast-representation.md).
 - Use `ast_node!` as the macro-based declaration surface.
 - The macro replaces concrete structs/enums with `Node` derives as the destination authoring
@@ -82,7 +82,6 @@ This document is the declaration and nested-output contract.
   variant, which keeps the variant out of generated sampling, and `#[implausible]` on an enum
   variant, which keeps it out of `SampleMode::Plausible` sampling only. See
   [declared rejections](declared-rejections.md).
-- Flat AST variant design is out of scope for this session.
 
 The motivating declaration is:
 
@@ -193,32 +192,6 @@ field-level `#[tok(...)]` that contains `this` and targets a repeated field requ
 `this` is unaffected on a field whose own type is not repeated (including `Option<T>` where `T` is
 not itself repeated); the ambiguity exists only when the field's own declared cardinality repeats.
 
-## Flat output mapping
-
-A grammar root that declares `flat` gets a second representation beside the nested one. Every
-declaration then also receives a lifetime-free `Copy` type named `Flat{Ident}`, in the
-declaration's own module and at its own visibility. The mapping is in
-[the flat AST design](flat-ast-design.md).
-
-`#[flat(pool)]` on a whole struct or enum puts every application of that declaration in its own
-typed pool. `#[flat(pool, max_size = N)]` adds a generated assertion that the flat type is at most
-`N` bytes. A declaration without the attribute reaches the grammar's shared pool.
-
-```rust,ignore
-ast_node! {
-    #[flat(pool, max_size = 16)]
-    pub enum Expr {
-        Name { name: Name },
-        Neg(boxed!(Expr)),
-    }
-}
-```
-
-The attribute belongs on a declaration, not on a variant or a field, because a typed pool holds
-every Node of one type. A pooled declaration must be publicly reachable, because the generated
-owner names one pool field per pooled application. `#[flat(...)]` in a grammar whose root omits
-`flat` is an error.
-
 The accepted omission surface is:
 
 ```rust,ignore
@@ -311,8 +284,8 @@ flowchart TD
     F1 --> G
 ```
 
-There are no unresolved declaration-design branches. Flat representation design remains outside
-this milestone.
+There are no unresolved declaration-design branches. The Flat AST, once a second representation,
+was removed ([ADR 0015](adr/0015-remove-the-flat-ast.md)).
 
 ## Scripted grammar migration
 

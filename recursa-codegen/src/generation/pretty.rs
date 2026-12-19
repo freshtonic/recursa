@@ -2118,10 +2118,9 @@ pub(super) fn render_declared_enum_pretty(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
     node_index: usize,
-    access: PrettyAccess,
 ) -> proc_macro2::TokenStream {
     let facade = &plan.facade;
-    let node_ident = &access.target_ident(node);
+    let node_ident = &node.ident.clone();
     let behavior = plan.pretty.nodes[node_index]
         .as_ref()
         .expect("validated Pretty Node behavior");
@@ -2129,7 +2128,7 @@ pub(super) fn render_declared_enum_pretty(
         .declared
         .as_ref()
         .expect("validated declared-precedence Pretty behavior");
-    let frame = access.frame(plan, node);
+    let frame = pretty_frame(plan, node);
     let PrettyFrame {
         inherent_generics,
         type_generics,
@@ -2165,7 +2164,7 @@ pub(super) fn render_declared_enum_pretty(
             // The token after the first operand, which the parser compares with the operand's
             // rule when it decides to reduce it (`docs/declared-precedence.md`, "Consumers").
             let lookahead =
-                render_first_operand_lookahead(variant, node.node, &bindings, access, &capable);
+                render_first_operand_lookahead(variant, node.node, &bindings, &capable);
             // The operands a restriction retypes in this variant receive the restriction the
             // value was rendered under (`docs/declared-precedence.md`, "Restricted expressions").
             let edges = restricted_edges(variant, node.node);
@@ -2241,7 +2240,6 @@ pub(super) fn render_declared_enum_pretty(
                                     &variant.elements,
                                     index,
                                     |holder| element_binding(&variant.elements, &bindings, holder),
-                                    access,
                                     &capable,
                                 );
                                 render_pretty_element(
@@ -2250,7 +2248,6 @@ pub(super) fn render_declared_enum_pretty(
                                     element,
                                     behavior,
                                     Some((quote!(#binding), true)),
-                                    access,
                                     followed,
                                 )
                             }
@@ -2293,7 +2290,6 @@ pub(super) fn render_declared_enum_pretty(
                                     },
                                     _ => quote!(::core::option::Option::None),
                                 };
-                                let wrappers = &access.value_wrappers(wrappers);
                                 let minimum = render_pretty_declared_minimum(*minimum);
                                 // An interior operand that ends a rule of this Node in some
                                 // derivation is also a last operand there.
@@ -2316,7 +2312,7 @@ pub(super) fn render_declared_enum_pretty(
                                 } else {
                                     quote!(#binding)
                                 };
-                                let semantic = access.declared_recursion(
+                                let semantic = pretty_declared_recursion(
                                     operand,
                                     &minimum,
                                     &next,
@@ -2618,7 +2614,7 @@ pub(super) fn render_declared_enum_pretty(
         )?;),
     );
     let restricted_entry = (!restrictions.is_empty())
-        .then(|| render_pretty_restricted_entry(plan, node, access, restricted_node));
+        .then(|| render_pretty_restricted_entry(plan, node, restricted_node));
     let followed_node = render_pretty_hints(
         &behavior.pretty,
         quote!(self.__recursa_pretty_declared(
@@ -2629,9 +2625,9 @@ pub(super) fn render_declared_enum_pretty(
             ::core::option::Option::None,
         )?;),
     );
-    let followed_entry = render_pretty_followed_entry(plan, node, access, followed_node);
-    let trait_impl = render_pretty_trait_impl(plan, node, access, &behavior.pretty, rendered_node);
-    let leading = render_pretty_leading_level(plan, node, access, &capable);
+    let followed_entry = render_pretty_followed_entry(plan, node, followed_node);
+    let trait_impl = render_pretty_trait_impl(plan, node, &behavior.pretty, rendered_node);
+    let leading = render_pretty_leading_level(plan, node, &capable);
     quote! {
         #leading
 
@@ -2699,208 +2695,75 @@ pub(super) enum FieldDispatch {
     Followed(proc_macro2::TokenStream),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Which representation one generated Pretty body reads its values out of.
-///
-/// Every layout decision — spacing, breaks, groups, separators, presence and declared-precedence
-/// parenthesization — is shared, because both representations render the same
-/// [`PrettyNodeBehavior`]. Only two things differ: a nested field owns its child and renders it
-/// through the `Pretty` trait, while a flat field holds a four-byte handle that only the result's
-/// stores can resolve.
-pub(super) enum PrettyAccess {
-    /// The nested AST: a field owns its child and renders through `Pretty`.
-    Nested,
-    /// A Flat AST: a field holds a handle and renders through the result's stores.
-    Flat,
-}
-
-impl PrettyAccess {
-    /// Returns the type one rendered implementation and its patterns name.
-    pub(super) fn target_ident(self, node: &NodeParsePlan) -> Ident {
-        match self {
-            Self::Nested => node.ident.clone(),
-            Self::Flat => flat_type_ident(&node.ident),
+/// Renders the child dispatch of one semantic value.
+fn pretty_dispatch(
+    plan: &EmissionPlan,
+    value: proc_macro2::TokenStream,
+    content_token: bool,
+) -> proc_macro2::TokenStream {
+    let facade = &plan.facade;
+    let module_anchor = &plan.module_anchor;
+    if content_token {
+        quote! {
+            <_ as #module_anchor::__RecursaPrettyWith>
+                ::__recursa_pretty_with(#value, context)
         }
-    }
-
-    /// Returns the storage wrappers a value access of this representation actually spells.
-    ///
-    /// A flat field has no `Box` layer: the design's field-mapping table maps `boxed!(T)` and `T`
-    /// to the same handle, so a flat access never dereferences one.
-    fn value_wrappers(self, wrappers: &[FieldWrapper]) -> Vec<FieldWrapper> {
-        match self {
-            Self::Nested => wrappers.to_vec(),
-            Self::Flat => wrappers
-                .iter()
-                .copied()
-                .filter(|wrapper| !matches!(wrapper, FieldWrapper::Boxed))
-                .collect(),
-        }
-    }
-
-    /// Renders the child dispatch of one semantic value.
-    fn dispatch(
-        self,
-        plan: &EmissionPlan,
-        value: proc_macro2::TokenStream,
-        content_token: bool,
-    ) -> proc_macro2::TokenStream {
-        let facade = &plan.facade;
-        let module_anchor = &plan.module_anchor;
-        match (self, content_token) {
-            (Self::Nested, true) => quote! {
-                <_ as #module_anchor::__RecursaPrettyWith>
-                    ::__recursa_pretty_with(#value, context)
-            },
-            (Self::Nested, false) => quote!(#facade::Pretty::pretty(#value, context)),
-            // A flat child is a handle, an optional handle, a list handle or a text handle, and
-            // one generated container trait resolves every one of them against the store.
-            (Self::Flat, _) => flat_pretty_dispatch(plan, value),
-        }
-    }
-
-    /// Renders the item iteration of one repeated field's container.
-    fn iterate(self, collection: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
-        match self {
-            Self::Nested => quote!((#collection).iter()),
-            Self::Flat => flat_pretty_iterate(collection),
-        }
-    }
-
-    /// Renders the container of one repeated field, ready to iterate.
-    ///
-    /// A nested container is borrowed in place. A flat one is a `Copy` list handle, which the
-    /// store resolves into a run, so it is taken by value instead.
-    fn collection(
-        self,
-        value: proc_macro2::TokenStream,
-        wrappers: &[FieldWrapper],
-        value_is_reference: bool,
-    ) -> proc_macro2::TokenStream {
-        match self {
-            Self::Nested => render_terminal_reference(value, wrappers, value_is_reference),
-            Self::Flat => flat_pretty_collection(value, value_is_reference),
-        }
-    }
-
-    /// Renders the optional container of one repeated field, ready to test and iterate.
-    fn optional_collection(
-        self,
-        value: proc_macro2::TokenStream,
-        wrappers: &[FieldWrapper],
-        value_is_reference: bool,
-    ) -> proc_macro2::TokenStream {
-        match self {
-            Self::Nested => render_optional_view_reference(value, wrappers, value_is_reference),
-            Self::Flat => flat_pretty_collection(value, value_is_reference),
-        }
-    }
-
-    /// Renders the recursive call one declared-precedence operand makes on its own family.
-    fn declared_recursion(
-        self,
-        operand: proc_macro2::TokenStream,
-        minimum: &proc_macro2::TokenStream,
-        next: &proc_macro2::TokenStream,
-        restriction: &proc_macro2::TokenStream,
-    ) -> proc_macro2::TokenStream {
-        match self {
-            Self::Nested => quote! {
-                (#operand).__recursa_pretty_declared(context, #minimum, #next, #restriction)
-            },
-            Self::Flat => flat_pretty_declared_recursion(operand, minimum, next, restriction),
-        }
-    }
-
-    /// Renders the call of one field that names a restricted expression of a declared base: the
-    /// base's restricted entry, which writes the parentheses the site needs.
-    fn restricted_dispatch(
-        self,
-        value: proc_macro2::TokenStream,
-        restriction: u16,
-    ) -> proc_macro2::TokenStream {
-        match self {
-            Self::Nested => quote!((#value).__recursa_pretty_restricted(context, #restriction)),
-            // The value is a reference to a handle; the binding keeps the lint
-            // `clippy::deref_addrof` off a field the caller borrows in place.
-            Self::Flat => quote! {
-                {
-                    let __recursa_handle: &_ = #value;
-                    __recursa_ast[*__recursa_handle].__recursa_pretty_restricted(
-                        __recursa_ast,
-                        context,
-                        #restriction,
-                    )
-                }
-            },
-        }
-    }
-
-    /// Renders the call of one field that holds a declared base directly and that a token with
-    /// a level follows: the base's followed entry, which writes the parentheses that keep the
-    /// parser from shifting that token into the value.
-    fn followed_dispatch(
-        self,
-        value: proc_macro2::TokenStream,
-        next: &proc_macro2::TokenStream,
-    ) -> proc_macro2::TokenStream {
-        match self {
-            Self::Nested => quote!((#value).__recursa_pretty_followed(context, #next)),
-            Self::Flat => quote! {
-                {
-                    let __recursa_handle: &_ = #value;
-                    __recursa_ast[*__recursa_handle].__recursa_pretty_followed(
-                        __recursa_ast,
-                        context,
-                        #next,
-                    )
-                }
-            },
-        }
-    }
-
-    /// Renders the call of one semantic field value, as its [`FieldDispatch`] selects.
-    fn field_dispatch(
-        self,
-        plan: &EmissionPlan,
-        value: proc_macro2::TokenStream,
-        content_token: bool,
-        field: &FieldDispatch,
-    ) -> proc_macro2::TokenStream {
-        match field {
-            FieldDispatch::Plain => self.dispatch(plan, value, content_token),
-            FieldDispatch::Restricted(restriction) => self.restricted_dispatch(value, *restriction),
-            FieldDispatch::Followed(next) => self.followed_dispatch(value, next),
-        }
-    }
-
-    /// Returns the frame the private declared-precedence helpers are assembled into.
-    fn frame(self, plan: &EmissionPlan, node: &NodeParsePlan) -> PrettyFrame {
-        match self {
-            Self::Nested => {
-                let (inherent_generics, type_generics, inherent_where) =
-                    pretty_impl_parts(&plan.facade, node);
-                PrettyFrame {
-                    inherent_generics,
-                    type_generics,
-                    inherent_where,
-                    method_generics: proc_macro2::TokenStream::new(),
-                    method_where: proc_macro2::TokenStream::new(),
-                    method_parameters: proc_macro2::TokenStream::new(),
-                    method_arguments: proc_macro2::TokenStream::new(),
-                }
-            }
-            Self::Flat => flat_pretty_frame(plan, node),
-        }
+    } else {
+        quote!(#facade::Pretty::pretty(#value, context))
     }
 }
 
-/// The representation-specific frame one Node's private Pretty helpers are assembled into.
+/// Renders the recursive call one declared-precedence operand makes on its own family.
+fn pretty_declared_recursion(
+    operand: proc_macro2::TokenStream,
+    minimum: &proc_macro2::TokenStream,
+    next: &proc_macro2::TokenStream,
+    restriction: &proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
+    quote! {
+        (#operand).__recursa_pretty_declared(context, #minimum, #next, #restriction)
+    }
+}
+
+/// Renders the call of one semantic field value, as its [`FieldDispatch`] selects.
 ///
-/// A nested helper needs nothing but the value, so every method-level field is empty and the
-/// implementation block carries the Node's `Pretty` bounds. A flat helper threads the result's
-/// stores through each generated method, because only they can resolve a handle, and an inherent
-/// implementation block cannot bind the store's own parameters.
+/// A field that names a restricted expression of a declared base calls the base's restricted
+/// entry, which writes the parentheses the site needs. A field that holds a declared base
+/// directly and that a token with a level follows calls the base's followed entry, which writes
+/// the parentheses that keep the parser from shifting that token into the value.
+fn pretty_field_dispatch(
+    plan: &EmissionPlan,
+    value: proc_macro2::TokenStream,
+    content_token: bool,
+    field: &FieldDispatch,
+) -> proc_macro2::TokenStream {
+    match field {
+        FieldDispatch::Plain => pretty_dispatch(plan, value, content_token),
+        FieldDispatch::Restricted(restriction) => {
+            quote!((#value).__recursa_pretty_restricted(context, #restriction))
+        }
+        FieldDispatch::Followed(next) => quote!((#value).__recursa_pretty_followed(context, #next)),
+    }
+}
+
+/// Returns the frame the private declared-precedence helpers are assembled into.
+fn pretty_frame(plan: &EmissionPlan, node: &NodeParsePlan) -> PrettyFrame {
+    let (inherent_generics, type_generics, inherent_where) = pretty_impl_parts(&plan.facade, node);
+    PrettyFrame {
+        inherent_generics,
+        type_generics,
+        inherent_where,
+        method_generics: proc_macro2::TokenStream::new(),
+        method_where: proc_macro2::TokenStream::new(),
+        method_parameters: proc_macro2::TokenStream::new(),
+        method_arguments: proc_macro2::TokenStream::new(),
+    }
+}
+
+/// The frame one Node's private Pretty helpers are assembled into.
+///
+/// A helper needs nothing but the value, so every method-level field is empty and the
+/// implementation block carries the Node's `Pretty` bounds.
 pub(super) struct PrettyFrame {
     /// Generics of the private helper implementation block.
     pub(super) inherent_generics: proc_macro2::TokenStream,
@@ -2918,39 +2781,33 @@ pub(super) struct PrettyFrame {
     pub(super) method_arguments: proc_macro2::TokenStream,
 }
 
-/// Wraps one rendered Pretty body in the trait implementation of its representation.
+/// Wraps one rendered Pretty body in its `Pretty` trait implementation.
 fn render_pretty_trait_impl(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
-    access: PrettyAccess,
     hints: &PrettyHints,
     body: proc_macro2::TokenStream,
 ) -> proc_macro2::TokenStream {
     let facade = &plan.facade;
     let module_anchor = &plan.module_anchor;
-    let ident = access.target_ident(node);
+    let ident = &node.ident;
     let max_width = plan.pretty_max_width;
     let indent = plan.pretty_indent;
     let hinted_breaks = pretty_hinted_breaks(plan);
     let grouped = render_pretty_baseline_group(hints, body.clone());
-    match access {
-        PrettyAccess::Nested => {
-            let (impl_generics, type_generics, where_clause) = pretty_impl_parts(facade, node);
-            quote! {
-                impl #impl_generics #facade::Pretty for #ident #type_generics #where_clause {
-                    fn pretty(
-                        &self,
-                        context: &mut #facade::PrettyContext,
-                    ) -> ::core::fmt::Result {
-                        context.configure_defaults(#max_width, #indent);
-                #hinted_breaks
-                        context.configure_lexical_boundary(#module_anchor::__recursa_pretty_tokens_fuse);
-                        #grouped
-                    }
-                }
+    let (impl_generics, type_generics, where_clause) = pretty_impl_parts(facade, node);
+    quote! {
+        impl #impl_generics #facade::Pretty for #ident #type_generics #where_clause {
+            fn pretty(
+                &self,
+                context: &mut #facade::PrettyContext,
+            ) -> ::core::fmt::Result {
+                context.configure_defaults(#max_width, #indent);
+        #hinted_breaks
+                context.configure_lexical_boundary(#module_anchor::__recursa_pretty_tokens_fuse);
+                #grouped
             }
         }
-        PrettyAccess::Flat => flat_pretty_trait_impl(plan, node, hints, body),
     }
 }
 
@@ -2969,7 +2826,6 @@ fn render_pretty_element(
     element: &ElementParsePlan,
     behavior: &PrettyElementBehavior,
     semantic_value: Option<(proc_macro2::TokenStream, bool)>,
-    access: PrettyAccess,
     followed: Option<proc_macro2::TokenStream>,
 ) -> proc_macro2::TokenStream {
     match (&element.kind, behavior) {
@@ -3040,7 +2896,6 @@ fn render_pretty_element(
                         (None, Some(next)) if repetition.is_none() => FieldDispatch::Followed(next),
                         (None, _) => FieldDispatch::Plain,
                     };
-                    let wrappers = &access.value_wrappers(wrappers);
                     let rendered = if let Some(attachment) = attachment {
                         render_pretty_attached_semantic(
                             plan,
@@ -3053,7 +2908,6 @@ fn render_pretty_element(
                             *presence,
                             *provenance,
                             content_token,
-                            access,
                             &field,
                         )
                     } else {
@@ -3069,7 +2923,6 @@ fn render_pretty_element(
                             repetition.as_ref(),
                             *provenance,
                             content_token,
-                            access,
                             &field,
                         )
                     };
@@ -3094,24 +2947,23 @@ pub(super) fn render_node_pretty(
     node: &NodeParsePlan,
     node_index: usize,
 ) -> proc_macro2::TokenStream {
-    render_node_pretty_for(plan, node, node_index, PrettyAccess::Nested)
+    render_node_pretty_body(plan, node, node_index)
 }
 
-/// Renders structured Pretty behavior for one Node in the requested representation.
+/// Renders structured Pretty behavior for one Node.
 ///
 /// # Long-function contract
 ///
 /// Rationale: renders one Node from its frozen Pretty behavior and source-order shape.
 /// Invariants: every spacing, break, separator, and provenance decision participates in family
-/// identity, and the two representations differ only in how a value and its children are reached.
+/// identity.
 /// Phases: binds the active shape, renders its element sequence, then writes through PrettyContext.
-pub(super) fn render_node_pretty_for(
+fn render_node_pretty_body(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
     node_index: usize,
-    access: PrettyAccess,
 ) -> proc_macro2::TokenStream {
-    let target_ident = access.target_ident(node);
+    let target_ident = node.ident.clone();
     let behavior = plan.pretty.nodes[node_index]
         .as_ref()
         .expect("validated Pretty Node behavior");
@@ -3145,10 +2997,9 @@ pub(super) fn render_node_pretty_for(
                             .expect("a child leading element is semantic");
                         quote!(&#value)
                     },
-                    access,
                     &capable,
                 );
-                render_pretty_element(plan, index, element, behavior, value, access, followed)
+                render_pretty_element(plan, index, element, behavior, value, followed)
             })
             .collect::<Vec<_>>();
         render_pretty_sequence(layout, &rendered)
@@ -3166,7 +3017,7 @@ pub(super) fn render_node_pretty_for(
             quote!({ #rendered Ok(()) })
         }
         NodeBodyPlan::Enum { .. } if behavior.declared.is_some() => {
-            return render_declared_enum_pretty(plan, node, node_index, access);
+            return render_declared_enum_pretty(plan, node, node_index);
         }
         NodeBodyPlan::Enum { .. } => {
             let variants = trait_variants(&node.body);
@@ -3198,12 +3049,9 @@ pub(super) fn render_node_pretty_for(
                                 &variant.elements,
                                 index,
                                 |holder| element_binding(&variant.elements, &bindings, holder),
-                                access,
                                 &capable,
                             );
-                            render_pretty_element(
-                                plan, index, element, behavior, value, access, followed,
-                            )
+                            render_pretty_element(plan, index, element, behavior, value, followed)
                         })
                         .collect::<Vec<_>>();
                     let rendered = render_pretty_sequence(*layout, &rendered);
@@ -3214,9 +3062,8 @@ pub(super) fn render_node_pretty_for(
         }
     };
     let body = render_pretty_hints(&behavior.pretty, quote!(#body?;));
-    let leading =
-        render_pretty_leading_level(plan, node, access, &pretty_leading_level_nodes(plan));
-    let trait_impl = render_pretty_trait_impl(plan, node, access, &behavior.pretty, body);
+    let leading = render_pretty_leading_level(plan, node, &pretty_leading_level_nodes(plan));
+    let trait_impl = render_pretty_trait_impl(plan, node, &behavior.pretty, body);
     quote!(#trait_impl #leading)
 }
 
@@ -3229,10 +3076,9 @@ pub(super) fn render_pretty_semantic(
     repetition: Option<&PrettyRepetitionBehavior>,
     provenance: PrettyProvenanceBehavior,
     content_token: bool,
-    access: PrettyAccess,
     field: &FieldDispatch,
 ) -> proc_macro2::TokenStream {
-    let pretty = access.field_dispatch(plan, value, content_token, field);
+    let pretty = pretty_field_dispatch(plan, value, content_token, field);
     let render_value = if let Some(repetition) = repetition {
         let separator = repetition
             .separator
@@ -3666,11 +3512,10 @@ pub(super) fn render_pretty_attached_semantic(
     presence: PrettyPresence,
     provenance: PrettyProvenanceBehavior,
     content_token: bool,
-    access: PrettyAccess,
     field: &FieldDispatch,
 ) -> proc_macro2::TokenStream {
     let render_unit = |terminal: proc_macro2::TokenStream| {
-        let semantic = access.field_dispatch(plan, terminal, content_token, field);
+        let semantic = pretty_field_dispatch(plan, terminal, content_token, field);
         render_pretty_attachment_unit(attachment, provenance, semantic)
     };
 
@@ -3695,7 +3540,7 @@ pub(super) fn render_pretty_attached_semantic(
         let space_before_separator = repetition.space_before_separator;
         let space_after_separator = repetition.space_after_separator;
         let render_collection = |collection: proc_macro2::TokenStream| {
-            let items = access.iterate(collection);
+            let items = quote!((#collection).iter());
             let scoped = render_pretty_context_scope(
                 &format_ident!("repetition_scope_style"),
                 quote!(
@@ -3716,7 +3561,7 @@ pub(super) fn render_pretty_attached_semantic(
         };
         let outer_optional = presence == PrettyPresence::Optional;
         let body = if outer_optional {
-            let collection = access.optional_collection(value, outer, value_is_reference);
+            let collection = render_optional_view_reference(value, outer, value_is_reference);
             let rendered = render_collection(quote!(collection));
             quote! {
                 if let Some(collection) = #collection {
@@ -3724,7 +3569,7 @@ pub(super) fn render_pretty_attached_semantic(
                 }
             }
         } else {
-            let collection = access.collection(value, outer, value_is_reference);
+            let collection = render_terminal_reference(value, outer, value_is_reference);
             render_collection(collection)
         };
         let scoped = render_pretty_context_scope(
@@ -4085,7 +3930,6 @@ fn render_field_follow(
     elements: &[ElementParsePlan],
     index: usize,
     holder: impl FnOnce(usize) -> proc_macro2::TokenStream,
-    access: PrettyAccess,
     capable: &BTreeSet<NodeId>,
 ) -> Option<proc_macro2::TokenStream> {
     let analysis = pretty_follow_analysis(plan);
@@ -4096,7 +3940,7 @@ fn render_field_follow(
             .contains(&level.ordinal)
             .then(|| render_leading_level_constant(level)),
         PrettyLeading::Child(child) if capable.contains(&child) && !levels.is_empty() => {
-            let read = render_leading(leading, || holder(holder_index), access, capable)?;
+            let read = render_leading(leading, || holder(holder_index), capable)?;
             let levels = levels.iter();
             Some(quote! {
                 (#read).filter(|(level, _)| matches!(*level, #(#levels)|*))
@@ -4211,22 +4055,13 @@ fn render_leading_level_constant(level: DeclaredVariantLevel) -> proc_macro2::To
 fn render_leading(
     leading: PrettyLeading,
     value: impl FnOnce() -> proc_macro2::TokenStream,
-    access: PrettyAccess,
     capable: &BTreeSet<NodeId>,
 ) -> Option<proc_macro2::TokenStream> {
     match leading {
         PrettyLeading::Level(level) => Some(render_leading_level_constant(level)),
         PrettyLeading::Child(child) if capable.contains(&child) => {
             let value = value();
-            Some(match access {
-                PrettyAccess::Nested => quote!((#value).__recursa_pretty_leading_level()),
-                PrettyAccess::Flat => quote! {
-                    {
-                        let __recursa_handle: &_ = #value;
-                        __recursa_ast[*__recursa_handle].__recursa_pretty_leading_level(__recursa_ast)
-                    }
-                },
-            })
+            Some(quote!((#value).__recursa_pretty_leading_level()))
         }
         PrettyLeading::Child(_) | PrettyLeading::None => None,
     }
@@ -4238,7 +4073,6 @@ pub(super) fn render_first_operand_lookahead(
     variant: &VariantParsePlan,
     owner: NodeId,
     bindings: &[Ident],
-    access: PrettyAccess,
     capable: &BTreeSet<NodeId>,
 ) -> Option<proc_macro2::TokenStream> {
     let (leading, binding) = first_operand_lookahead(variant, owner)?;
@@ -4248,7 +4082,6 @@ pub(super) fn render_first_operand_lookahead(
             let binding = &bindings[binding];
             quote!(#binding)
         },
-        access,
         capable,
     )
 }
@@ -4258,13 +4091,12 @@ pub(super) fn render_first_operand_lookahead(
 pub(super) fn render_pretty_leading_level(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
-    access: PrettyAccess,
     capable: &BTreeSet<NodeId>,
 ) -> proc_macro2::TokenStream {
     if !capable.contains(&node.node) {
         return proc_macro2::TokenStream::new();
     }
-    let ident = access.target_ident(node);
+    let ident = node.ident.clone();
     let none = quote!(::core::option::Option::None);
     let body = match &node.body {
         NodeBodyPlan::Struct { elements, .. } => elements
@@ -4283,7 +4115,6 @@ pub(super) fn render_pretty_leading_level(
                             unreachable!("a child leading element is semantic")
                         }
                     },
-                    access,
                     capable,
                 )
             })
@@ -4302,7 +4133,6 @@ pub(super) fn render_pretty_leading_level(
                                 let binding = &bindings[0];
                                 quote!(#binding)
                             },
-                            access,
                             capable,
                         )
                     })
@@ -4320,7 +4150,7 @@ pub(super) fn render_pretty_leading_level(
         method_where,
         method_parameters,
         ..
-    } = access.frame(plan, node);
+    } = pretty_frame(plan, node);
     quote! {
         impl #inherent_generics #ident #type_generics #inherent_where {
             /// Returns the declared level of the token this value starts with, and whether a
@@ -4462,7 +4292,6 @@ fn grouping_atom_variants(
 fn render_pretty_restricted_entry(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
-    access: PrettyAccess,
     body: proc_macro2::TokenStream,
 ) -> proc_macro2::TokenStream {
     let facade = &plan.facade;
@@ -4475,7 +4304,7 @@ fn render_pretty_restricted_entry(
         method_where,
         method_parameters,
         ..
-    } = access.frame(plan, node);
+    } = pretty_frame(plan, node);
     quote! {
         /// Renders this value at a site that parses it through one restricted expression, with
         /// the parentheses that make every refused variant parse there.
@@ -4501,7 +4330,6 @@ fn render_pretty_restricted_entry(
 fn render_pretty_followed_entry(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
-    access: PrettyAccess,
     body: proc_macro2::TokenStream,
 ) -> proc_macro2::TokenStream {
     let facade = &plan.facade;
@@ -4514,7 +4342,7 @@ fn render_pretty_followed_entry(
         method_where,
         method_parameters,
         ..
-    } = access.frame(plan, node);
+    } = pretty_frame(plan, node);
     quote! {
         /// Renders this value before a token with a level, with the parentheses that keep the
         /// parser from shifting that token into the value.

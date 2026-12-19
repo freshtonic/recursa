@@ -5,7 +5,7 @@
 //! `gram.y` action read one Node instead: the action refuses a form that its rule matched
 //! (`frame start cannot be UNBOUNDED FOLLOWING`), or it compares values that no declaration can
 //! name (`wrong number of parameters on left side of OVERLAPS expression`). Both run when the
-//! reduce has built the Node, in the value, arena and flat reduces alike, and both end the parse
+//! reduce has built the Node, in the value and arena reduces alike, and both end the parse
 //! with a declared rejection.
 
 use super::*;
@@ -47,14 +47,11 @@ enum ReduceCheck {
         /// Citation of the source that refuses the variant.
         citation: String,
     },
-    /// `#[validate(path, flat = path)]`: consumer functions that may refuse the built value. The
-    /// nested one takes `&Node`; the flat one takes `&FlatNode` and the result so far, as a
-    /// `&FlatAst` rooted at the flat Node type.
+    /// `#[validate(path)]`: a consumer function that takes `&Node` and may refuse the built
+    /// value.
     Hook {
         /// The function the value and arena reduces call with the built Node.
         nested: String,
-        /// The function the flat reduce calls with the built flat Node and the builder.
-        flat: Option<String>,
     },
 }
 
@@ -76,17 +73,6 @@ impl ValidationPlan {
                     .iter()
                     .any(|check| matches!(check, ReduceCheck::Refuse { .. }))
             })
-    }
-
-    /// Reports whether some hook reads the flat stores, so the builder must lend them.
-    pub(super) fn reads_flat_builder(&self) -> bool {
-        self.nodes.values().any(|checks| {
-            checks
-                .node
-                .iter()
-                .chain(checks.variants.values().flatten())
-                .any(|check| matches!(check, ReduceCheck::Hook { flat: Some(_), .. }))
-        })
     }
 
     /// The checks one reduce of `node` runs: the Node's own, then those of `variant`.
@@ -111,10 +97,8 @@ impl ValidationPlan {
 
 /// Reads the `validate(...)` declarations of one Node or variant.
 ///
-/// `validate(path)` names the function the value and arena reduces call. `flat = path` names the
-/// one the flat reduce calls; a grammar that emits the Flat AST requires it, because the three
-/// storages must accept and reject the same sources.
-fn validate_hooks(metas: &[Meta], flat: bool, subject: &str) -> Result<Vec<ReduceCheck>, String> {
+/// `validate(path)` names the function the value and arena reduces call.
+fn validate_hooks(metas: &[Meta], subject: &str) -> Result<Vec<ReduceCheck>, String> {
     let mut hooks = Vec::new();
     for meta in metas.iter().filter(|meta| meta.path().is_ident("validate")) {
         let Meta::List(list) = meta else {
@@ -126,26 +110,20 @@ fn validate_hooks(metas: &[Meta], flat: bool, subject: &str) -> Result<Vec<Reduc
             .parse_args_with(syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated)
             .map_err(|error| format!("`#[validate(...)]` on `{subject}`: {error}"))?;
         let mut nested = None;
-        let mut flat_hook = None;
         for entry in entries {
             match entry {
                 Meta::Path(path) if nested.is_none() => {
                     nested = Some(path.to_token_stream().to_string());
                 }
-                Meta::NameValue(assignment)
-                    if assignment.path.is_ident("flat") && flat_hook.is_none() =>
-                {
-                    let syn::Expr::Path(path) = &assignment.value else {
-                        return Err(format!(
-                            "`#[validate(..., flat = path)]` on `{subject}` names a function"
-                        ));
-                    };
-                    flat_hook = Some(path.path.to_token_stream().to_string());
+                Meta::NameValue(assignment) if assignment.path.is_ident("flat") => {
+                    return Err(format!(
+                        "`#[validate(..., flat = path)]` on `{subject}`: the Flat AST was \
+                         removed; drop the `flat = path` argument"
+                    ));
                 }
                 _ => {
                     return Err(format!(
-                        "`#[validate(...)]` on `{subject}` takes one function path and an \
-                         optional `flat = path`"
+                        "`#[validate(...)]` on `{subject}` takes one function path"
                     ));
                 }
             }
@@ -153,16 +131,7 @@ fn validate_hooks(metas: &[Meta], flat: bool, subject: &str) -> Result<Vec<Reduc
         let nested = nested.ok_or_else(|| {
             format!("`#[validate(...)]` on `{subject}` names the function the parse calls")
         })?;
-        if flat && flat_hook.is_none() {
-            return Err(format!(
-                "`#[validate({nested})]` on `{subject}` names no `flat = path`; the grammar emits \
-                 the Flat AST, and its flat parse must refuse the same sources"
-            ));
-        }
-        hooks.push(ReduceCheck::Hook {
-            nested,
-            flat: flat.then_some(flat_hook).flatten(),
-        });
+        hooks.push(ReduceCheck::Hook { nested });
     }
     Ok(hooks)
 }
@@ -172,14 +141,11 @@ fn validate_hooks(metas: &[Meta], flat: bool, subject: &str) -> Result<Vec<Reduc
 /// A `#[reject(variant(V), ...)]` declaration belongs to the enum, as every declared rule does,
 /// and refuses the values of one variant. A `#[validate(...)]` declaration belongs to a Node or
 /// to one variant of an enum.
-pub(super) fn plan_validations(
-    resolved: &ResolvedSourceGrammar,
-    flat: bool,
-) -> Result<ValidationPlan, String> {
+pub(super) fn plan_validations(resolved: &ResolvedSourceGrammar) -> Result<ValidationPlan, String> {
     let mut plan = ValidationPlan::default();
     for node in &resolved.nodes {
         let mut checks = NodeValidations {
-            node: validate_hooks(&node.metas, flat, &node.ident)?,
+            node: validate_hooks(&node.metas, &node.ident)?,
             variants: BTreeMap::new(),
         };
         if let ResolvedNodeBody::Enum { variants } = &node.body {
@@ -213,7 +179,6 @@ pub(super) fn plan_validations(
             for variant in variants {
                 let hooks = validate_hooks(
                     &variant.metas,
-                    flat,
                     &format!("{}::{}", node.ident, variant.ident),
                 )?;
                 if !hooks.is_empty() {
@@ -289,27 +254,18 @@ pub(super) fn plan_unsampled_variants(resolved: &ResolvedSourceGrammar) -> Unsam
     }
 }
 
-/// How one reduce reaches the Node it has built.
-pub(super) enum BuiltNode<'a> {
-    /// The value or arena reduce: the local that holds the built Node.
-    Nested(&'a Ident),
-    /// The flat reduce: the local that holds the built flat Node and its flat type; `builder`
-    /// is in scope.
-    Flat(&'a Ident, &'a Type),
-}
-
 /// Renders the reduce-time checks of one reduce, after the Node is built and before it is
 /// pushed or allocated.
 ///
 /// `fields` gives, for each semantic field of the built variant in declaration order, the
 /// right-hand-side symbols of its value, so a hook that names a field reports the extent of that
-/// field, as `parser_errposition` does.
+/// field, as `parser_errposition` does. `built` is the local that holds the built Node.
 pub(super) fn render_reduce_checks(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
     variant: Option<ResolvedVariantId>,
     fields: &[Option<(usize, usize)>],
-    built: BuiltNode<'_>,
+    built: &Ident,
 ) -> Result<proc_macro2::TokenStream, String> {
     let facade = &plan.facade;
     let site = node.ident.unraw().to_string();
@@ -343,29 +299,10 @@ pub(super) fn render_reduce_checks(
                     }
                 });
             }
-            ReduceCheck::Hook { nested, flat } => {
-                let call = match &built {
-                    BuiltNode::Nested(value) => {
-                        let path = syn::parse_str::<syn::Path>(nested)
-                            .map_err(|error| format!("validation hook `{nested}`: {error}"))?;
-                        quote!(#path(&#value))
-                    }
-                    BuiltNode::Flat(value, ty) => {
-                        let flat = flat.as_ref().ok_or_else(|| {
-                            format!("validation hook `{nested}` of `{site}` has no flat function")
-                        })?;
-                        let path = syn::parse_str::<syn::Path>(flat)
-                            .map_err(|error| format!("validation hook `{flat}`: {error}"))?;
-                        quote! {
-                            {
-                                let __recursa_lent = builder.lend::<#ty>();
-                                let __recursa_checked = #path(&#value, &__recursa_lent);
-                                builder.restore(__recursa_lent);
-                                __recursa_checked
-                            }
-                        }
-                    }
-                };
+            ReduceCheck::Hook { nested } => {
+                let path = syn::parse_str::<syn::Path>(nested)
+                    .map_err(|error| format!("validation hook `{nested}`: {error}"))?;
+                let call = quote!(#path(&#built));
                 let arms = fields.iter().enumerate().filter_map(|(index, extent)| {
                     let (start, len) = (*extent)?;
                     Some(quote! {
@@ -424,7 +361,7 @@ mod tests {
     use super::*;
 
     /// Reads the hooks of one authored attribute list.
-    fn hooks(attributes: &str, flat: bool) -> Result<Vec<ReduceCheck>, String> {
+    fn hooks(attributes: &str) -> Result<Vec<ReduceCheck>, String> {
         let item: syn::ItemStruct = syn::parse_str(&format!("{attributes} struct Node;"))
             .expect("the test attributes parse");
         let metas = item
@@ -432,33 +369,25 @@ mod tests {
             .iter()
             .map(|attribute| attribute.meta.clone())
             .collect::<Vec<_>>();
-        validate_hooks(&metas, flat, "Node")
+        validate_hooks(&metas, "Node")
     }
 
     #[test]
-    fn a_hook_names_one_function_and_a_flat_grammar_names_its_flat_function() {
+    fn a_hook_names_one_function() {
         assert_eq!(
-            hooks("#[validate(crate::check)]", false).unwrap(),
+            hooks("#[validate(crate::check)]").unwrap(),
             vec![ReduceCheck::Hook {
                 nested: "crate :: check".to_owned(),
-                flat: None,
             }],
         );
-        assert_eq!(
-            hooks("#[validate(crate::check, flat = crate::check_flat)]", true).unwrap(),
-            vec![ReduceCheck::Hook {
-                nested: "crate :: check".to_owned(),
-                flat: Some("crate :: check_flat".to_owned()),
-            }],
-        );
-        let missing = hooks("#[validate(crate::check)]", true).unwrap_err();
-        assert!(missing.contains("names no `flat = path`"), "{missing}");
-        let malformed = hooks("#[validate]", false).unwrap_err();
+        let removed = hooks("#[validate(crate::check, flat = crate::check_flat)]").unwrap_err();
+        assert!(removed.contains("the Flat AST was removed"), "{removed}");
+        let malformed = hooks("#[validate]").unwrap_err();
         assert!(
             malformed.contains("names the validating function"),
             "{malformed}"
         );
-        let extra = hooks("#[validate(crate::a, crate::b)]", false).unwrap_err();
+        let extra = hooks("#[validate(crate::a, crate::b)]").unwrap_err();
         assert!(extra.contains("takes one function path"), "{extra}");
     }
 }

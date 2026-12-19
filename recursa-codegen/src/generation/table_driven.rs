@@ -86,8 +86,6 @@ pub(super) enum DispatchTarget {
 
 /// One arm of the root dispatcher: an inclusive rule range and its target.
 ///
-/// [`super::table_driven_flat`] renders the flat dispatcher from the same arms, so both
-/// dispatchers cover exactly the same rules.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct DispatchArm {
     /// First rule of the block.
@@ -384,23 +382,9 @@ impl TableDrivenRendering {
         }
     }
 
-    /// Reports whether one grammar type's own symbol pushes a value; a type inlined as a
-    /// terminal does not, so its parent names or allocates the value itself.
-    pub(super) fn type_carries_value(&self, type_id: TypeId) -> bool {
-        self.type_carries_value
-            .get(&type_id)
-            .copied()
-            .unwrap_or(false)
-    }
-
     /// Returns the node application one normalized grammar type stands for.
     pub(super) fn application_of_type(&self, type_id: TypeId) -> Option<MaterializedApplicationId> {
         self.application_by_type.get(&type_id).copied()
-    }
-
-    /// Returns the content token one normalized grammar type stands for.
-    pub(super) fn token_of_type(&self, type_id: TypeId) -> Option<ContentTokenId> {
-        self.token_by_type.get(&type_id).copied()
     }
 
     /// Returns the helper and envelope rules the root dispatcher reduces itself.
@@ -423,9 +407,6 @@ pub(super) struct ApplicationReduceAction<'a> {
 }
 
 /// Coalesces context-cloned rules that execute the same node construction.
-///
-/// The flat renderer coalesces the same way, so a flat action index always names the same rules
-/// as the nested action index beside it.
 pub(super) fn application_reduce_actions(
     tables: &ApplicationTables,
 ) -> Vec<ApplicationReduceAction<'_>> {
@@ -745,8 +726,7 @@ impl TableDrivenRendering {
 /// Node whose declaration carries rejection rules.
 ///
 /// The returned index is the Node's position in the plan, which names its generated rule table
-/// and its key function. Both list backends resolve the element the same way, so both reach the
-/// same table.
+/// and its key function.
 pub(super) fn rejection_element<'plan>(
     plan: &'plan EmissionPlan,
     lr: &TableDrivenRendering,
@@ -894,9 +874,8 @@ pub(super) fn nested_node_path(
 
 /// Renders the rule tables and key functions every nested list check of this grammar names.
 ///
-/// Both backends call into the same table, so the table is rendered once in the parser module
-/// that holds both dispatchers. Only an element type a list actually uses gets one. The flat
-/// backend computes its keys inline, because a flat key reads pools the reduce holds.
+/// The table is rendered once in the parser module that holds the dispatcher. Only an element
+/// type a list actually uses gets one.
 fn render_root_rejections(
     plan: &EmissionPlan,
     lr: &TableDrivenRendering,
@@ -985,13 +964,7 @@ pub(super) fn render_root_items(
         tail,
     ] = LR_TABLE_ASSET_NAMES.map(asset);
     let mandatory = lr.mandatory_provenance;
-    let dispatch = render_dispatch_arms(
-        plan,
-        lr,
-        &ReduceDispatch::Nested {
-            semantic_lifetime: &semantic_lifetime,
-        },
-    )?;
+    let dispatch = render_dispatch_arms(plan, lr, &semantic_lifetime)?;
     let (arms, application_arms) = (dispatch.token, dispatch.application);
     let root_actions = lr
         .root_rules
@@ -1025,7 +998,6 @@ pub(super) fn render_root_items(
     let safety = "Reduce actions of the helper nonterminals and presence envelopes. SAFETY: each \
                   `pop` names the type the child rule's action pushed for the same grammar \
                   symbol, spelled through the element's node type or content-token path.";
-    let flat_dispatcher = super::table_driven_flat::render_flat_dispatcher(plan, lr)?;
     let rejections = render_root_rejections(plan, lr)?;
     Ok(quote! {
         #[doc(hidden)]
@@ -1054,7 +1026,6 @@ pub(super) fn render_root_items(
 
             #(#root_functions)*
 
-            #flat_dispatcher
         }
     })
 }
@@ -1067,87 +1038,23 @@ fn application_action_reducer_ident(
     format_ident!("__recursa_reduce_lr_{}_{}", application.parse_index, action)
 }
 
-/// Which reduce backend one dispatcher's arms call.
-///
-/// The nested and the flat dispatcher cover exactly the same rules, because a flat action pops
-/// and pushes the same counts as the nested action of the same rule. The two therefore build the
-/// same arms. They differ only in what each arm calls.
-pub(super) enum ReduceDispatch<'plan> {
-    /// The nested actions. Their content-token type carries the grammar's semantic lifetime.
-    Nested {
-        /// The semantic lifetime of the grammar's generated types.
-        semantic_lifetime: &'plan syn::Lifetime,
-    },
-    /// The flat actions. Each one takes the Flat AST builder beside the reduction.
-    Flat,
-}
-
-impl ReduceDispatch<'_> {
-    /// Returns the lifetime argument of one content token's generated type.
-    ///
-    /// A flat action pushes a text handle, which borrows nothing, so it names the token type at
-    /// `'static`.
-    fn token_lifetime(&self) -> proc_macro2::TokenStream {
-        match self {
-            Self::Nested { semantic_lifetime } => quote!(#semantic_lifetime),
-            Self::Flat => quote!('static),
-        }
-    }
-
-    /// Returns the reduce method one content token's generated type supplies.
-    fn token_method(&self) -> Ident {
-        match self {
-            Self::Nested { .. } => format_ident!("__recursa_reduce_lr"),
-            Self::Flat => format_ident!("__recursa_reduce_flat"),
-        }
-    }
-
-    /// Returns the arguments every arm of this dispatcher passes.
-    fn arguments(&self) -> proc_macro2::TokenStream {
-        match self {
-            Self::Nested { .. } => quote!(reduction),
-            Self::Flat => quote!(reduction, builder),
-        }
-    }
-
-    /// Returns the path of one node application's reduce action of this backend.
-    ///
-    /// Both backends emit the action as a free shim in the declaration's own module, because the
-    /// grammar root cannot name a Node declared without `pub`.
-    fn reducer_path(
-        &self,
-        application: &NodeApplicationParsePlan,
-        action: usize,
-    ) -> Result<syn::Path, String> {
-        match self {
-            Self::Nested { .. } => application_action_reducer_path(application, action),
-            Self::Flat => super::table_driven_flat::flat_reducer_path(application, action),
-        }
-    }
-}
-
 /// The arms one reduce dispatcher matches, before its own root-rule arms.
-pub(super) struct DispatchArms {
+struct DispatchArms {
     /// One arm per content-token dispatch block, in block order.
     pub(super) token: Vec<proc_macro2::TokenStream>,
     /// One arm per node application reduce action, in canonical plan order.
     pub(super) application: Vec<proc_macro2::TokenStream>,
 }
 
-/// Renders the content-token arms and the node application arms of one reduce dispatcher.
+/// Renders the content-token arms and the node application arms of the reduce dispatcher.
 ///
-/// Both dispatchers cover the same rules, so this function builds both sets of arms and
-/// `dispatch` decides only what each arm calls. A root-rule arm is not built here: its body
-/// differs between the backends, not only its callee.
-pub(super) fn render_dispatch_arms(
+/// A root-rule arm is not built here, because its body is rendered beside the dispatcher.
+fn render_dispatch_arms(
     plan: &EmissionPlan,
     lr: &TableDrivenRendering,
-    dispatch: &ReduceDispatch<'_>,
+    semantic_lifetime: &syn::Lifetime,
 ) -> Result<DispatchArms, String> {
     let module_anchor = &plan.module_anchor;
-    let lifetime = dispatch.token_lifetime();
-    let method = dispatch.token_method();
-    let arguments = dispatch.arguments();
     let token_idents: BTreeMap<ContentTokenId, &Ident> = plan
         .tokens
         .iter()
@@ -1162,8 +1069,10 @@ pub(super) fn render_dispatch_arms(
                 DispatchTarget::Application(_) => None,
                 DispatchTarget::Token(token) => {
                     let ident = token_idents[&token];
-                    let path = quote!(#module_anchor::__recursa_content_tokens::#ident<#lifetime>);
-                    Some(quote!(#first..=#last => <#path>::#method(#arguments),))
+                    let path = quote!(
+                        #module_anchor::__recursa_content_tokens::#ident<#semantic_lifetime>
+                    );
+                    Some(quote!(#first..=#last => <#path>::__recursa_reduce_lr(reduction),))
                 }
             }
         })
@@ -1179,9 +1088,9 @@ pub(super) fn render_dispatch_arms(
                 .iter()
                 .enumerate()
         {
-            let reducer = dispatch.reducer_path(node_application, index)?;
+            let reducer = application_action_reducer_path(node_application, index)?;
             let rules = &action.rules;
-            application.push(quote!(#(#rules)|* => #reducer(#arguments),));
+            application.push(quote!(#(#rules)|* => #reducer(reduction),));
         }
     }
     Ok(DispatchArms { token, application })
@@ -1466,13 +1375,6 @@ pub(super) fn render_node_application(
             }
         }
     });
-    let flat_items = super::table_driven_flat::render_node_application_flat(
-        plan,
-        node,
-        application,
-        lr,
-        parser,
-    )?;
     Ok(quote! {
         #parse_impl
 
@@ -1480,7 +1382,6 @@ pub(super) fn render_node_application(
 
         #methods_impl
 
-        #flat_items
     })
 }
 
@@ -1613,7 +1514,7 @@ fn render_reduce_body(
         node,
         variant_id,
         &field_extents(lr, rule, &elements, &forms),
-        BuiltNode::Nested(&built),
+        &built,
     )?;
     if let Some((start, len)) = struct_check_site(plan, lr, rule, node, &elements, &forms)
         && variant_ident.is_none()
@@ -1624,7 +1525,7 @@ fn render_reduce_body(
         let check = super::rejections::render_struct_check(
             plan,
             node,
-            super::rejections::StructFieldText::Nested {
+            super::rejections::StructFieldText {
                 value: &built,
                 naming: &naming,
             },
@@ -1760,8 +1661,7 @@ fn render_simple_reduce(
 ///
 /// A site also holds the fixed tokens its `#[tok(...)]` group writes around the field, and a
 /// `gram.y` action positions its error at the value it reads (`parser_errposition(@2)`), so the
-/// extent is the one value-carrying symbol of the site. Both reduce backends walk the same
-/// elements and site forms, so the nested and the flat check report the same extent.
+/// extent is the one value-carrying symbol of the site.
 pub(super) fn struct_check_site(
     plan: &EmissionPlan,
     lr: &TableDrivenRendering,
@@ -2014,11 +1914,9 @@ pub(super) fn render_token_items(
             }
         }
     };
-    let flat_items = super::table_driven_flat::render_token_flat_items(plan, token);
     quote! {
         #parse_impl
         #reducer
-        #flat_items
     }
 }
 

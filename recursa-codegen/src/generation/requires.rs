@@ -228,10 +228,8 @@ fn compute_ceilings(plan: &mut RequirementPlan, nodes: &[NodeParsePlan]) {
     plan.ceilings = ceilings;
 }
 
-/// Collects the static notes of one Node while its scan body is rendered.
-///
-/// [`super::flat_requires`] builds its own table with the same type, so the two walks name every
-/// site identically: one owner prefix, one suffix per site, one note constructor.
+/// Collects the static notes of one Node while its scan body is rendered: one owner prefix, one
+/// suffix per site, one note constructor.
 pub(super) struct NoteBuilder<'plan> {
     /// Facade path used by every generated reference.
     facade: &'plan Ident,
@@ -276,20 +274,6 @@ impl<'plan> NoteBuilder<'plan> {
     ) -> proc_macro2::TokenStream {
         let note = self.note(record, suffix);
         quote!(scan.record(&#note, #cursor);)
-    }
-
-    /// Emits one static note and the call that records it at an extent the caller projected.
-    ///
-    /// This is the flat walk's half of the one difference between the two walks: the extent comes
-    /// from the stores rather than from an occurrence cursor.
-    pub(super) fn record_span(
-        &mut self,
-        record: &RequirementRecord,
-        suffix: &str,
-        span: &proc_macro2::TokenStream,
-    ) -> proc_macro2::TokenStream {
-        let note = self.note(record, suffix);
-        quote!(scan.record_span(&#note, #span);)
     }
 
     /// Emits one static note and returns the expression that names it.

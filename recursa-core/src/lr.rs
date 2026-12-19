@@ -7,11 +7,9 @@
 //! so that a content-token rule can read it, and the [`crate::lr::ValueStack`], which holds only semantic
 //! values, so fixed tokens cost the value stack nothing.
 //!
-//! [`crate::lr::run_flat`] is the same loop for flat construction: it hands every action a Flat
-//! AST builder beside the reduction and returns the root handle the actions built. A parse that
-//! tracks extents ([`crate::parsed::ParseContext::tracks_extents`], which only flat construction
-//! asks for) also keeps a third stack of one source extent per state-stack frame, which gives
-//! each flat Node its span. Nested parsing never allocates it.
+//! A parse that keeps extents (a grammar that declares a rejection rule demands them) also keeps
+//! a third stack of one source extent per state-stack frame. Every other parse never allocates
+//! it.
 //!
 //! The token feed applies the grammar's lookahead filters (`docs/table-driven-parsing.md`,
 //! "Lookahead filters") at the one place the loop reads a terminal: a record whose kind is a
@@ -74,9 +72,8 @@ pub struct Reduction<'reduction, 'context, 'input, 'arena, A> {
     frames: &'reduction [Frame],
     /// The extent of each popped frame, in the same order, when the parse keeps extents.
     ///
-    /// Flat construction reads it to give a Node the extent of its own rule, and a grammar that
-    /// declares a rejection rule reads it to position the rejection at one list item. A parse
-    /// that asks for neither leaves the field `None` and runs no extent work at all.
+    /// A grammar that declares a rejection rule reads it to position the rejection at one list
+    /// item. Any other parse leaves the field `None` and runs no extent work at all.
     extents: Option<&'reduction [Span]>,
     /// The parse context, for token text and the builder.
     context: &'reduction mut ParseContext<'context, 'input, 'arena, A>,
@@ -94,17 +91,15 @@ impl<'input, 'arena, A> Reduction<'_, '_, 'input, 'arena, A> {
     /// Returns the source extent of the whole rule, or `None` without extent tracking.
     ///
     /// The extent runs from the first source token the rule's symbols cover to the last. A rule
-    /// that covers no token, such as an empty list alternative, has no extent. Flat reduce
-    /// actions store it as the constructed Node's span.
+    /// that covers no token, such as an empty list alternative, has no extent.
     pub fn extent(&self) -> Option<Span> {
         merge_extents(self.extents?)
     }
 
     /// Returns the source extent of one right-hand-side symbol, counted from zero.
     ///
-    /// A flat reduce action uses it for a child it allocates itself, such as a fixed-token unit
-    /// Node that carries no value on the value stack. The result is `None` without extent
-    /// tracking, out of range, or when the symbol covers no token.
+    /// The result is `None` without extent tracking, out of range, or when the symbol covers no
+    /// token.
     pub fn symbol_extent(&self, index: usize) -> Option<Span> {
         self.symbol_range_extent(index, 1)
     }
@@ -112,8 +107,8 @@ impl<'input, 'arena, A> Reduction<'_, '_, 'input, 'arena, A> {
     /// Returns the source extent of `len` right-hand-side symbols from `start`.
     ///
     /// One grammar site may occupy several symbols, because the lowering inlines an attachment's
-    /// own fixed tokens into its parent's rule. A flat reduce action gives an allocated child the
-    /// extent of its whole site.
+    /// own fixed tokens into its parent's rule, so a check that names a field reports the extent
+    /// of its whole site.
     pub fn symbol_range_extent(&self, start: usize, len: usize) -> Option<Span> {
         let extents = self.extents?;
         merge_extents(extents.get(start..start.checked_add(len)?)?)
@@ -201,9 +196,9 @@ impl<'input, 'arena, A> Reduction<'_, '_, 'input, 'arena, A> {
     /// Turns one declared rejection into the parse failure that reports it.
     ///
     /// The generated list action of a repetition whose element type declares rejection rules
-    /// calls this with whatever [`crate::rejection::first_rejection`] found. Both the nested and
-    /// the flat action reach the same error through it, so all three storages report one
-    /// rejection identically.
+    /// calls this with whatever [`crate::rejection::first_rejection`] found. The value and arena
+    /// actions reach the same error through it, so both storages report one rejection
+    /// identically.
     pub fn reject(&self, rejection: Rejection) -> ParseError {
         self.context.reject(rejection.note(), rejection.span())
     }
@@ -272,9 +267,7 @@ reduce_helpers! {
 
 /// The reduce dispatcher the automaton loop calls for one rule.
 ///
-/// The loop needs two shapes of dispatcher: nested parsing's, which owns everything it builds on
-/// the value stack, and flat construction's, which also appends to a Flat AST builder the parse
-/// owns. A trait carries both without a wrapping closure, because a closure over a generic
+/// A trait carries the dispatcher without a wrapping closure, because a closure over a generic
 /// dispatcher forces the input and arena lifetimes to unify on the workspace's minimum supported
 /// Rust version.
 trait Reducer<'input, 'arena, A> {
@@ -296,27 +289,6 @@ where
         reduction: &mut Reduction<'_, '_, 'input, 'arena, A>,
     ) -> Result<(), ParseError> {
         self(rule, reduction)
-    }
-}
-
-/// One flat construction dispatcher: the generated action and the builder it appends to.
-struct FlatReducer<'builder, B, F> {
-    /// The Flat AST under construction, borrowed for the whole parse.
-    builder: &'builder mut B,
-    /// The generated dispatcher, which takes the builder as a third argument.
-    reduce: F,
-}
-
-impl<'input, 'arena, A, B, F> Reducer<'input, 'arena, A> for FlatReducer<'_, B, F>
-where
-    F: FnMut(u32, &mut Reduction<'_, '_, 'input, 'arena, A>, &mut B) -> Result<(), ParseError>,
-{
-    fn reduce(
-        &mut self,
-        rule: u32,
-        reduction: &mut Reduction<'_, '_, 'input, 'arena, A>,
-    ) -> Result<(), ParseError> {
-        (self.reduce)(rule, reduction, self.builder)
     }
 }
 
@@ -360,36 +332,6 @@ where
     let (value, occurrence) =
         run_transactional::<T, A, _>(context, tables, start_state, accept_rule, reduce)?;
     Ok(ParsedNode::from_parts(value, occurrence))
-}
-
-/// Runs the automaton for one flat construction and returns the root handle its reduce actions
-/// built.
-///
-/// This is `run` for a Flat AST: `builder` is the construction state every flat reduce action
-/// appends to, and it reaches the action as a third argument instead of through the value stack.
-/// The loop, the tables, the diagnostics and the transactional restore are the ones nested
-/// parsing uses, so both representations accept the same inputs and consume the same tokens. A
-/// flat parse retains no occurrence provenance (`docs/adr/0008-keep-flat-asts-semantic-only.md`),
-/// which the context guarantees, and the returned occurrence is therefore dropped.
-pub fn run_flat<'input, 'arena, T, A, B, F>(
-    context: &mut ParseContext<'_, 'input, 'arena, A>,
-    tables: &LrTables,
-    start_state: u32,
-    accept_rule: u32,
-    builder: &mut B,
-    reduce: F,
-) -> Result<T, ParseError>
-where
-    F: FnMut(u32, &mut Reduction<'_, '_, 'input, 'arena, A>, &mut B) -> Result<(), ParseError>,
-{
-    let (value, _) = run_transactional::<T, A, _>(
-        context,
-        tables,
-        start_state,
-        accept_rule,
-        FlatReducer { builder, reduce },
-    )?;
-    Ok(value)
 }
 
 /// Drives the automaton under the transactional guarantee both entry points promise: on failure
@@ -454,8 +396,7 @@ fn unexpected_here<A>(
 
 /// The automaton loop proper; `run_transactional` wraps it with the transactional restore.
 ///
-/// A parse that keeps extents — a flat parse, and a parse of a grammar that declares a rejection
-/// rule — keeps one more stack beside the state stack: the source extent of each frame. A shift
+/// A parse that keeps extents — a parse of a grammar that declares a rejection rule — keeps one more stack beside the state stack: the source extent of each frame. A shift
 /// pushes the shifted token's span and a reduce replaces its popped frames' extents with the
 /// extent that covers them, so the goto frame carries the extent of the whole rule. A reduce
 /// action reads it through [`Reduction::extent`]. Every other parse never allocates that stack.
@@ -1087,15 +1028,10 @@ mod tests {
         let log: ExtentLog = Rc::new(std::cell::RefCell::new(Vec::new()));
         let lexed = lex(source);
         let mut input = lexed.input_with_builder(&GRAMMAR, log.clone());
-        crate::parsed::test_context_flat(&mut input, |context| {
-            assert!(context.tracks_extents(), "a flat request tracks extents");
-            assert!(
-                !context.captures_provenance(true),
-                "a flat parse keeps no occurrence stack even with a mandatory site"
-            );
-            run_flat::<(), _, (), _>(context, &TEXTBOOK, 0, 0, &mut (), |rule, reduction, ()| {
-                record_extents(rule, reduction)
-            })
+        crate::parsed::test_context(&mut input, |context| {
+            context.demand_extents();
+            assert!(context.keeps_extents(), "a demanded parse keeps extents");
+            run::<(), _, _>(context, &TEXTBOOK, 0, 0, record_extents).map(drop)
         })
         .expect("the textbook input parses");
         log.borrow().clone()
@@ -1129,10 +1065,8 @@ mod tests {
         let lexed = lex("2+3");
         let mut input = lexed.input_with_builder(&GRAMMAR, log.clone());
         crate::parsed::test_context(&mut input, |context| {
-            assert!(!context.tracks_extents());
-            run_flat::<(), _, (), _>(context, &TEXTBOOK, 0, 0, &mut (), |rule, reduction, ()| {
-                record_extents(rule, reduction)
-            })
+            assert!(!context.keeps_extents());
+            run::<(), _, _>(context, &TEXTBOOK, 0, 0, record_extents).map(drop)
         })
         .expect("the textbook input parses");
         assert_eq!(

@@ -8,11 +8,10 @@ build = "build.rs"
 [features]
 default = []
 since-pg18 = []
-# States which AST storage the scaffolder wrote into the grammar root. Neither feature reaches a
-# rule; each one only tells `main.rs` what the parse returns, and the scaffolder sets the grammar
+# States which AST storage the scaffolder wrote into the grammar root. The feature reaches no
+# rule; it only tells `main.rs` what the parse returns, and the scaffolder sets the grammar
 # and the feature together.
 arena-ast = []
-flat-ast = []
 
 [dependencies]
 recursa = { path = "{{RECURSA}}", features = ["arbitrary", "spans"] }

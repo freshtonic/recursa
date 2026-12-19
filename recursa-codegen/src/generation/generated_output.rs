@@ -559,9 +559,8 @@ fn input_accessors() -> proc_macro2::TokenStream {
 /// Renders the closed generated-code lint policy as one outer attribute.
 ///
 /// Every entry is a lint a downstream crate cannot act on, because the code it fires against is
-/// generated and nobody edits it. `clippy::match_like_matches_macro` is one: the flat traversal
-/// splits its wide `NodeRef` match into leaf helpers of bounded width, and a leaf whose
-/// applications all have no children is exactly the `Pat => true, _ => false` shape the lint
+/// generated and nobody edits it. `clippy::match_like_matches_macro` is one: a generated match
+/// whose arms all answer the same boolean is exactly the `Pat => true, _ => false` shape the lint
 /// rewrites to `matches!`.
 fn generated_lint_policy() -> proc_macro2::TokenStream {
     quote! {
@@ -1305,9 +1304,6 @@ pub(super) fn render_root(
     } = render_trivia_root_fragments(plan, facade);
     let visit_events = render_visit_events(plan);
     let configurations = render_configurations(plan);
-    let flat_owner = render_flat_owner(plan)?;
-    let flat_traversal = render_flat_traversal(plan)?;
-    let flat_requires = render_flat_requires(plan)?;
     // Element metadata lives at the root, where the parser's provenance views and the Explorer
     // schema both read the same tables.
     let element_metadata = plan
@@ -1992,9 +1988,6 @@ pub(super) fn render_root(
         #arbitrary_seed_module
         #visit_events
         #configurations
-        #flat_owner
-        #flat_traversal
-        #flat_requires
         #(#element_metadata)*
         #explorer_schema
         #explorer_lex
@@ -2151,7 +2144,6 @@ pub(super) fn render_node(
             #without_spans_entry_point
         }
     };
-    let flat_items = render_node_flat_items(plan, node)?;
     let accessors = render_accessors(plan, node);
     let span_elements = render_span_elements(plan, node, node_index);
     let parse_implementations = node
@@ -2213,7 +2205,6 @@ pub(super) fn render_node(
 
         #concrete_declaration
 
-        #flat_items
 
         #(#token_bindings)*
 

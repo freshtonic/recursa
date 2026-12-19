@@ -68,19 +68,6 @@ pub fn two_names(pair: &grammar::Pair<'_>) -> Result<(), recursa::Refusal> {
     }
 }
 
-/// Refuses a flat pair that is not two names, at the extent of its list.
-#[cfg(feature = "flat-ast")]
-pub fn two_names_flat(
-    pair: &grammar::FlatPair,
-    ast: &grammar::FlatAst<'_, grammar::FlatPair>,
-) -> Result<(), recursa::Refusal> {
-    if ast[pair.names].len() == 2 {
-        Ok(())
-    } else {
-        Err(recursa::Refusal::new(&TWO_NAMES).at_field(0))
-    }
-}
-
 /// Refuses a frame of more than two names, at the extent of the whole bound.
 pub fn at_most_two(bound: &grammar::Bound<'_>) -> Result<(), recursa::Refusal> {
     match bound {
@@ -91,16 +78,3 @@ pub fn at_most_two(bound: &grammar::Bound<'_>) -> Result<(), recursa::Refusal> {
     }
 }
 
-/// Refuses a flat frame of more than two names, at the extent of the whole bound.
-#[cfg(feature = "flat-ast")]
-pub fn at_most_two_flat(
-    bound: &grammar::FlatBound,
-    ast: &grammar::FlatAst<'_, grammar::FlatBound>,
-) -> Result<(), recursa::Refusal> {
-    match bound {
-        grammar::FlatBound::Many(names) if ast[*names].len() > 2 => {
-            Err(recursa::Refusal::new(&AT_MOST_TWO))
-        }
-        _ => Ok(()),
-    }
-}
