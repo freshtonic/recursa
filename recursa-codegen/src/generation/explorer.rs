@@ -2045,10 +2045,14 @@ pub(super) fn render_explorer_static_schema(
     let facade = &plan.facade;
     let tokens = render_explorer_token_schemas(plan, explorer);
     let nodes = explorer.nodes.iter().map(|node| {
-        let node_index = explorer_application_parse_plan(&plan.nodes, node.application)
-            .1
-            .parse_index;
-        render_explorer_schema(plan, node, node_index)
+        let (declaration, application) =
+            explorer_application_parse_plan(&plan.nodes, node.application);
+        let declaration_index = plan
+            .nodes
+            .iter()
+            .position(|candidate| std::ptr::eq(candidate, declaration))
+            .expect("the explorer's declaration is one of the plan's nodes");
+        render_explorer_schema(plan, node, application.parse_index, declaration_index)
     });
     let grammar_name = &explorer.grammar.name;
     let all_nodes = explorer
@@ -2130,21 +2134,21 @@ pub(super) fn explorer_elements_static(node_index: usize, variant: Option<usize>
 }
 
 /// Renders one shape's element descriptors as a single static table.
+///
+/// Each descriptor points at its entry in the declaration's provenance element table
+/// (`__RECURSA_ELEMENTS_*`) for its name and role, so the two tables share one copy.
 pub(super) fn render_explorer_schema_entries(
     plan: &EmissionPlan,
     node_index: usize,
+    declaration_index: usize,
     variant: Option<usize>,
     elements: &[ExplorerElementPlan],
 ) -> proc_macro2::TokenStream {
     let facade = &plan.facade;
     let table = explorer_elements_static(node_index, variant);
+    let metadata = super::parsing::metadata_static(declaration_index, variant);
     let count = elements.len();
-    let definitions = elements.iter().map(|element| {
-        let name = &element.name;
-        let role = match element.role {
-            ExplorerElementRolePlan::FixedToken => quote!(#facade::ElementRole::FixedToken),
-            ExplorerElementRolePlan::SemanticField => quote!(#facade::ElementRole::SemanticField),
-        };
+    let definitions = elements.iter().enumerate().map(|(index, element)| {
         let cardinality = match element.cardinality {
             ExplorerCardinalityPlan::One => quote!(#facade::explorer::Cardinality::One),
             ExplorerCardinalityPlan::Optional => quote!(#facade::explorer::Cardinality::Optional),
@@ -2195,8 +2199,7 @@ pub(super) fn render_explorer_schema_entries(
             .map_or_else(|| quote!(None), |child| quote!(Some(#child)));
         quote! {
             #facade::__private::explorer_element_schema(
-                #name,
-                #role,
+                &#metadata[#index],
                 #cardinality,
                 #target,
                 #token,
@@ -2215,14 +2218,20 @@ pub(super) fn render_explorer_schema(
     plan: &EmissionPlan,
     node: &ExplorerNodePlan,
     node_index: usize,
+    declaration_index: usize,
 ) -> proc_macro2::TokenStream {
     let facade = &plan.facade;
     let node_name = &node.name;
     let qualified_name = &node.qualified_name;
     match &node.body {
         ExplorerNodeBodyPlan::Struct(variant) => {
-            let definitions =
-                render_explorer_schema_entries(plan, node_index, None, &variant.elements);
+            let definitions = render_explorer_schema_entries(
+                plan,
+                node_index,
+                declaration_index,
+                None,
+                &variant.elements,
+            );
             let schema = explorer_schema_static(node_index, None);
             let elements = explorer_elements_static(node_index, None);
             quote! {
@@ -2242,6 +2251,7 @@ pub(super) fn render_explorer_schema(
                 let entries = render_explorer_schema_entries(
                     plan,
                     node_index,
+                    declaration_index,
                     Some(variant_index),
                     &variant.elements,
                 );

@@ -6,8 +6,8 @@ use crate::parsed::ArenaSynthetic;
 use crate::parsed::ViewCursor;
 use crate::parsed::{ArenaAstFamily, ArenaGeneratedParse, GeneratedParse};
 use crate::{
-    ArenaParsed, ElementRole, GrammarInfo, Input, ParseErrorKind, Parsed, PrettyConfig, SourceMap,
-    Span,
+    ArenaParsed, ElementMetadata, ElementRole, GrammarInfo, Input, ParseErrorKind, Parsed,
+    PrettyConfig, SourceMap, Span,
 };
 #[cfg(feature = "arbitrary")]
 use bumpalo::Bump;
@@ -840,12 +840,12 @@ pub struct ElementSchema {
 impl ElementSchema {
     /// Returns the authored field name or generated fixed-token label.
     pub const fn name(self) -> &'static str {
-        self.data.name
+        self.data.name()
     }
 
     /// Returns whether this element is semantic or fixed syntax.
     pub const fn role(self) -> ElementRole {
-        self.data.role
+        self.data.metadata.role()
     }
 
     /// Returns the semantic occurrence cardinality.
@@ -1032,7 +1032,7 @@ impl<'document> Element<'document> {
 
     /// Exact matched fixed-token text, or its canonical spelling if synthetic.
     pub fn text(self) -> Option<&'document str> {
-        if self.schema.role != ElementRole::FixedToken {
+        if self.schema.metadata.role() != ElementRole::FixedToken {
             return None;
         }
         self.cursor
@@ -1247,10 +1247,8 @@ pub struct VariantSchemaData {
 #[derive(Clone, Copy)]
 /// Generated static schema backing one [`ElementSchema`] handle.
 pub struct ElementSchemaData {
-    /// Authored field name or generated fixed-token label.
-    name: &'static str,
-    /// Semantic-field or fixed-token classification.
-    role: ElementRole,
+    /// The element's name and role, shared with the parser's provenance element table.
+    metadata: &'static ElementMetadata,
     /// Type-level semantic cardinality.
     cardinality: Cardinality,
     /// Semantic target, absent for fixed syntax.
@@ -1259,6 +1257,16 @@ pub struct ElementSchemaData {
     token: Option<&'static TokenSchemaData>,
     /// Attachment child ordinal that owns each semantic child occurrence.
     attachment_child: Option<usize>,
+}
+
+impl ElementSchemaData {
+    /// The element's name; generated element metadata always names its element.
+    const fn name(&self) -> &'static str {
+        match self.metadata.name() {
+            Some(name) => name,
+            None => "",
+        }
+    }
 }
 
 #[doc(hidden)]
@@ -1673,16 +1681,14 @@ pub const fn variant_schema(
 #[doc(hidden)]
 /// Constructs generated static element schema under the matching protocol.
 pub const fn element_schema(
-    name: &'static str,
-    role: ElementRole,
+    metadata: &'static ElementMetadata,
     cardinality: Cardinality,
     target: Option<ElementTargetData>,
     token: Option<&'static TokenSchemaData>,
     attachment_child: Option<usize>,
 ) -> ElementSchemaData {
     ElementSchemaData {
-        name,
-        role,
+        metadata,
         cardinality,
         target,
         token,
@@ -2057,9 +2063,12 @@ mod tests {
     );
     static CHILD_ELEMENTS: [ElementSchemaData; 0] = [];
     static CHILD: NodeSchemaData = node_schema("Child", "grammar::Child", &CHILD_ELEMENTS, &[]);
-    static ROOT_ELEMENTS: [ElementSchemaData; 1] = [element_schema(
-        "child",
+    static ROOT_METADATA: [ElementMetadata; 1] = [crate::__private::element_metadata(
+        Some("child"),
         ElementRole::SemanticField,
+    )];
+    static ROOT_ELEMENTS: [ElementSchemaData; 1] = [element_schema(
+        &ROOT_METADATA[0],
         Cardinality::One,
         Some(node_target(&CHILD)),
         None,

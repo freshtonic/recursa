@@ -1286,6 +1286,13 @@ pub(super) fn render_root(
     let flat_owner = render_flat_owner(plan)?;
     let flat_traversal = render_flat_traversal(plan)?;
     let flat_requires = render_flat_requires(plan)?;
+    // Element metadata lives at the root, where the parser's provenance views and the Explorer
+    // schema both read the same tables.
+    let element_metadata = plan
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(node_index, node)| render_metadata(plan, node, node_index));
     let explorer_schema = plan
         .explorer
         .as_ref()
@@ -1928,6 +1935,7 @@ pub(super) fn render_root(
         #flat_owner
         #flat_traversal
         #flat_requires
+        #(#element_metadata)*
         #explorer_schema
         #explorer_lex
 
@@ -2084,9 +2092,8 @@ pub(super) fn render_node(
         }
     };
     let flat_items = render_node_flat_items(plan, node)?;
-    let metadata = render_metadata(plan, node, node_index);
     let accessors = render_accessors(plan, node);
-    let span_elements = render_span_elements(node, node_index);
+    let span_elements = render_span_elements(plan, node, node_index);
     let parse_implementations = node
         .parse_applications
         .iter()
@@ -2149,8 +2156,6 @@ pub(super) fn render_node(
         #flat_items
 
         #(#token_bindings)*
-
-        #metadata
 
         #view_accessors
 

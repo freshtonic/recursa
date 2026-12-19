@@ -51,6 +51,9 @@ pub(super) fn validate_accessor_names(
 }
 
 /// Renders source-order element metadata for every active shape of a Node.
+///
+/// The tables are emitted once, at the grammar root: a Node's provenance view reads them, and
+/// the Explorer's element schemas point into them instead of repeating each name and role.
 pub(super) fn render_metadata(
     plan: &EmissionPlan,
     node: &NodeParsePlan,
@@ -60,19 +63,21 @@ pub(super) fn render_metadata(
     match &node.body {
         NodeBodyPlan::Struct { elements, .. } => {
             let name = metadata_static(node_index, None);
+            let count = elements.len();
             let entries = elements
                 .iter()
                 .map(|element| render_metadata_entry(facade, element));
-            quote!(static #name: &[#facade::ElementMetadata] = &[#(#entries),*];)
+            quote!(pub(crate) static #name: [#facade::ElementMetadata; #count] = [#(#entries),*];)
         }
         NodeBodyPlan::Enum { variants, .. } => {
             let definitions = variants.iter().enumerate().map(|(index, variant)| {
                 let name = metadata_static(node_index, Some(index));
+                let count = variant.elements.len();
                 let entries = variant
                     .elements
                     .iter()
                     .map(|element| render_metadata_entry(facade, element));
-                quote!(static #name: &[#facade::ElementMetadata] = &[#(#entries),*];)
+                quote!(pub(crate) static #name: [#facade::ElementMetadata; #count] = [#(#entries),*];)
             });
             quote!(#(#definitions)*)
         }
@@ -98,13 +103,15 @@ pub(super) fn render_metadata_entry(
 
 /// Selects the provenance-element slice for the Node's active struct or enum shape.
 pub(super) fn render_span_elements(
+    plan: &EmissionPlan,
     node: &NodeParsePlan,
     node_index: usize,
 ) -> proc_macro2::TokenStream {
+    let module_anchor = &plan.module_anchor;
     match &node.body {
         NodeBodyPlan::Struct { .. } => {
             let metadata = metadata_static(node_index, None);
-            quote!(cursor.elements(#metadata))
+            quote!(cursor.elements(&#module_anchor::#metadata))
         }
         NodeBodyPlan::Enum { variants, .. } => {
             let node_ident = &node.ident;
@@ -112,7 +119,7 @@ pub(super) fn render_span_elements(
                 let variant_ident = &variant.ident;
                 let pattern = variant_pattern(node_ident, variant_ident, variant.style);
                 let metadata = metadata_static(node_index, Some(index));
-                quote!(#pattern => cursor.elements(#metadata),)
+                quote!(#pattern => cursor.elements(&#module_anchor::#metadata),)
             });
             quote!(match self { #(#arms)* })
         }
