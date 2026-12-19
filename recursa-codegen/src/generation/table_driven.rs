@@ -1684,6 +1684,7 @@ struct ReduceBody {
 }
 
 impl ReduceBody {
+    /// Wraps a body that has no shared-helper form.
     fn general(body: proc_macro2::TokenStream) -> Self {
         Self { body, simple: None }
     }
