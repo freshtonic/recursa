@@ -209,6 +209,67 @@ impl<'input, 'arena, A> Reduction<'_, '_, 'input, 'arena, A> {
     }
 }
 
+/// Defines one shared reduce helper per sequence of pop kinds.
+///
+/// `p` pops a value with [`Reduction::pop`] and `b` moves it into an arena box with
+/// [`Reduction::pop_boxed`]. Values pop in reverse right-hand-side order and reach `build` in
+/// right-hand-side order.
+macro_rules! reduce_helpers {
+    ($($name:ident: $($value:ident: $kind:ident $ty:ident),+;)*) => {
+        impl<'input, 'arena, A> Reduction<'_, '_, 'input, 'arena, A> {
+            $(
+                /// Pops the rule's values, builds the node, and pushes it.
+                ///
+                /// Generated reduce actions whose fields are plain stack values call this shared
+                /// helper instead of carrying their own pop-and-push body. `build` is a function
+                /// pointer, so every action with the same value and result types shares one
+                /// instance.
+                ///
+                /// # Safety
+                ///
+                /// Each value type must be the type the value was pushed with; see
+                /// [`ValueStack::pop`].
+                #[doc(hidden)]
+                #[allow(clippy::too_many_arguments)]
+                pub unsafe fn $name<$($ty,)+ R>(
+                    &mut self,
+                    build: fn($(reduce_helpers!(@ty $kind $ty)),+) -> R,
+                ) {
+                    reduce_helpers!(@pop self; $($value $kind $ty)+);
+                    self.push::<R>(build($($value),+));
+                }
+            )*
+        }
+    };
+    (@ty p $ty:ident) => { $ty };
+    (@ty b $ty:ident) => { bumpalo::boxed::Box<'arena, $ty> };
+    (@pop $self:ident;) => {};
+    (@pop $self:ident; $value:ident $kind:ident $ty:ident $($rest:tt)*) => {
+        reduce_helpers!(@pop $self; $($rest)*);
+        // SAFETY: forwarded to the caller, whose reduce action names the pushed types.
+        let $value = unsafe { reduce_helpers!(@take $self $kind $ty) };
+    };
+    (@take $self:ident p $ty:ident) => { $self.pop::<$ty>() };
+    (@take $self:ident b $ty:ident) => { $self.pop_boxed::<$ty>() };
+}
+
+reduce_helpers! {
+    reduce_p: v0: p V0;
+    reduce_b: v0: b V0;
+    reduce_pp: v0: p V0, v1: p V1;
+    reduce_pb: v0: p V0, v1: b V1;
+    reduce_bp: v0: b V0, v1: p V1;
+    reduce_bb: v0: b V0, v1: b V1;
+    reduce_ppp: v0: p V0, v1: p V1, v2: p V2;
+    reduce_ppb: v0: p V0, v1: p V1, v2: b V2;
+    reduce_pbp: v0: p V0, v1: b V1, v2: p V2;
+    reduce_pbb: v0: p V0, v1: b V1, v2: b V2;
+    reduce_bpp: v0: b V0, v1: p V1, v2: p V2;
+    reduce_bpb: v0: b V0, v1: p V1, v2: b V2;
+    reduce_bbp: v0: b V0, v1: b V1, v2: p V2;
+    reduce_bbb: v0: b V0, v1: b V1, v2: b V2;
+}
+
 /// The reduce dispatcher the automaton loop calls for one rule.
 ///
 /// The loop needs two shapes of dispatcher: nested parsing's, which owns everything it builds on

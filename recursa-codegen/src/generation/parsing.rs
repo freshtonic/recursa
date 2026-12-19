@@ -1924,6 +1924,15 @@ pub(super) fn render_construction(
     values: &[(FieldPlan, Ident)],
 ) -> proc_macro2::TokenStream {
     let target = variant.map_or_else(|| quote!(Self), |variant| quote!(Self::#variant));
+    render_construction_at(&target, style, values)
+}
+
+/// Renders the construction expression of one body at an explicit constructor path.
+pub(super) fn render_construction_at(
+    target: &proc_macro2::TokenStream,
+    style: ResolvedFieldStyle,
+    values: &[(FieldPlan, Ident)],
+) -> proc_macro2::TokenStream {
     match style {
         ResolvedFieldStyle::Named => {
             let fields = values.iter().map(|(field, value)| {
