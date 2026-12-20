@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3](https://github.com/freshtonic/recursa/compare/recursa-v0.2.2...recursa-v0.2.3) - 2026-12-20
+
+### Added
+
+- *(recursa-codegen)* declare a grammar's parse entry points ([#185](https://github.com/freshtonic/recursa/pull/185))
+
 ## [0.2.0](https://github.com/freshtonic/recursa/compare/recursa-v0.1.11...recursa-v0.2.0) - 2026-12-19
 
 ### Added
