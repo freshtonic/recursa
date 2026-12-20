@@ -1250,19 +1250,21 @@ pub(super) fn render_node_application(
     }
     let ty = &ty;
     let tables = lr.application(application.application);
-    let Some(start) = &tables.start else {
-        return Ok(quote!());
-    };
+    // An application that is not an entry point (`entry_points(...)`) has no start state: it
+    // keeps its reduce actions, which the automaton runs inside an entry point, and gets no
+    // parse impl of its own.
     let family_ident = format_ident!("__RecursaArenaFamilyNode{}", application.parse_index);
-    let parse_impl = render_parse_impl(
-        plan,
-        ty,
-        &family_ident,
-        node.publicly_materialized,
-        node.capture.render(facade),
-        start,
-        parser,
-    );
+    let parse_impl = tables.start.as_ref().map(|start| {
+        render_parse_impl(
+            plan,
+            ty,
+            &family_ident,
+            node.publicly_materialized,
+            node.capture.render(facade),
+            start,
+            parser,
+        )
+    });
     let mut helper_generics = Generics::default();
     if node.generics.lifetimes().next().is_some() || plan.arena_ast {
         helper_generics

@@ -324,7 +324,7 @@ pub(super) fn emitted_explorer_plan(
             node.parse_applications
                 .iter()
                 .filter(move |application| {
-                    explorer_emitted_application_is_eligible(node)
+                    (node.entry_point && explorer_emitted_application_is_eligible(node))
                         || framing_root == Some(application.application)
                 })
                 .map(move |application| ExplorerRootPlan {
@@ -388,7 +388,8 @@ pub(super) fn authoritative_explorer_plan(
             .lowering_map
             .framing
             .is_some_and(|framing| framing.application == application.id);
-        if explorer_source_application_is_eligible(resolved, node, application, configured)
+        if (resolved.configuration.is_entry_point(node.id)
+            && explorer_source_application_is_eligible(resolved, node, application, configured))
             || framing_root
         {
             roots.push(ExplorerRootPlan {

@@ -132,6 +132,25 @@ pub(crate) struct SelectedGrammarConfiguration {
     pub(crate) range: Range<u32>,
     /// Carries the resolved typed identities selected by document framing.
     pub(crate) framing: Option<ResolvedFramingConfiguration>,
+    /// Node declarations named by `entry_points(...)`, or `None` when every Node is one.
+    pub(crate) entry_points: Option<BTreeSet<NodeId>>,
+}
+
+impl SelectedGrammarConfiguration {
+    /// Whether `node` gets a start state and the generated parse entry points: every Node when
+    /// the grammar does not restrict them, otherwise the declared ones and the framing island.
+    pub(crate) fn is_entry_point(&self, node: NodeId) -> bool {
+        match &self.entry_points {
+            None => true,
+            Some(entry_points) => {
+                entry_points.contains(&node)
+                    || self
+                        .framing
+                        .as_ref()
+                        .is_some_and(|framing| framing.island_node == node)
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2604,6 +2623,7 @@ impl Resolver<'_> {
             self.nodes[node_index].resolved.fields = resolved_fields;
         }
         let framing = self.resolve_framing_types();
+        let entry_points = self.resolve_entry_point_types();
         // A restricted expression's alias is a grammar declaration, not a passive alias: its
         // base must resolve even when no field names the restriction, so that source-model
         // lowering can report an unusable declaration as a restriction error rather than as a
@@ -2664,6 +2684,52 @@ impl Resolver<'_> {
             self.type_aliases[alias_id.index()].resolved.defaults = defaults;
         }
         self.configuration.framing = framing.and_then(|framing| self.finish_framing(framing));
+        self.configuration.entry_points =
+            entry_points.and_then(|entry_points| self.finish_entry_points(entry_points));
+    }
+
+    /// Resolves `entry_points(...)` paths through the same typed lookup used by semantic fields.
+    fn resolve_entry_point_types(&mut self) -> Option<Vec<ResolvedType>> {
+        let paths = self.configuration.syntax.entry_points.clone()?;
+        let module = self.configuration.module;
+        let source = self.configuration.source;
+        let mut resolved = Vec::with_capacity(paths.len());
+        for path in paths {
+            resolved.push(self.resolve_type(
+                &Type::Path(syn::TypePath { qself: None, path }),
+                module,
+                SemanticOwner::Grammar,
+                source,
+            )?);
+        }
+        Some(resolved)
+    }
+
+    /// Correlates resolved entry-point types with Node declarations, reporting each path that
+    /// does not end at a generated Node.
+    fn finish_entry_points(&mut self, types: Vec<ResolvedType>) -> Option<BTreeSet<NodeId>> {
+        let module = self.configuration.module;
+        let source = self.configuration.source;
+        let mut nodes = BTreeSet::new();
+        let mut failed = false;
+        for ty in types {
+            match self.terminal_node(&ty) {
+                Some(node) => {
+                    nodes.insert(node);
+                }
+                None => {
+                    self.push_site_diagnostic(
+                        ResolutionDiagnosticKind::InvalidConfiguration,
+                        module,
+                        source,
+                        Some(ty.range.clone()),
+                        "an entry point must resolve to a generated Node type".to_owned(),
+                    );
+                    failed = true;
+                }
+            }
+        }
+        (!failed).then_some(nodes)
     }
 
     /// Resolves framing paths through the same typed lookup used by semantic fields.
@@ -3521,6 +3587,7 @@ fn find_grammar_config(
         range: span_range(item.span()),
         module: inclusion.id,
         framing: None,
+        entry_points: None,
     };
     (
         Some((anchor, FacadeMapping { ident: facade }, configuration)),

@@ -38,6 +38,10 @@ pub(super) struct NodeParsePlan {
     pub(super) explorer_visit_configured: bool,
     /// Formatting hints shared with Pretty emission.
     pub(super) pretty: PrettyHints,
+    /// Whether the node is a parse entry point: it gets the inherent `parse` methods, a start
+    /// state and an Explorer root. Every node is one unless the grammar declares
+    /// `entry_points(...)`.
+    pub(super) entry_point: bool,
 }
 
 #[derive(Clone, Debug, Hash)]
@@ -607,6 +611,11 @@ pub(super) fn plan_lr_node(
             configured_traits: Vec::new(),
             explorer_visit_configured: false,
             pretty: application.pretty.clone(),
+            entry_point: lowered
+                .source_modeled
+                .resolved()
+                .configuration
+                .is_entry_point(node.id),
         },
         application_body,
     ))

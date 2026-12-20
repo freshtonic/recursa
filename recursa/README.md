@@ -519,6 +519,26 @@ declaration. Omitting a configured trait and deriving it through ordinary Rust
 is valid; requesting both implementations without an omission is an error.
 The old `#[node(omit(...))]` spelling is replaced by `#[omit(...)]`.
 
+## Parse entry points
+
+By default every generated Node has `parse`, `parse_spanned` and
+`parse_without_spans` methods and a start state in the parse tables. A grammar
+whose callers parse only a few Node types can list them:
+
+```rust,ignore
+recursa::grammar! {
+    module = crate::grammar,
+    entry_points(Statement, Expr),
+}
+```
+
+Only the listed Nodes, and the framing island of a grammar that declares
+`framing(...)`, then get the parse methods, a `Parse` implementation and an
+explorer root. Every other Node still parses inside them and keeps its other
+capabilities. Each path must name a generated Node of the grammar. Fewer entry
+points mean smaller tables and less generated code; see
+[ADR 0016](https://github.com/freshtonic/recursa/blob/main/docs/adr/0016-declared-parse-entry-points.md).
+
 ## Document framing
 
 With `explorer` enabled for both `recursa` and `recursa-codegen`, a grammar may

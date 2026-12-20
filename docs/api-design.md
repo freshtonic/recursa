@@ -13,8 +13,10 @@ syntax, generated API, trait selection, and bulk migration requirements.
 
 The parser is one implicit LALR(1) machine per grammar. Its state and semantic
 value stacks, action/goto tables, and start states are implementation details.
-Every generated Node retains `Parse` as its entry point, but authors do not
-select parser implementations or configure parser lookahead.
+Every generated Node implements `Parse` unless the grammar lists its entry
+points with `entry_points(...)`; then only those Nodes, and the framing island,
+do ([ADR 0016](adr/0016-declared-parse-entry-points.md)). Authors do not select
+parser implementations or configure parser lookahead.
 
 Grammar ambiguity is resolved by the token grammar's `precedence { ... }`
 declaration or by an exact scoped conflict resolution. Unresolved conflicts
