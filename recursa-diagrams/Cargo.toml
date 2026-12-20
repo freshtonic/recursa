@@ -1,6 +1,6 @@
 [package]
 name = "recursa-diagrams"
-version = "0.2.1"
+version = "0.2.2"
 description = "Semantic railroad-diagram plans and Rustdoc SVG rendering for Recursa"
 authors.workspace = true
 edition.workspace = true

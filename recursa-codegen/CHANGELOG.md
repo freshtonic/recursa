@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.2.1...recursa-codegen-v0.2.2) - 2026-12-20
+
+### Fixed
+
+- *(recursa-codegen)* build a fieldless node with a braced literal ([#183](https://github.com/freshtonic/recursa/pull/183))
+
 ## [0.2.1](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.2.0...recursa-codegen-v0.2.1) - 2026-12-19
 
 ### Other
