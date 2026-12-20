@@ -382,6 +382,102 @@ fn a_downstream_crate_loads_and_parses_one_generated_node_through_the_facade() {
     );
 }
 
+const ENTRY_POINT_GRAMMAR: &str = r##"recursa::grammar! {
+    module = crate::r#type,
+    keyword_matching = sensitive,
+    entry_points(Pair),
+}
+
+recursa::tokens! {
+    punctuation { COMMA => "," }
+}
+
+recursa::ast_node! {
+    #[derive(Debug)]
+    struct Leaf {
+        #[lex(pattern = r"[a-z]+")]
+        text: LeafText,
+    }
+
+    #[derive(Debug)]
+    struct Pair {
+        left: Leaf,
+        #[tok(COMMA, this)]
+        right: Leaf,
+    }
+}
+"##;
+
+#[test]
+fn only_declared_entry_points_get_parse_methods() {
+    let package = scaffold_fixture();
+    fs::write(package.path().join("src/grammar.rs"), ENTRY_POINT_GRAMMAR)
+        .expect("write the entry point grammar");
+    fs::write(
+        package.path().join("src/main.rs"),
+        r#"use recursa_generated_one_node::r#type as grammar;
+
+fn main() {
+    let lexed = grammar::lex("ab,cd");
+    let mut input = lexed.input();
+    grammar::Pair::parse(&mut input).expect("a declared entry point parses");
+    assert!(input.is_eof());
+    println!("entry-point-ok");
+}
+"#,
+    )
+    .expect("write the entry point consumer");
+    let output = run_fixture(&package);
+    assert_success(&output);
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim(),
+        "entry-point-ok"
+    );
+
+    // A node that is not an entry point parses only inside one: it has no `parse` method.
+    fs::write(
+        package.path().join("src/main.rs"),
+        r#"use recursa_generated_one_node::r#type as grammar;
+
+fn main() {
+    let lexed = grammar::lex("ab");
+    let mut input = lexed.input();
+    let _ = grammar::Leaf::parse(&mut input);
+}
+"#,
+    )
+    .expect("write a consumer that parses a non-entry node");
+    let rejected = run_fixture(&package);
+    assert!(
+        !rejected.status.success(),
+        "a node outside entry_points must not have a parse method"
+    );
+    let stderr = String::from_utf8_lossy(&rejected.stderr);
+    assert!(stderr.contains("E0599"), "stderr:\n{stderr}");
+}
+
+#[test]
+fn an_entry_point_must_name_a_generated_node() {
+    let package = scaffold_fixture();
+    fs::write(
+        package.path().join("src/grammar.rs"),
+        ENTRY_POINT_GRAMMAR.replace("entry_points(Pair)", "entry_points(Pair, LeafText)"),
+    )
+    .expect("write a grammar with an invalid entry point");
+    fs::write(package.path().join("src/main.rs"), "fn main() {}\n")
+        .expect("write an empty consumer");
+    let output = run_fixture(&package);
+    assert!(
+        !output.status.success(),
+        "an invalid entry point must fail generation"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("an entry point must resolve to a generated Node type"),
+        "stderr:\n{stderr}"
+    );
+}
+
 #[test]
 fn a_node_body_rejects_the_same_semantic_key_from_a_different_physical_declaration() {
     let package = scaffold_fixture();

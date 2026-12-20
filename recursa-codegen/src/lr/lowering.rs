@@ -103,7 +103,8 @@ pub struct TypeRoles {
     pub fixed_sequences: BTreeSet<TypeId>,
     /// Optional sites whose presence is the value of an authored `bool` field.
     pub presence_sites: BTreeSet<SiteId>,
-    /// Types that get a start rule: node applications and content tokens.
+    /// Types that get a start rule: the node applications that are entry points (every one
+    /// unless the grammar declares `entry_points(...)`) and content tokens.
     pub start_types: Vec<TypeId>,
     /// Node application types, whose rules construct a node value.
     pub applications: BTreeSet<TypeId>,
@@ -171,9 +172,11 @@ impl TypeRoles {
                 fixed_sequences.insert(type_id);
             }
         }
+        let configuration = &lowered.source_modeled.resolved().configuration;
         let mut start_types: Vec<TypeId> = map
             .applications
             .iter()
+            .filter(|correlation| configuration.is_entry_point(correlation.node))
             .map(|correlation| correlation.lowered)
             .chain(content_tokens.iter().copied())
             .collect();

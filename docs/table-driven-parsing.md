@@ -112,9 +112,10 @@ because the merged kind shares the expected atom of its source token. A
 
 ## End-marker reduce/reduce
 
-Every grammar type is a parsing entry point, so the construction has one start
-rule per type and the end marker lands in the FOLLOW of every nonterminal that
-can end some root. No rule shifts the end marker, so that never makes a
+Every grammar type is a parsing entry point unless the grammar lists its entry
+points with `entry_points(...)` ([ADR 0016](adr/0016-declared-parse-entry-points.md)).
+The construction has one start rule per entry point, and the end marker lands in
+the FOLLOW of every nonterminal that can end some root. No rule shifts the end marker, so that never makes a
 shift/reduce conflict. It does make reduce/reduce conflicts on the end marker,
 between rules that can each end a root and that one LALR(1) state holds because
 they share an LR(0) core.

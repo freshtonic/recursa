@@ -1122,6 +1122,9 @@ pub(crate) struct GrammarConfigSyntax {
     pub(crate) pretty: PrettyDefaults,
     /// Optional generated exact-source document framing declaration.
     pub(crate) framing: Option<FramingSyntax>,
+    /// Node types that are parse entry points, when the author restricts them. `None` makes
+    /// every Node type an entry point. The framing island is an entry point either way.
+    pub(crate) entry_points: Option<Vec<Path>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1575,6 +1578,7 @@ impl Parse for GrammarConfigSyntax {
         let mut arena_ast = false;
         let mut pretty = None;
         let mut framing = None;
+        let mut entry_points = None;
         while !input.is_empty() {
             let key: syn::Ident = input.parse()?;
             if key == "derives" {
@@ -1616,6 +1620,21 @@ impl Parse for GrammarConfigSyntax {
                 let content;
                 syn::parenthesized!(content in input);
                 framing = Some(content.parse()?);
+            } else if key == "entry_points" {
+                reject_duplicate(&entry_points, key.span(), "entry_points")?;
+                let content;
+                syn::parenthesized!(content in input);
+                let paths: Vec<Path> =
+                    syn::punctuated::Punctuated::<Path, Token![,]>::parse_terminated(&content)?
+                        .into_iter()
+                        .collect();
+                if paths.is_empty() {
+                    return Err(syn::Error::new(
+                        key.span(),
+                        "entry_points requires at least one Node type",
+                    ));
+                }
+                entry_points = Some(paths);
             } else if key == "parsers" {
                 return Err(syn::Error::new(
                     key.span(),
@@ -1687,6 +1706,7 @@ impl Parse for GrammarConfigSyntax {
             arena_ast,
             pretty: pretty.unwrap_or_default(),
             framing,
+            entry_points,
         })
     }
 }

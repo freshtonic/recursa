@@ -2106,7 +2106,9 @@ pub(super) fn render_node(
             }
         }
     };
-    let entry_points = if plan.arena_ast {
+    let entry_points = if !node.entry_point {
+        quote!()
+    } else if plan.arena_ast {
         quote! {
             pub fn parse #inherent_method_generics(
                 input: &mut #module_anchor::Input<#input_lifetime, A>,
