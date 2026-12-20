@@ -1623,7 +1623,9 @@ fn render_simple_reduce(
         None => quote!(#path),
     };
     if simple.kinds.is_empty() {
-        return Ok(quote!(reduction.push::<#ty>(#target);));
+        // A braced literal builds a unit struct or variant as well as a braced one with no
+        // fields, which a configured node becomes once every field is configured away.
+        return Ok(quote!(reduction.push::<#ty>(#target {});));
     }
     let helper = format_ident!(
         "reduce_{}",

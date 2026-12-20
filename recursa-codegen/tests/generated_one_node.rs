@@ -33,6 +33,9 @@ declare_nodes! {
 
     struct Tuple(Leaf);
     struct Unit;
+    // A braced struct with no fields, as a configured node becomes once
+    // every field is configured away.
+    struct BracedEmpty {}
 
     enum Choice<T>
     where
