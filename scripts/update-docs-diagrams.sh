@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Generate the railroad diagrams that the READMEs and the `recursa` crate page show.
+# Generate the railroad diagrams that the READMEs, the `recursa` crate page and the website show.
 #
 # The diagrams come from the compiled examples, so the documentation shows real Recursa output.
 # The script builds the Rustdoc of the examples in a temporary target directory, then copies the
-# diagrams of two Nodes to recursa/assets. It removes the links in each diagram, because they point
+# diagrams of three Nodes to recursa/assets. It removes the links in each diagram, because they point
 # to the Rustdoc pages of the example and not to the page that shows the diagram.
 #
 # With --check, the script changes no file. It names each diagram that is different and exits with
@@ -27,7 +27,7 @@ target=$(mktemp -d)
 trap 'rm -rf "$target"' EXIT
 
 cargo doc --quiet --locked --no-deps --target-dir "$target" \
-  -p recursa-example-json -p recursa-example-expressions
+  -p recursa-example-json -p recursa-example-expressions -p recursa-example-timetable
 
 stale=0
 # Usage: diagram PACKAGE NODE ASSET
@@ -49,6 +49,7 @@ diagram() {
 
 diagram recursa-example-json grammar::Value railroad-json-value.svg
 diagram recursa-example-expressions grammar::Expr railroad-expr.svg
+diagram recursa-example-timetable grammar::Train railroad-train.svg
 
 if [[ $stale == 1 ]]; then
   echo "run scripts/update-docs-diagrams.sh" >&2

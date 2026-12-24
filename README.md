@@ -297,6 +297,7 @@ to those adapters.
 | [`recursa-explorer`](recursa-explorer) | Supported loopback launcher and bundled interactive Explorer UI |
 | [`recursa-example-json`](examples/json) | Compiled and runnable JSON example |
 | [`recursa-example-expressions`](examples/expressions) | Compiled and runnable declared-precedence expression example |
+| [`recursa-example-timetable`](examples/timetable) | The small grammar that the getting started guide builds |
 
 Most applications depend on `recursa` and use `recursa-codegen` only from
 `build.rs`. The other packages document implementation and advanced support

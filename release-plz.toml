@@ -62,3 +62,8 @@ publish = false
 name = "recursa-example-expressions"
 release = false
 publish = false
+
+[[package]]
+name = "recursa-example-timetable"
+release = false
+publish = false

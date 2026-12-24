@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Recursa: the AST is the grammar</title>
+<meta name="description" content="Recursa is an AST-first parser generator for Rust. Describe the tree you want, and it builds the lexer and the parser.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&family=Hanken+Grotesk:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--lime:light-dark(#e2f16b,#22250f);--lilac:light-dark(#cfc7f5,#2b2742);--paper:light-dark(#fff,#15160f);
+--ink:light-dark(#17160f,#f1f4dc);--soft:light-dark(#4b4a3c,#c3c7a8);--rail:light-dark(#17160f,#dff05e);
+--red:light-dark(#d93a10,#ff7a52);--fire:#ff5226;--station:light-dark(#fff,#15160f);--nest:light-dark(#d3cbf8,#6a5fc030);--code:light-dark(#f7f8ec,#1d1f14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:16px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,"Hanken Grotesk",sans-serif;font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,5vw,60px)}h2{font-size:clamp(32px,4vw,46px);margin-bottom:16px}h3{font-size:22px;line-height:1.2;margin-bottom:6px}
+p{margin:0 0 14px;max-width:62ch}a{color:inherit;text-underline-offset:3px;text-decoration-thickness:2px}
+a:hover{text-decoration-color:var(--fire)}:focus-visible{outline:3px solid var(--fire);outline-offset:3px;border-radius:4px}
+.band{padding:clamp(44px,6vw,88px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+.lime{background:var(--lime)}.lilac{background:var(--lilac)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,4vw,64px);align-items:center}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding-bottom:clamp(20px,3vw,40px)}
+nav a{padding:10px 0;font-weight:600;text-decoration:none}nav a:hover{text-decoration:underline}
+.brand{display:flex;gap:10px;align-items:center;font:800 28px Gabarito,sans-serif!important;margin-right:auto}
+.logo{width:44px;height:44px;flex:none}[hidden]{display:none!important}symbol path,symbol rect{fill:none;stroke:var(--ink);stroke-width:7;stroke-linejoin:round;stroke-linecap:round}
+symbol .f{fill:var(--fire);stroke:none}
+.btn{font:600 16px "Hanken Grotesk",sans-serif;min-height:46px;padding:10px 20px;border:3px solid var(--ink);border-radius:23px;background:none;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.go,.btn[aria-pressed=true]{background:var(--ink);color:var(--paper)}.btn:hover{border-color:var(--fire)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hero .two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.hero{padding-top:18px;padding-bottom:40px}.hero p{font-size:19px;color:var(--soft)}
+#yard{width:100%;display:block;overflow:visible}
+.rail{fill:none;stroke:var(--rail);stroke-width:3;stroke-linecap:round}
+.st{fill:var(--station);stroke:var(--rail);stroke-width:3;transition:fill .5s}.on .st{fill:var(--fire);transition:none}
+.on text{fill:#17160f}
+svg text{fill:var(--ink);font:700 14px "JetBrains Mono",monospace;text-anchor:middle}
+.nest{fill:var(--nest);stroke:var(--rail);stroke-dasharray:5;stroke-width:1}
+#yard .tag{font:600 13px "Hanken Grotesk",sans-serif;text-anchor:start;fill:var(--soft)}
+.car{fill:var(--fire);stroke:var(--rail);stroke-width:2}
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;margin-top:14px;border-top:3px solid var(--rail);padding-top:12px;font:14px/1.55 "JetBrains Mono",monospace}
+.board b{font:600 14px "Hanken Grotesk",sans-serif;display:block;color:var(--soft)}
+.board div{height:10.5em;overflow-y:auto;scrollbar-width:none;overflow-wrap:anywhere;white-space:pre-wrap}.board mark{background:var(--fire);color:#17160f;border-radius:3px}
+pre{margin:0;background:var(--code);border-radius:12px;padding:18px 20px;overflow-x:auto;font:14.5px/1.6 "JetBrains Mono",monospace}
+code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere}pre code{font-size:inherit;overflow-wrap:normal}
+pre .a{color:var(--red)}pre .s{color:light-dark(#5b3fc4,#b9aaff)}pre .c{color:var(--soft)}pre .m{font-weight:700}
+.file{font-weight:600;margin:0 0 8px}
+.why{display:grid;gap:clamp(36px,5vw,64px);margin-top:36px}.why .two{align-items:start}
+.real{overflow-x:auto;margin-top:18px}.real svg{max-width:100%;height:auto;margin:auto}
+.real path{fill:none;stroke:var(--rail);stroke-width:3}.real rect{fill:var(--station);stroke:var(--rail);stroke-width:3}.real .railroad_canvas{fill:none;stroke:none}
+.real .labeledbox>rect{fill:var(--nest);stroke-width:1;stroke-dasharray:5}.real text.comment{font:600 13px "Hanken Grotesk",sans-serif}
+ol.steps{list-style:none;padding:0;margin:32px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px clamp(24px,3vw,48px)}
+.line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:32px 0 44px}
+.line div{border-top:5px solid var(--rail);padding:22px 18px 0 0;position:relative}
+.line div::before{content:"";position:absolute;top:-14px;left:0;width:23px;height:23px;border-radius:50%;background:var(--station);border:5px solid var(--rail)}
+.line div:last-child::before{background:var(--fire)}.line p{font-size:16px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(24px,3vw,48px)}
+ul{margin:0;padding:0;list-style:none}li+li{margin-top:0}.cols li{padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+#goods{display:block;width:100%;height:150px}
+footer .row{gap:8px 28px;padding-top:20px}
+@media(max-width:860px){.two,.hero .two,ol.steps,.cols{grid-template-columns:minmax(0,1fr)}.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:32px}nav a:not(.brand){font-size:16px}.brand{width:100%}}
+@media(max-width:480px){.line{grid-template-columns:minmax(0,1fr)}.line div{padding-right:0}.board{font-size:13px}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="loop" viewBox="0 0 64 64"><path d="M4 20H60M48 36a16 16 0 1 1-32 0a16 16 0 1 1 32 0"/><rect class="f" x="21" y="9" width="22" height="22" rx="7"/></symbol>
+</svg>
+
+<header class="band lime hero"><div class="in">
+<nav aria-label="Main"><a class="brand" href="./"><svg class="logo" aria-hidden="true"><use href="#loop"/></svg>Recursa</a>
+<a href="#unique">Why Recursa</a><a href="#start">Getting started</a><a href="#works">How it works</a><a href="docs/">Docs</a><a href="https://github.com/freshtonic/recursa">GitHub</a></nav>
+<div class="two"><div>
+<h1>The AST is the grammar.</h1>
+<p style="margin-top:20px">Recursa is a parser generator for Rust. Describe the tree you wish somebody would hand you, and note where the punctuation goes. It builds the lexer, the parser and the railway.</p>
+<p>That train is parsing JSON. When it meets a <code>Value</code> inside a <code>Value</code>, it goes back to the start of the line, one level deeper. It always comes home.</p>
+<div class="row" style="margin-top:24px"><a class="btn go" href="#start">Lay some track</a><button class="btn" id="pause" aria-pressed="false">Pause</button><button class="btn" id="next">New document</button></div>
+</div>
+<div><svg id="yard" role="img" aria-label="Railroad diagram of a JSON value. A small train follows the track for each token of a sample document."></svg>
+<div class="board" aria-hidden="true"><div><b>Tokens carried</b><span id="src"></span></div><div><b>Tree so far</b><span id="ast"></span></div></div></div>
+</div></div></header>
+
+<main>
+<section class="band" id="unique"><div class="in">
+<h2>What makes Recursa unique</h2>
+<p>Most parser generators ask for a grammar, then make you build a tree out of whatever falls out of it. Recursa starts at the other end. You already know what you want to hold in your hands, so write that down first.</p>
+<div class="why">
+<div class="two"><div><h3>Commas do their job and leave</h3>
+<p>Brackets and separators are attributes around your data, so they never turn into fields you have to ignore. The array type here holds values. It has heard of commas, and that is the extent of their relationship.</p>
+<p>The types are honest too. <code>Option&lt;one_or_many!(Value)&gt;</code> says an array is empty or has at least one value, and there is no third thing to check for.</p></div>
+<pre><code>recursa::ast_node! {
+    #[tok(LBRACKET, this, RBRACKET)]
+    pub struct Array {
+        #[sep(COMMA)]
+        pub values: Option&lt;one_or_many!(Value)&gt;,
+    }
+}</code></pre></div>
+<div class="two"><div><h3>Your docs come with a map</h3>
+<p>Turn on <code>diagrams</code> and <code>cargo doc</code> draws a railroad diagram on every node's page. This one was drawn by Recursa from the enum beside it. Eight variants went in and eight tracks came out.</p>
+<div class="real"><!-- include: railroad-expr.svg --></div></div>
+<pre><code>pub enum Expr {
+    Integer(Integer),
+    Name(Name),
+    Parenthesized(
+        #[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+
+    #[parse(prec = UMINUS)]
+    Negate(#[tok(MINUS, this)] boxed!(Self)),
+    Factorial(#[tok(this, BANG)] boxed!(Self)),
+
+    Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
+    Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
+    Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+}
+
+// Who goes first is a table, not a pile of helper rules.
+precedence {
+    left(bp = 10) { PLUS },
+    left(bp = 20) { STAR },
+    right(bp = 30) { CARET },
+    right(bp = 35) { UMINUS },
+    left(bp = 40) { BANG },
+}</code></pre></div>
+<div class="two"><div><h3>It argues at build time</h3>
+<p>If two rules want the same token, generation stops and tells you. You hear about the ambiguity while the grammar is still on your screen, long before a customer finds it with a semicolon.</p></div>
+<div><h3>One declaration, several free gifts</h3>
+<p>The same types can grow visitors, a pretty-printer that keeps comments, Serde support, random sample documents for testing, and a local Explorer for poking at a parse in your browser. Ask for the ones you want. The rest stay in the shed.</p></div></div>
+</div></div></section>
+
+<section class="band lilac" id="start"><div class="in">
+<h2>Getting started</h2>
+<p>Four stops. You need Rust 1.88 or newer.</p>
+<ol class="steps">
+<li><h3>Add the crates</h3><p>One runs in your program. The other only runs while it builds.</p><pre><code>cargo add recursa
+cargo add --build recursa-codegen</code></pre></li>
+<li><h3>Point the build script at your grammar</h3><p>This is <code>build.rs</code>, complete.</p><pre><code>fn main() -> Result&lt;(), recursa_codegen::GenerateError> {
+    recursa_codegen::generate("src/grammar.rs")?;
+    Ok(())
+}</code></pre></li>
+<li><h3>Describe the tree</h3><p>This grammar reads train timetables. The words and marks go in a <code>tokens!</code> list above it.</p><pre><code><!-- include: examples/timetable/src/grammar.rs:nodes --></code></pre></li>
+<li><h3>Parse something</h3><p>Lex, parse, and take your tree home.</p><pre><code><!-- include: examples/timetable/src/lib.rs:parse --></code></pre>
+<p style="margin-top:18px"><a class="btn go" href="docs/getting-started.html">Build it step by step</a></p></li>
+</ol></div></section>
+
+<section class="band" id="works"><div class="in">
+<h2>How it works</h2>
+<p>Under the floorboards is an LALR(1) parser, the same family as yacc and bison. It is table-driven, well understood and unlikely to surprise you at parties.</p>
+<div class="line">
+<div><h3>Source</h3><p>Plain text, borrowed rather than copied.</p></div>
+<div><h3>Tokens</h3><p>The lexer weighs match length, fixed tokens and priority. Declaration order never decides.</p></div>
+<div><h3>Tables</h3><p>The build works out every junction in advance. At run time the parser looks one token ahead and follows the signals.</p></div>
+<div><h3>Your tree</h3><p>Each finished rule builds one of your types. There is no spare tree in the middle.</p></div></div>
+<div class="two" style="align-items:start"><div><h3>What we chose</h3><ul class="cols" style="display:block">
+<li>One parser, with no styles or back ends to pick between.</li><li>Conflicts are errors, and you settle them in the grammar by name.</li><li>Precedence is declared, following bison's rules.</li><li>Boxed or arena-backed storage, chosen once for the whole grammar.</li></ul></div>
+<div><h3>What it won't do</h3><ul class="cols" style="display:block">
+<li>Guess. A grammar that needs unlimited lookahead has to be reshaped.</li><li>Recover. Broken input gives you a good error and no partial tree.</li><li>Run your code inside the lexer. Matchers are declared, not hand-written callbacks.</li><li>Work on older compilers. It uses the 2024 edition.</li></ul></div></div>
+<p style="margin-top:28px"><a class="btn" href="docs/how-it-works.html">The longer version</a></p>
+</div></section>
+
+<section class="band lime" id="docs"><div class="in">
+<h2>Pick a platform</h2>
+<div class="cols" style="margin-top:24px">
+<div><h3>Learn it</h3><p>Read in order, with a cup of something.</p><ul><li><a href="docs/getting-started.html">Getting started</a></li><li><a href="docs/how-it-works.html">How it works</a></li><li><a href="https://github.com/freshtonic/recursa/tree/main/examples">Working examples</a></li></ul></div>
+<div><h3>How do I…?</h3><p>For when you have a problem and a deadline.</p><ul><li><a href="https://github.com/freshtonic/recursa/blob/main/docs/declared-precedence.md">Set operator precedence?</a></li><li><a href="https://github.com/freshtonic/recursa/blob/main/docs/pretty-layout.md">Control pretty-printed layout?</a></li><li><a href="https://github.com/freshtonic/recursa/blob/main/docs/declared-rejections.md">Refuse a bad combination?</a></li></ul></div>
+<div><h3>Reference</h3><p>Every attribute, macro and feature, sitting very still.</p><ul><li><a href="https://docs.rs/recursa">recursa on docs.rs</a></li><li><a href="https://docs.rs/recursa-codegen">recursa-codegen on docs.rs</a></li><li><a href="docs/reference.html">Everything else</a></li></ul></div>
+</div></div></section>
+
+<section class="band"><div class="in two"><div><h2>In regular service</h2><p>JSON is a pleasant branch line. For heavy freight, see what happens when the grammar is PostgreSQL's.</p></div>
+<div><h3><a href="https://github.com/freshtonic/pgtk">pgtk</a></h3><p>PostgreSQL's own understanding of SQL, as Rust libraries: a parser, catalog model and type checker that agree with the server, with no server. Recursa builds its SQL grammar.</p></div></div></section>
+</main>
+
+<footer class="band lilac" style="padding-top:24px"><div class="in"><svg id="goods" aria-hidden="true"></svg>
+<p>This goods yard is laid at random each time you visit. Nobody has ever needed it.</p>
+<div class="row"><a href="https://github.com/freshtonic/recursa">GitHub</a><a href="https://crates.io/crates/recursa">crates.io</a><a href="https://docs.rs/recursa">docs.rs</a></div></div></footer>
+
+
+<script>{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// ---- colour the code samples
+document.querySelectorAll('pre code').forEach(c=>{c.innerHTML=esc(c.textContent).replace(/(\/\/.*)|(r?"[^"\n]*")|(#\[\w+)|(\b\w+!)/g,(m,a,b,d,e)=>`<span class="${a?'c':b?'s':d?'a':'m'}">${m}</span>`)});
+
+// ---- track layout: every piece knows its size, how to draw itself, and the way through for a value
+const R=12;let G=12,CW=8.4,labels=true;
+const station=(txt,round)=>({w:txt.length*CW+18,u:13,d:13,
+  draw(x,y){this.x=x;this.y=y;return `<g data-s="${x},${y}"><rect class="st" x="${x}" y="${y-12}" width="${this.w}" height="24" rx="${round?12:2}"/><text x="${x+this.w/2}" y="${y+5}">${esc(txt)}</text></g>`},
+  go(tok){const h=this.w/2;return[{p:`M${this.x} ${this.y}h${h}`},{t:tok??txt,s:`${this.x},${this.y}`},{p:`M${this.x+h} ${this.y}h${h}`}]}});
+const tunnel=()=>{const s=station('Value');s.go=v=>{const a=`${s.x},${s.y}`,h=s.w/2;return[{p:`M${s.x} ${s.y}h${h}`},{hop:1,s:a},...root.go(v),{hop:-1,s:a},{p:`M${s.x+h} ${s.y}h${h}`}]};return s};
+const seq=(...k)=>({k,w:k.reduce((a,b)=>a+b.w,G*(k.length-1)),u:Math.max(...k.map(a=>a.u)),d:Math.max(...k.map(a=>a.d)),
+  draw(x,y){let o='';k.forEach((a,i)=>{o+=a.draw(x,y);x+=a.w;if(i<k.length-1){o+=`<path class="rail" d="M${x} ${y}h${G}"/>`;a.gap=[x,y]}x+=G});return o},
+  go(vs){return k.flatMap((a,i)=>[...a.go(vs[i]),...(i<k.length-1?[{p:`M${a.gap[0]} ${a.gap[1]}h${G}`}]:[])])}});
+const nest=(name,a)=>{const top=labels?22:6;return{w:a.w+16,u:a.u+top,d:a.d+7,
+  draw(x,y){this.x=x;this.y=y;return `<rect class="nest" x="${x}" y="${y-this.u}" width="${this.w}" height="${this.u+this.d}"/>${labels?`<text class="tag" x="${x+8}" y="${y-this.u+16}">${name}</text>`:''}<path class="rail" d="M${x} ${y}h8M${x+8+a.w} ${y}h8"/>`+a.draw(x+8,y)},
+  go(v){return[{p:`M${this.x} ${this.y}h8`},...a.go(v),{p:`M${this.x+8+a.w} ${this.y}h8`}]}}};
+// zero or more, with a separator on the return loop and a bypass overhead
+const many=(a,sep)=>({w:a.w+R*4,u:a.u+R+4,d:a.d+30,
+  draw(x,y){Object.assign(this,{x,y});const l=x+2*R,r=l+a.w,b=y+a.d+16,t=y-a.u-R,e=x+this.w;
+   this.skip=`M${x} ${y}q${R} 0 ${R} ${-R}V${t+R}q0 ${-R} ${R} ${-R}H${r}q${R} 0 ${R} ${R}V${y-R}q0 ${R} ${R} ${R}`;
+   const sx=(l+r-sep.w)/2;this.b1=`M${r} ${y}q${R} 0 ${R} ${R}V${b-R}q0 ${R} ${-R} ${R}H${sx+sep.w}`;this.b2=`M${sx} ${b}H${l}q${-R} 0 ${-R} ${-R}V${y+R}q0 ${-R} ${R} ${-R}`;
+   return `<path class="rail" d="${this.skip}${this.b1}${this.b2}M${x} ${y}H${l}M${r} ${y}H${e}"/>`+a.draw(l,y)+sep.draw(sx,b)},
+  go(vs){if(!vs.length)return[{p:this.skip}];const{x,y}=this,l=x+2*R,r=l+a.w;
+   return[{p:`M${x} ${y}H${l}`},...vs.flatMap((v,i)=>[...(i?[{p:this.b1},{p:`M${sep.x+sep.w} ${sep.y}h${-sep.w/2}`},{t:',',s:`${sep.x},${sep.y}`},{p:`M${sep.x+sep.w/2} ${sep.y}h${-sep.w/2}`},{p:this.b2}]:[]),...a.go(v)]),{p:`M${r} ${y}H${x+this.w}`}]}});
+const choice=(...k)=>{const w=Math.max(...k.map(a=>a.w))+R*4;let at=0;const ys=k.map((a,i)=>{if(i)at+=k[i-1].d+a.u+8;return at});
+  return{w,u:k[0].u,d:at+k.at(-1).d,
+  draw(x,y){this.x=x;return k.map((a,i)=>{const yy=y+ys[i],l=x+2*R,r=x+w-2*R;
+    a.in=i?`M${x} ${y}q${R} 0 ${R} ${R}V${yy-R}q0 ${R} ${R} ${R}`:`M${x} ${y}H${l}`;
+    a.out=`M${l+a.w} ${yy}H${r}`+(i?`q${R} 0 ${R} ${-R}V${y+R}q0 ${-R} ${R} ${-R}`:`H${x+w}`);
+    return `<path class="rail" d="${a.in}${a.out}"/>`+a.draw(l,yy)}).join('')},
+  go([i,v]){return[{p:k[i].in},...k[i].go(v),{p:k[i].out}]}}};
+let root;
+const lay=()=>{const W=$('yard').clientWidth;labels=W>430;G=W>430?14:5;const t=(s)=>station(s,1);
+ root=choice(nest('Object',seq(t('{'),many(nest('Member',seq(station('String'),t(':'),tunnel())),t(',')),t('}'))),
+  nest('Array',seq(t('['),many(tunnel(),t(',')),t(']'))),station('String'),station('Number'),nest('Bool',choice(t('true'),t('false'))),t('null'));
+ const H=root.u+root.d+8,w=root.w+32,y=root.u+4;
+ $('yard').setAttribute('viewBox',`0 0 ${w} ${H}`);$('yard').style.maxHeight='min(560px,66vh)';
+ $('yard').innerHTML=root.draw(16,y)+`<path class="rail" d="M3 ${y-9}v18M3 ${y}H16M${w-16} ${y}h13v-9v18"/><g id="train">${'<g><rect class="car" x="-9" y="-7" width="18" height="14" rx="5"/></g>'.repeat(3)}</g>`};
+
+// ---- a random document, as data the track understands
+const pick=a=>a[Math.random()*a.length|0],q=s=>`"${s}"`;
+const doc=(d)=>{const r=Math.random();
+ if(d==0||(d<2&&r<.4)){const n=1+(Math.random()*2|0)+(d?0:1),ks=['stop','late','tea','gauge','whistle','cars'].sort(()=>Math.random()-.5);return[0,[null,ks.slice(0,n).map(k=>[q(k),null,doc(d+1)]),null]]}
+ if(d<2&&r<.65)return[1,[null,Array.from({length:Math.random()*4|0},()=>doc(d+1)),null]];
+ return pick([[2,q(pick(['Crewe','Yass','Oslo','none']))],[3,String(pick([0,3,42,9.75]))],[4,[+(Math.random()<.5),null]],[5,null]])};
+const NAMES=['Object','Array','String','Number','Bool','Null'];
+// AST lines, each revealed when the token at its index has gone by
+const tree=v=>{let n=0;const L=[];const walk=([i,x],d,pre)=>{const head=t=>L.push([n,'  '.repeat(d)+pre+t]);
+ if(i==0){head('Object');n++;x[1].forEach((m,j)=>{if(j)n++;const k=m[0];n+=2;walk(m[2],d+1,k.slice(1,-1)+': ')});n++}
+ else if(i==1){head('Array');n++;x[1].forEach((m,j)=>{if(j)n++;walk(m,d+1,'')});n++}
+ else{head(i==4?`Bool::${x[0]?'False':'True'}`:i==5?'Null':`${NAMES[i]}(${x})`);n++}};walk(v,0,'');return L};
+
+const probe=document.createElementNS('http://www.w3.org/2000/svg','path');
+let steps,lines,toks,si,dist,len,trail,run,paused=false,wait,val;
+const light=s=>{const g=$('yard').querySelector(`[data-s="${s}"]`);if(!g)return;g.classList.add('on');setTimeout(()=>g.classList.remove('on'),still?1e9:450)};
+const show=()=>{$('src').innerHTML=toks.map((t,i)=>i==toks.length-1&&!still?`<mark>${esc(t)}</mark>`:esc(t)).join(' ');$('ast').textContent=lines.filter(l=>l[0]<toks.length).map(l=>l[1]).join('\n');if(!still)for(const i of['src','ast'])$(i).parentNode.scrollTop=1e4};
+const load=()=>{const s=steps[si];if(s?.p){probe.setAttribute('d',s.p);len=probe.getTotalLength()}};
+const begin=(v=doc(0))=>{val=v;lay();steps=root.go(v);lines=tree(v);toks=[];si=0;dist=0;run=0;trail=[];wait=0;show();load();
+ if(still){steps.forEach(s=>s.t&&toks.push(s.t));show();const p=steps.find(s=>s.p);probe.setAttribute('d',p.p);const a=probe.getPointAtLength(9);[...$('train').children].forEach((c,i)=>i?c.remove():c.setAttribute('transform',`translate(${a.x} ${a.y})`))}};
+const advance=px=>{while(px>0&&si<steps.length){const s=steps[si];
+  if(s.p){const m=Math.min(px,2,len-dist);dist+=m;px-=Math.max(m,.01);const a=probe.getPointAtLength(dist),b=trail[0];
+    trail.unshift({x:a.x,y:a.y,run,r:b&&b.run==run&&Math.hypot(a.x-b.x,a.y-b.y)>.05?Math.atan2(a.y-b.y,a.x-b.x)*57.3:b?.run==run?b.r:0,at:(b?.at||0)+m});trail.length=Math.min(trail.length,90);
+    if(dist>=len-.01){si++;dist=0;load()}}
+  else{light(s.s);if(s.t)toks.push(s.t),show();else run++;si++;dist=0;load()}}
+ if(si>=steps.length)wait=wait||performance.now()};
+const paint=()=>{const h=trail[0];if(!h)return;[...$('train').children].forEach((c,i)=>{const p=trail.find(t=>h.at-t.at>=i*21);const ok=p&&p.run==h.run;c.style.opacity=ok?1:0;if(ok)c.setAttribute('transform',`translate(${p.x} ${p.y}) rotate(${p.r})`)})};
+$('next').onclick=()=>{begin()};
+$('pause').onclick=()=>{paused=!paused;$('pause').setAttribute('aria-pressed',paused);$('pause').textContent=paused?'Play':'Pause'};
+if(still)$('pause').hidden=true;
+// opens on a document that shows the recursion
+begin([0,[null,[[q('stop'),null,[2,q('Yass')]],[q('cars'),null,[1,[null,[[3,'42'],[4,[0,null]]],null]]]],null]]);
+let W0=innerWidth;addEventListener('resize',()=>{if(innerWidth!=W0){W0=innerWidth;begin(val);yard2()}});
+
+// ---- the goods yard in the footer
+let sid=[],edges;
+function yard2(){const w=$('goods').clientWidth,cols=Math.max(5,w/110|0),cw=w/cols,y=r=>18+r*28;edges={};let d='';
+ for(let c=0;c<cols;c++)for(let r=0;r<5;r++){const e=[];const add=t=>{const p=t==r?`M${c*cw} ${y(r)}h${cw}`:`M${c*cw} ${y(r)}C${(c+.5)*cw} ${y(r)} ${(c+.5)*cw} ${y(t)} ${(c+1)*cw} ${y(t)}`;d+=p;e.push([p,t])};
+  add(r);if(Math.random()<.3){const t=r+pick([-1,1]);if(t>=0&&t<5)add(t)}edges[c+','+r]=e}
+ $('goods').setAttribute('viewBox',`0 0 ${w} 150`);
+ $('goods').innerHTML=`<path class="rail" d="${d}"/>`+'<g><rect class="car" x="-11" y="-7" width="22" height="14" rx="5"/></g>'.repeat(3);
+ sid=[...$('goods').querySelectorAll('g')].map((g,i)=>{const o={g,c:(i*2)%cols,r:i*2,t:0,cols};turn(o);return o});sid.forEach(o=>roll(o,still?40:0))}
+function turn(o){const e=pick(edges[o.c+','+o.r]);o.path=document.createElementNS('http://www.w3.org/2000/svg','path');o.path.setAttribute('d',e[0]);o.next=e[1];o.len=o.path.getTotalLength()}
+function roll(o,px){o.t+=px;if(o.t>o.len){o.t-=o.len;o.r=o.next;o.c=(o.c+1)%o.cols;turn(o)}const a=o.path.getPointAtLength(o.t),b=o.path.getPointAtLength(o.t+1);o.g.setAttribute('transform',`translate(${a.x} ${a.y}) rotate(${b.x>a.x?Math.atan2(b.y-a.y,b.x-a.x)*57.3:0})`)}
+yard2();
+
+const seen=new Set,io=new IntersectionObserver(es=>es.forEach(e=>seen[e.isIntersecting?'add':'delete'](e.target.id)));io.observe($('yard'));io.observe($('goods'));
+let last=0;const tick=t=>{const dt=Math.min(50,t-last)/1000;last=t;
+ if(!paused){if(seen.has('yard')){if(wait){if(t-wait>3500)begin()}else advance(130*dt);paint()}if(seen.has('goods'))sid.forEach((o,i)=>roll(o,(22+i*7)*dt))}requestAnimationFrame(tick)};
+if(!still)requestAnimationFrame(tick);
+
+}</script></body></html>

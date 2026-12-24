@@ -1,0 +1,20 @@
+/* The home page's colours, applied to mdBook's light and coal themes. */
+@import url("https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&family=Hanken+Grotesk:wght@400;600&display=swap");
+html.light, .light {
+  --bg: #fff; --fg: #17160f; --links: #b52e0b; --sidebar-bg: #e2f16b; --sidebar-fg: #17160f;
+  --sidebar-active: #b52e0b; --sidebar-non-existant: #6a6f3a; --icons: #4b4a3c; --icons-hover: #17160f;
+  --quote-bg: #cfc7f5; --inline-code-color: #17160f; --theme-hover: #cfc7f5; --theme-popup-bg: #fff;
+}
+html.coal, .coal {
+  --bg: #15160f; --fg: #f1f4dc; --links: #ff7a52; --sidebar-bg: #22250f; --sidebar-fg: #f1f4dc;
+  --sidebar-active: #dff05e; --icons: #c3c7a8; --icons-hover: #dff05e; --quote-bg: #2b2742;
+  --inline-code-color: #f1f4dc;
+}
+:root { --content-max-width: 760px; }
+html { font-family: "Hanken Grotesk", system-ui, sans-serif; }
+h1, h2, h3, .menu-title { font-family: Gabarito, "Hanken Grotesk", sans-serif; font-weight: 800; }
+.content main { line-height: 1.6; }
+.content img { max-width: 100%; }
+.content main a:link, .content main a:visited { text-decoration: underline; text-underline-offset: 3px; }
+.coal code.hljs { background: #1d1f14; }
+.light code.hljs { background: #f7f8ec; }
