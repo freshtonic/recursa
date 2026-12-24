@@ -1,6 +1,8 @@
+<img src="https://raw.githubusercontent.com/freshtonic/recursa/main/recursa/assets/logo.svg" width="96" height="96" alt="Recursa logo">
+
 # recursa
 
-`recursa` is the user-facing facade for the Recursa AST-first parser generator.
+**The AST is the grammar.** `recursa` is the user-facing facade for the Recursa AST-first parser generator.
 It re-exports the grammar authoring macros and the public runtime contracts used
 by generated grammars.
 
@@ -9,14 +11,19 @@ remain attributes when their text has no semantic meaning. `Option<T>` and the
 `zero_or_many!(T)`/`one_or_many!(T)` markers state cardinality, while the selected
 AST style determines concrete storage.
 
+With the `diagrams` feature, `cargo doc` draws a railroad diagram for each node.
+This one comes from the [JSON example](https://github.com/freshtonic/recursa/tree/main/examples/json):
+
+<img src="https://raw.githubusercontent.com/freshtonic/recursa/main/recursa/assets/railroad-json-value.svg" alt="Railroad diagram of a JSON Value: an object, an array, a string, a number, a boolean or null">
+
+[What makes Recursa unique](https://github.com/freshtonic/recursa#what-makes-recursa-unique)
+has the longer pitch.
+
 ## Setup
 
-```toml
-[dependencies]
-recursa = "0.1"
-
-[build-dependencies]
-recursa-codegen = "0.1"
+```console
+cargo add recursa
+cargo add --build recursa-codegen
 ```
 
 The build script calls the generator's public entry point:

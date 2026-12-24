@@ -71,3 +71,9 @@ RUSTDOCFLAGS="--document-private-items -D rustdoc::broken_intra_doc_links" \
 ```
 
 All three layers run on stable Rust and must remain compatible with the workspace MSRV, Rust 1.88.
+
+## Diagrams in the documentation
+
+The READMEs and the `recursa` crate page show railroad diagrams from `recursa/assets`. They are
+generated from the compiled examples, so do not edit them. When an example grammar or the diagram
+renderer changes, run `scripts/update-docs-diagrams.sh`. CI runs it with `--check`.

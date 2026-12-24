@@ -66,6 +66,8 @@ jobs:
         run: cargo fmt --all --check
       - name: Lint workspace
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - name: Documentation - check that the diagrams are current
+        run: scripts/update-docs-diagrams.sh --check
       - name: Documentation - lint authored libraries
         run: >-
           cargo clippy
