@@ -30,26 +30,29 @@ cargo doc --quiet --locked --no-deps --target-dir "$target" \
   -p recursa-example-json -p recursa-example-expressions -p recursa-example-timetable
 
 stale=0
-# Usage: diagram PACKAGE NODE ASSET
+# Usage: diagram NODE ASSET
+# The search covers the whole target directory, because the place of a build script's output in it
+# is different between Cargo versions.
 diagram() {
-  local source asset="recursa/assets/$3" generated="$target/$3"
-  source=$(grep -rl --include='node-*.svg' ">$2 grammar diagram</title>" \
-    "$target"/debug/build/"$1"-*/out) \
-    || { echo "error: $1 has no diagram for $2" >&2; exit 1; }
+  local source asset="recursa/assets/$2" generated="$target/$2"
+  source=$(grep -rlF --include='node-*.svg' ">$1 grammar diagram</title>" "$target") \
+    || { echo "error: the examples have no diagram for $1" >&2; exit 1; }
+  [[ $source != *$'\n'* ]] \
+    || { echo "error: more than one diagram for $1:" "$source" >&2; exit 1; }
   perl -pe 's{</?a\b[^>]*>}{}g' "$source" > "$generated"
   [[ -z $(tail -c 1 "$generated") ]] || echo >> "$generated"
   if [[ $check == 0 ]]; then
     cp "$generated" "$asset"
     echo "wrote $asset"
   elif ! cmp -s "$generated" "$asset"; then
-    echo "error: $asset is not the current diagram of $2" >&2
+    echo "error: $asset is not the current diagram of $1" >&2
     stale=1
   fi
 }
 
-diagram recursa-example-json grammar::Value railroad-json-value.svg
-diagram recursa-example-expressions grammar::Expr railroad-expr.svg
-diagram recursa-example-timetable grammar::Train railroad-train.svg
+diagram grammar::Value railroad-json-value.svg
+diagram grammar::Expr railroad-expr.svg
+diagram grammar::Train railroad-train.svg
 
 if [[ $stale == 1 ]]; then
   echo "run scripts/update-docs-diagrams.sh" >&2
