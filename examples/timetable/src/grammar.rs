@@ -12,6 +12,7 @@
 recursa::grammar! {
     module = crate::grammar,
     diagrams,
+    derives(Visit),
     keyword_matching = sensitive,
 }
 // ANCHOR_END: grammar

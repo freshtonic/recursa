@@ -12,6 +12,7 @@ the punctuation goes, and it builds the lexer and the parser.
 
 The [front page](https://freshtonic.github.io/recursa/) has the train.
 
-Every Rust sample in the getting started guide comes from
+The Rust samples in the getting started guide come from
 [a crate that CI compiles and tests](https://github.com/freshtonic/recursa/tree/main/examples/timetable).
-If a sample is wrong, the build falls over before you do.
+The one exception is the short `grammar!` block, which has two more settings there. If a
+sample is wrong, the build falls over before you do.
