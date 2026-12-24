@@ -1,7 +1,0 @@
--- Morning peak
-let limit = 40 + 2 * 10;
-signal Crewe at limit + 5 show
-  flashing,
-  bell;
-/* Rugby is /* always */ late */ signal Rugby at limit;
-announce "Mind the gap" please twice; -- ding

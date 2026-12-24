@@ -43,22 +43,15 @@ svg text{fill:var(--ink);font:700 14px "JetBrains Mono",monospace;text-anchor:mi
 pre{margin:0;background:var(--code);border-radius:12px;padding:18px 20px;overflow-x:auto;font:14.5px/1.6 "JetBrains Mono",monospace}
 code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere}pre code{font-size:inherit;overflow-wrap:normal}
 pre .a{color:var(--red)}pre .s{color:light-dark(#5b3fc4,#b9aaff)}pre .c{color:var(--soft)}pre .m{font-weight:700}
-.file{font-weight:600;margin:0 0 8px}
-.why{display:grid;gap:clamp(36px,5vw,64px);margin-top:36px}.why .two{align-items:start}
 .real{overflow-x:auto;margin-top:18px}.real svg{max-width:100%;height:auto;margin:auto}
 .real path{fill:none;stroke:var(--rail);stroke-width:3}.real rect{fill:var(--station);stroke:var(--rail);stroke-width:3}.real .railroad_canvas{fill:none;stroke:none}
 .real .labeledbox>rect{fill:var(--nest);stroke-width:1;stroke-dasharray:5}.real text.comment{font:600 13px "Hanken Grotesk",sans-serif}
-ol.steps{list-style:none;padding:0;margin:32px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px clamp(24px,3vw,48px)}
-.line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:32px 0 44px}
-.line div{border-top:5px solid var(--rail);padding:22px 18px 0 0;position:relative}
-.line div::before{content:"";position:absolute;top:-14px;left:0;width:23px;height:23px;border-radius:50%;background:var(--station);border:5px solid var(--rail)}
-.line div:last-child::before{background:var(--fire)}.line p{font-size:16px}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(24px,3vw,48px)}
 ul{margin:0;padding:0;list-style:none}li+li{margin-top:0}.cols li{padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
 #goods{display:block;width:100%;height:150px}
 footer .row{gap:8px 28px;padding-top:20px}
-@media(max-width:860px){.two,.hero .two,ol.steps,.cols{grid-template-columns:minmax(0,1fr)}.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:32px}nav a:not(.brand){font-size:16px}.brand{width:100%}}
-@media(max-width:480px){.line{grid-template-columns:minmax(0,1fr)}.line div{padding-right:0}.board{font-size:13px}}
+@media(max-width:860px){.two,.hero .two,.cols{grid-template-columns:minmax(0,1fr)}nav a:not(.brand){font-size:16px}.brand{width:100%}}
+@media(max-width:480px){.board{font-size:13px}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="loop" viewBox="0 0 64 64"><path d="M4 20H60M48 36a16 16 0 1 1-32 0a16 16 0 1 1 32 0"/><rect class="f" x="21" y="9" width="22" height="22" rx="7"/></symbol>
@@ -66,36 +59,22 @@ footer .row{gap:8px 28px;padding-top:20px}
 
 <header class="band lime hero"><div class="in">
 <nav aria-label="Main"><a class="brand" href="./"><svg class="logo" aria-hidden="true"><use href="#loop"/></svg>Recursa</a>
-<a href="#unique">Why Recursa</a><a href="#start">Getting started</a><a href="#works">How it works</a><a href="docs/">Docs</a><a href="https://github.com/freshtonic/recursa">GitHub</a></nav>
+<a href="docs/why.html">Why Recursa</a><a href="docs/getting-started.html">Getting started</a><a href="docs/how-to/">How do I…?</a><a href="docs/">Docs</a><a href="https://github.com/freshtonic/recursa">GitHub</a></nav>
 <div class="two"><div>
 <h1>The AST is the grammar.</h1>
-<p style="margin-top:20px">Recursa is a parser generator for Rust. Describe the tree you wish somebody would hand you, and note where the punctuation goes. It builds the lexer, the parser and the railway.</p>
-<p>That train is parsing JSON. When it meets a <code>Value</code> inside a <code>Value</code>, it goes back to the start of the line, one level deeper. It always comes home.</p>
-<div class="row" style="margin-top:24px"><a class="btn go" href="#start">Lay some track</a><button class="btn" id="pause" aria-pressed="false">Pause</button><button class="btn" id="next">New document</button></div>
+<p style="margin-top:20px">Recursa is a parser generator for Rust. You write the types of your syntax tree and annotate them with the tokens around each value. Recursa generates the lexer and the parser.</p>
+<p>The diagram shows the grammar for JSON. The red markers follow the path that the parser takes through a sample document. When a <code>Value</code> contains another <code>Value</code>, they start again from the left.</p>
+<div class="row" style="margin-top:24px"><a class="btn go" href="docs/getting-started.html">Get started</a><button class="btn" id="pause" aria-pressed="false">Pause</button><button class="btn" id="next">New sample</button></div>
 </div>
-<div><svg id="yard" role="img" aria-label="Railroad diagram of a JSON value. A small train follows the track for each token of a sample document."></svg>
-<div class="board" aria-hidden="true"><div><b>Tokens carried</b><span id="src"></span></div><div><b>Tree so far</b><span id="ast"></span></div></div></div>
+<div><svg id="yard" role="img" aria-label="Railroad diagram of a JSON value. Markers follow the path for each token of a sample document."></svg>
+<div class="board" aria-hidden="true"><div><b>Tokens read</b><span id="src"></span></div><div><b>Tree so far</b><span id="ast"></span></div></div></div>
 </div></div></header>
 
 <main>
-<section class="band" id="unique"><div class="in">
-<h2>What makes Recursa unique</h2>
-<p>Most parser generators ask for a grammar, then make you build a tree out of whatever falls out of it. Recursa starts at the other end. You already know what you want to hold in your hands, so write that down first.</p>
-<div class="why">
-<div class="two"><div><h3>Commas do their job and leave</h3>
-<p>Brackets and separators are attributes around your data, so they never turn into fields you have to ignore. The array type here holds values. It has heard of commas, and that is the extent of their relationship.</p>
-<p>The types are honest too. <code>Option&lt;one_or_many!(Value)&gt;</code> says an array is empty or has at least one value, and there is no third thing to check for.</p></div>
-<pre><code>recursa::ast_node! {
-    #[tok(LBRACKET, this, RBRACKET)]
-    pub struct Array {
-        #[sep(COMMA)]
-        pub values: Option&lt;one_or_many!(Value)&gt;,
-    }
-}</code></pre></div>
-<div class="two"><div><h3>Your docs come with a map</h3>
-<p>Turn on <code>diagrams</code> and <code>cargo doc</code> draws a railroad diagram on every node's page. This one was drawn by Recursa from the enum beside it. Eight variants went in and eight tracks came out.</p>
-<div class="real"><!-- include: railroad-expr.svg --></div></div>
-<pre><code>pub enum Expr {
+<section class="band" id="example"><div class="in">
+<h2>Your types are the grammar</h2>
+<p>This is a complete rule for arithmetic expressions, and the railroad diagram that Recursa generates from it.</p>
+<div class="two"><pre><code>pub enum Expr {
     Integer(Integer),
     Name(Name),
     Parenthesized(
@@ -108,66 +87,33 @@ footer .row{gap:8px 28px;padding-top:20px}
     Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
     Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
     Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
-}
+}</code></pre>
+<div class="real"><!-- include: railroad-expr.svg --></div></div>
+<p style="margin-top:28px"><a class="btn" href="docs/getting-started.html">Build a parser step by step</a></p>
+</div></section>
 
-// Who goes first is a table, not a pile of helper rules.
-precedence {
-    left(bp = 10) { PLUS },
-    left(bp = 20) { STAR },
-    right(bp = 30) { CARET },
-    right(bp = 35) { UMINUS },
-    left(bp = 40) { BANG },
-}</code></pre></div>
-<div class="two"><div><h3>It argues at build time</h3>
-<p>If two rules want the same token, generation stops and tells you. You hear about the ambiguity while the grammar is still on your screen, long before a customer finds it with a semicolon.</p></div>
-<div><h3>One declaration, several free gifts</h3>
-<p>The same types can grow visitors, a pretty-printer that keeps comments, Serde support, random sample documents for testing, and a local Explorer for poking at a parse in your browser. Ask for the ones you want. The rest stay in the shed.</p></div></div>
-</div></div></section>
-
-<section class="band lilac" id="start"><div class="in">
-<h2>Getting started</h2>
-<p>Four stops. You need Rust 1.88 or newer.</p>
-<ol class="steps">
-<li><h3>Add the crates</h3><p>One runs in your program. The other only runs while it builds.</p><pre><code>cargo add recursa
-cargo add --build recursa-codegen</code></pre></li>
-<li><h3>Point the build script at your grammar</h3><p>This is <code>build.rs</code>, complete.</p><pre><code>fn main() -> Result&lt;(), recursa_codegen::GenerateError> {
-    recursa_codegen::generate("src/grammar.rs")?;
-    Ok(())
-}</code></pre></li>
-<li><h3>Describe the tree</h3><p>This grammar reads train timetables. The words and marks go in a <code>tokens!</code> list above it.</p><pre><code><!-- include: examples/timetable/src/grammar.rs:nodes --></code></pre></li>
-<li><h3>Parse something</h3><p>Lex, parse, and take your tree home.</p><pre><code><!-- include: examples/timetable/src/lib.rs:parse --></code></pre>
-<p style="margin-top:18px"><a class="btn go" href="docs/getting-started.html">Build it step by step</a></p></li>
-</ol></div></section>
-
-<section class="band" id="works"><div class="in">
-<h2>How it works</h2>
-<p>Under the floorboards is an LALR(1) parser, the same family as yacc and bison. It is table-driven, well understood and unlikely to surprise you at parties.</p>
-<div class="line">
-<div><h3>Source</h3><p>Plain text, borrowed rather than copied.</p></div>
-<div><h3>Tokens</h3><p>The lexer weighs match length, fixed tokens and priority. Declaration order never decides.</p></div>
-<div><h3>Tables</h3><p>The build works out every junction in advance. At run time the parser looks one token ahead and follows the signals.</p></div>
-<div><h3>Your tree</h3><p>Each finished rule builds one of your types. There is no spare tree in the middle.</p></div></div>
-<div class="two" style="align-items:start"><div><h3>What we chose</h3><ul class="cols" style="display:block">
-<li>One parser, with no styles or back ends to pick between.</li><li>Conflicts are errors, and you settle them in the grammar by name.</li><li>Precedence is declared, following bison's rules.</li><li>Boxed or arena-backed storage, chosen once for the whole grammar.</li></ul></div>
-<div><h3>What it won't do</h3><ul class="cols" style="display:block">
-<li>Guess. A grammar that needs unlimited lookahead has to be reshaped.</li><li>Recover. Broken input gives you a good error and no partial tree.</li><li>Run your code inside the lexer. Matchers are declared, not hand-written callbacks.</li><li>Work on older compilers. It uses the 2024 edition.</li></ul></div></div>
-<p style="margin-top:28px"><a class="btn" href="docs/how-it-works.html">The longer version</a></p>
+<section class="band lilac" id="unique"><div class="in">
+<h2>What makes Recursa unique</h2>
+<div class="cols" style="margin-top:24px">
+<div><h3>No punctuation in your tree</h3><p>Brackets, commas and keywords are attributes on your types. The parser checks them, and your tree contains only the values.</p></div>
+<div><h3>Problems found at build time</h3><p>If a grammar is ambiguous, the build fails and shows you where. Recursa never picks a meaning without telling you.</p></div>
+<div><h3>More than a parser</h3><p>The same types can have visitors, a pretty-printer that keeps comments, Serde support, random test samples and railroad diagrams.</p></div></div>
+<p style="margin-top:28px"><a class="btn" href="docs/why.html">Read more</a></p>
 </div></section>
 
 <section class="band lime" id="docs"><div class="in">
-<h2>Pick a platform</h2>
+<h2>Documentation</h2>
 <div class="cols" style="margin-top:24px">
-<div><h3>Learn it</h3><p>Read in order, with a cup of something.</p><ul><li><a href="docs/getting-started.html">Getting started</a></li><li><a href="docs/guide-words.html">The guide</a></li><li><a href="docs/how-it-works.html">How it works</a></li><li><a href="https://github.com/freshtonic/recursa/tree/main/examples">Working examples</a></li></ul></div>
-<div><h3>How do I…?</h3><p>For when you have a problem and a deadline.</p><ul><li><a href="docs/how-do-i.html#set-operator-precedence">Set operator precedence?</a></li><li><a href="docs/how-do-i.html#format-source-and-keep-the-comments">Format source and keep the comments?</a></li><li><a href="docs/how-do-i.html#refuse-a-bad-combination">Refuse a bad combination?</a></li><li><a href="docs/how-do-i.html">Everything else?</a></li></ul></div>
-<div><h3>Reference</h3><p>Every attribute, macro and feature, sitting very still.</p><ul><li><a href="https://docs.rs/recursa">recursa on docs.rs</a></li><li><a href="https://docs.rs/recursa-codegen">recursa-codegen on docs.rs</a></li><li><a href="docs/reference.html">Everything else</a></li></ul></div>
+<div><h3>Learn</h3><ul><li><a href="docs/getting-started.html">Getting started</a></li><li><a href="docs/guide/tokens.html">Guide</a></li><li><a href="docs/how-it-works/">How it works</a></li><li><a href="https://github.com/freshtonic/recursa/tree/main/examples">Examples</a></li></ul></div>
+<div><h3>How do I…?</h3><ul><li><a href="docs/how-to/precedence.html">Set operator precedence</a></li><li><a href="docs/how-to/error-messages.html">Write good error messages</a></li><li><a href="docs/how-to/format-source.html">Format source and keep comments</a></li><li><a href="docs/how-to/">See all</a></li></ul></div>
+<div><h3>Reference</h3><ul><li><a href="docs/reference/">Grammar reference</a></li><li><a href="https://docs.rs/recursa">recursa API</a></li><li><a href="https://docs.rs/recursa-codegen">recursa-codegen API</a></li><li><a href="docs/changelog.html">Changelog</a></li></ul></div>
 </div></div></section>
 
-<section class="band"><div class="in two"><div><h2>In regular service</h2><p>JSON is a pleasant branch line. For heavy freight, see what happens when the grammar is PostgreSQL's.</p></div>
-<div><h3><a href="https://github.com/freshtonic/pgtk">pgtk</a></h3><p>PostgreSQL's own understanding of SQL, as Rust libraries: a parser, catalog model and type checker that agree with the server, with no server. Recursa builds its SQL grammar.</p></div></div></section>
+<section class="band"><div class="in two"><div><h2>Who uses Recursa</h2></div>
+<div><h3><a href="https://github.com/freshtonic/pgtk">pgtk</a></h3><p>A set of Rust libraries that understand SQL the way PostgreSQL does, without a running server. Its SQL grammar is written with Recursa.</p></div></div></section>
 </main>
 
 <footer class="band lilac" style="padding-top:24px"><div class="in"><svg id="goods" aria-hidden="true"></svg>
-<p>This goods yard is laid at random each time you visit. Nobody has ever needed it.</p>
 <div class="row"><a href="https://github.com/freshtonic/recursa">GitHub</a><a href="https://crates.io/crates/recursa">crates.io</a><a href="https://docs.rs/recursa">docs.rs</a></div></div></footer>
 
 
@@ -215,9 +161,9 @@ const lay=()=>{const W=$('yard').clientWidth;labels=W>430;G=W>430?14:5;const t=(
 // ---- a random document, as data the track understands
 const pick=a=>a[Math.random()*a.length|0],q=s=>`"${s}"`;
 const doc=(d)=>{const r=Math.random();
- if(d==0||(d<2&&r<.4)){const n=1+(Math.random()*2|0)+(d?0:1),ks=['stop','late','tea','gauge','whistle','cars'].sort(()=>Math.random()-.5);return[0,[null,ks.slice(0,n).map(k=>[q(k),null,doc(d+1)]),null]]}
+ if(d==0||(d<2&&r<.4)){const n=1+(Math.random()*2|0)+(d?0:1),ks=['name','size','tags','count','done','items'].sort(()=>Math.random()-.5);return[0,[null,ks.slice(0,n).map(k=>[q(k),null,doc(d+1)]),null]]}
  if(d<2&&r<.65)return[1,[null,Array.from({length:Math.random()*4|0},()=>doc(d+1)),null]];
- return pick([[2,q(pick(['Crewe','Yass','Oslo','none']))],[3,String(pick([0,3,42,9.75]))],[4,[+(Math.random()<.5),null]],[5,null]])};
+ return pick([[2,q(pick(['red','Ana','Oslo','none']))],[3,String(pick([0,3,42,9.75]))],[4,[+(Math.random()<.5),null]],[5,null]])};
 const NAMES=['Object','Array','String','Number','Bool','Null'];
 // AST lines, each revealed when the token at its index has gone by
 const tree=v=>{let n=0;const L=[];const walk=([i,x],d,pre)=>{const head=t=>L.push([n,'  '.repeat(d)+pre+t]);
@@ -243,10 +189,10 @@ $('next').onclick=()=>{begin()};
 $('pause').onclick=()=>{paused=!paused;$('pause').setAttribute('aria-pressed',paused);$('pause').textContent=paused?'Play':'Pause'};
 if(still)$('pause').hidden=true;
 // opens on a document that shows the recursion
-begin([0,[null,[[q('stop'),null,[2,q('Yass')]],[q('cars'),null,[1,[null,[[3,'42'],[4,[0,null]]],null]]]],null]]);
+begin([0,[null,[[q('name'),null,[2,q('Ana')]],[q('items'),null,[1,[null,[[3,'42'],[4,[0,null]]],null]]]],null]]);
 let W0=innerWidth;addEventListener('resize',()=>{if(innerWidth!=W0){W0=innerWidth;begin(val);yard2()}});
 
-// ---- the goods yard in the footer
+// ---- the random diagram in the footer
 let sid=[],edges;
 function yard2(){const w=$('goods').clientWidth,cols=Math.max(5,w/110|0),cw=w/cols,y=r=>18+r*28;edges={};let d='';
  for(let c=0;c<cols;c++)for(let r=0;r<5;r++){const e=[];const add=t=>{const p=t==r?`M${c*cw} ${y(r)}h${cw}`:`M${c*cw} ${y(r)}C${(c+.5)*cw} ${y(r)} ${(c+.5)*cw} ${y(t)} ${(c+1)*cw} ${y(t)}`;d+=p;e.push([p,t])};

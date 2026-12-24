@@ -1,40 +1,37 @@
 # Getting started
 
-We're going to parse a train timetable:
+This page builds a parser for a small agenda format:
 
 ```text
-train 09:15 to Newcastle via Hornsby, Gosford;
-train 10:02 to Bondi;
+meeting 09:15 with Priya about Budget, Hiring;
+meeting 10:30 with Sam;
 ```
-
-There is no train to Bondi. This is a syntax tutorial, and Recursa checks syntax.
 
 You need Rust 1.88 or newer.
 
-## Add the crates
+## 1. Add the crates
 
-Recursa comes in two halves. `recursa` runs in your program. `recursa-codegen` runs
-while your program builds, then goes home.
+Recursa has two crates. Your program uses `recursa`. Your build script uses
+`recursa-codegen` to generate the lexer and parser.
 
 ```console
-cargo new timetable
-cd timetable
+cargo new agenda
+cd agenda
 cargo add recursa
 cargo add --build recursa-codegen
 ```
 
-## Point the build script at your grammar
+## 2. Write the build script
 
-Put this in `build.rs`, next to `Cargo.toml`:
+Create `build.rs` next to `Cargo.toml`. It tells the generator which file holds the grammar:
 
 ```rust,ignore
-{{#include ../../../examples/timetable/build.rs}}
+{{#include ../../../examples/agenda/build.rs}}
 ```
 
-## Say what the words are
+## 3. Declare the grammar and its tokens
 
-Everything from here goes in `src/grammar.rs`. First, tell Recursa which module it is
-looking at:
+The next two steps go in `src/grammar.rs`. Start with the module path and one setting:
 
 ```rust,ignore
 recursa::grammar! {
@@ -43,79 +40,78 @@ recursa::grammar! {
 }
 ```
 
-Then list the fixed words and marks. Each one gets a name, and the rest of the grammar
-uses that name:
+Then declare the fixed keywords and punctuation. Each one has a name, and the rest of the
+grammar uses that name:
 
 ```rust,ignore
-{{#include ../../../examples/timetable/src/grammar.rs:tokens}}
+{{#include ../../../examples/agenda/src/grammar.rs:tokens}}
 ```
 
-`ignore` is the text between tokens that nobody needs to hear about.
+`ignore` is a pattern for the text between tokens. Here it is whitespace.
 
-## Describe the tree
+## 4. Declare the tree
 
-Now the good part. Write the types you want to end up with:
+Write the types that you want the parser to return:
 
 ```rust,ignore
-{{#include ../../../examples/timetable/src/grammar.rs:nodes}}
+{{#include ../../../examples/agenda/src/grammar.rs:nodes}}
 ```
 
-Read `Train` slowly and you have most of Recursa:
+In `Meeting`:
 
-- `#[tok(TRAIN, this, SEMICOLON)]` puts syntax around the struct. `this` marks where
-  the struct's own fields go. The word `train` and the semicolon are checked and then
-  dropped.
-- `#[lex(pattern = "…")]` declares a token whose text matters. `departs` keeps the
-  characters it matched.
-- `#[tok(TO, this)]` does the same job for a single field.
-- `Option<Via>` means the part may be missing. In that case nothing in it is needed,
-  including the word `via`.
+- `#[tok(MEETING, this, SEMICOLON)]` puts tokens around the struct. `this` stands for the
+  struct's own fields. The keyword and the semicolon must be present, but they aren't
+  stored.
+- `#[lex(pattern = "…")]` declares a token whose text you want to keep. `starts` holds
+  the text that matched.
+- `#[tok(WITH, this)]` puts a token before one field.
+- `Option<Topics>` is optional. If the topics are missing, the word `about` must be
+  missing too, because it belongs to `Topics`.
 
-In `Via`, `one_or_many!(Station)` is a list that can't be empty, and `#[sep(COMMA)]`
-says what goes between the items. So `via;` with no stations is an error, and you never
-have to write the check.
+In `Topics`, `one_or_many!(Word)` is a list with at least one item, and `#[sep(COMMA)]` is
+the token between items. `about;` with no topics is a syntax error.
 
-Here is the same `Train`, as the diagram Recursa draws for it:
+This is the diagram that Recursa generates for `Meeting`:
 
-![Railroad diagram of a train: the word train, a time, the word to, a station, an optional list of stations, and a semicolon](assets/railroad-train.svg)
+![Railroad diagram of a meeting: the word meeting, a time, the word with, a name, an optional list of topics, and a semicolon](assets/railroad-meeting.svg)
 
-## Parse it
+## 5. Parse some text
 
-Generation adds `lex` to your module and parse methods to your types. This goes in
-`src/main.rs`:
+The generator adds a `lex` function to your module and parse methods to your types. Put
+this in `src/main.rs`:
 
 ```rust,ignore
 mod grammar;
 
-{{#include ../../../examples/timetable/src/lib.rs:parse}}
+{{#include ../../../examples/agenda/src/lib.rs:parse}}
 ```
 
-There are three ways for text to disappoint you, and the function checks each one. The
-lexer may meet characters that aren't a token. The parser may meet a token it can't use.
-Or a perfectly good timetable may be followed by something else.
+The function checks for three kinds of error:
 
-## Use it
+- The lexer found text that isn't a token.
+- The parser found a token that isn't allowed at that point.
+- The agenda was valid, but there is more text after it.
 
-What you get back is your own types, so there is nothing new to learn:
+## 6. Use the result
+
+The result is made of your own types:
 
 ```rust,ignore
-{{#include ../../../examples/timetable/src/main.rs:body}}
+{{#include ../../../examples/agenda/src/main.rs:body}}
 ```
 
 ```console
 $ cargo run
-09:15 to Newcastle, 2 stops on the way
-10:02 to Bondi, 0 stops on the way
+09:15 with Priya, 2 topics
+10:30 with Sam, 0 topics
 ```
 
-The compiler may also warn about unused imports in the generated code. They are
-harmless, and mean only that you aren't using every part of the lexer yet.
+The compiler may warn about unused imports in the generated code. You can ignore those
+warnings.
 
-## Where next
+## Next steps
 
-- The [guide](guide-words.md) goes through all of this properly, with a bigger example.
-- The [expressions example](https://github.com/freshtonic/recursa/tree/main/examples/expressions)
-  adds operators and precedence.
-- The [JSON example](https://github.com/freshtonic/recursa/tree/main/examples/json) adds
-  types that contain themselves.
-- [How it works](how-it-works.md) explains what the build just did.
+- Read the [guide](guide/tokens.md), which covers each part of a grammar in more detail.
+- See the [JSON](https://github.com/freshtonic/recursa/tree/main/examples/json) and
+  [expressions](https://github.com/freshtonic/recursa/tree/main/examples/expressions)
+  examples.

@@ -1,13 +1,15 @@
 # Pretty layout
 
+<!-- The website includes the text between the ANCHOR comments. -->
+<!-- ANCHOR: layout -->
 A grammar that derives `Pretty` controls its layout in three places: the grammar settings, the
 `#[pretty(...)]` hints on Nodes, variants and fields, and the `spacing` of each fixed token. The
 caller of `render_with` gives the width and the indentation.
 
 ## How layout works
 
-Generated `Pretty` code queues a layout program: texts, breaks, groups and indentation. Layout
-then decides each group once:
+Printing has two steps. First, the generated code lists the texts, breaks, groups and indentation.
+Then the layout step decides, once for each group, whether its lines break:
 
 - A **consistent group** (`group = consistent`) breaks all of its breaks, or none of them. It
   breaks when its flat text does not fit in the width that is left on the line.
@@ -134,6 +136,8 @@ ORDER BY e.salary DESC
 The breaks before `FROM` and `WHERE` belong to the query, because `SelectStmt` and
 `SelectTargetList` have no group. The target list has its own group, so it breaks only when it
 does not fit after `SELECT`.
+
+<!-- ANCHOR_END: layout -->
 
 ## Comments
 

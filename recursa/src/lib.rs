@@ -1,9 +1,9 @@
 //! The AST is the grammar.
 //!
-//! Recursa is a parser generator for Rust. Describe the tree you wish somebody would hand you, and
-//! note where the punctuation goes. Recursa builds the lexer, the parser and the railway.
+//! Recursa is a parser generator for Rust. You write the types of your syntax tree and annotate them
+//! with the tokens around each value. Recursa generates the lexer and the parser.
 //!
-//! Here is a type, from the
+//! This type is the grammar of an arithmetic expression. It comes from the
 //! [expressions example](https://github.com/freshtonic/recursa/tree/main/examples/expressions):
 //!
 //! ```rust,ignore
@@ -24,30 +24,30 @@
 //! }
 //! ```
 //!
-//! And here is the diagram Recursa drew from it. Eight variants went in and eight tracks came out.
+//! Recursa generated this railroad diagram from it. There is one path for each variant.
 //!
 #![doc = include_str!("../assets/railroad-expr.svg")]
 //!
 //! # What makes Recursa unique
 //!
-//! Most parser generators ask for a grammar, then make you build a tree out of whatever falls out of
-//! it. Recursa starts at the other end: you declare the types you want to hold, and the syntax goes
-//! around them.
+//! With most parser generators, you write a grammar first and then write code that turns the parse
+//! result into the tree you want. With Recursa, you write the tree first, and its types are the
+//! grammar.
 //!
-//! - **Commas do their job and leave.** Delimiters, separators and keywords are attributes around
-//!   your data. They never turn into fields you have to ignore.
-//! - **The types are honest.** `Option<one_or_many!(Value)>` says a list is empty or has at least one
-//!   value, which [`Vec1`] then guarantees.
-//! - **Your docs come with a map.** With the `diagrams` feature, `cargo doc` draws a railroad diagram
-//!   for each node.
-//! - **It argues at build time.** The parser is LALR(1), and a conflict in the grammar is a
-//!   generation error.
-//! - **One declaration, several free gifts.** The same types can grow a [`Visitor`], a [`Pretty`]
-//!   printer that keeps comments, Serde support, random sample documents and a local Explorer.
+//! - **Punctuation stays out of your tree.** Delimiters, separators and keywords are attributes on
+//!   your types. They don't become fields.
+//! - **The types say what is allowed.** `Option<one_or_many!(Value)>` is either absent or has at
+//!   least one value, which [`Vec1`] guarantees.
+//! - **It draws your grammar.** With the `diagrams` feature, `cargo doc` adds a railroad diagram to
+//!   the page of each node.
+//! - **Ambiguity is a build error.** The parser is LALR(1), and a conflict in the grammar stops
+//!   generation.
+//! - **You get more than a parser.** The same types can have a [`Visitor`], a [`Pretty`] printer that
+//!   keeps comments, Serde support, random sample documents and a local Explorer.
 //!
 //! # Getting started
 //!
-//! Recursa has two halves. This crate runs in your program. `recursa-codegen` runs while it builds:
+//! Recursa has two crates. Your program uses this one. Your build script uses `recursa-codegen`:
 //!
 //! ```console
 //! cargo add recursa
@@ -73,8 +73,8 @@
 //! let tree = parsed.into_ast();
 //! ```
 //!
-//! The [JSON example](https://github.com/freshtonic/recursa/tree/main/examples/json) is the whole
-//! thing, with its errors handled.
+//! The [JSON example](https://github.com/freshtonic/recursa/tree/main/examples/json) is a
+//! complete program with error handling.
 //!
 //! # Features
 //!
@@ -91,8 +91,9 @@
 //!
 //! # Where to go next
 //!
-//! - The [grammar guide](https://github.com/freshtonic/recursa/blob/main/recursa/README.md) covers
-//!   each declaration form.
+//! - The [website](https://freshtonic.github.io/recursa/) has a
+//!   [step-by-step introduction](https://freshtonic.github.io/recursa/docs/getting-started.html), a guide
+//!   and a [grammar reference](https://freshtonic.github.io/recursa/docs/reference/).
 //! - [`Parse`], [`Parsed`] and [`ParseError`] are what a parse gives you.
 //! - [`NodeView`] and [`Span`] tie each node back to its source text.
 //!

@@ -2,11 +2,11 @@
 
 ## pgtk
 
-[pgtk](https://github.com/freshtonic/pgtk) is PostgreSQL's own understanding of SQL, as
-Rust libraries: a parser, catalog model and type checker that agree with the server,
-with no server. Recursa builds its SQL grammar.
+[pgtk](https://github.com/freshtonic/pgtk) is a set of Rust libraries that understand SQL
+the way PostgreSQL does. It includes a parser, a catalog model and a type checker, and it
+doesn't need a running server. Its SQL grammar is written with Recursa.
 
-## Yours?
+## Add your project
 
-If you've built something with Recursa,
-[open an issue](https://github.com/freshtonic/recursa/issues) and we'll add it here.
+If you use Recursa, [open an issue](https://github.com/freshtonic/recursa/issues) and
+we'll add your project to this page.
