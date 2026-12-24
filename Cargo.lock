@@ -344,6 +344,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "recursa-example-signalbox"
+version = "0.0.0"
+dependencies = [
+ "arbitrary",
+ "recursa",
+ "recursa-codegen",
+]
+
+[[package]]
 name = "recursa-example-timetable"
 version = "0.0.0"
 dependencies = [

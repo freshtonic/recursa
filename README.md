@@ -298,6 +298,7 @@ to those adapters.
 | [`recursa-example-json`](examples/json) | Compiled and runnable JSON example |
 | [`recursa-example-expressions`](examples/expressions) | Compiled and runnable declared-precedence expression example |
 | [`recursa-example-timetable`](examples/timetable) | The small grammar that the getting started guide builds |
+| [`recursa-example-signalbox`](examples/signalbox) | The grammar and code behind the guide and its "How do I…?" recipes |
 
 Most applications depend on `recursa` and use `recursa-codegen` only from
 `build.rs`. The other packages document implementation and advanced support
