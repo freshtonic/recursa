@@ -1,0 +1,15 @@
+[book]
+title = "Recursa"
+description = "How to write AST-first parsers with Recursa"
+language = "en"
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "coal"
+additional-css = ["theme/recursa.css"]
+git-repository-url = "https://github.com/freshtonic/recursa"
+site-url = "/recursa/docs/"
+smart-punctuation = false
+
+[output.html.fold]
+enable = false

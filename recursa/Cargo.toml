@@ -10,7 +10,7 @@ repository.workspace = true
 documentation = "https://docs.rs/recursa"
 keywords = ["parser", "parser-generator", "ast", "grammar"]
 categories = ["parsing"]
-include = ["src/**", "README.md", "LICENSE"]
+include = ["src/**", "assets/**", "README.md", "LICENSE"]
 
 [features]
 default = []

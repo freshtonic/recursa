@@ -344,6 +344,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "recursa-example-timetable"
+version = "0.0.0"
+dependencies = [
+ "recursa",
+ "recursa-codegen",
+]
+
+[[package]]
 name = "recursa-explorer"
 version = "0.1.0"
 dependencies = [
