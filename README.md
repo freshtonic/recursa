@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="recursa/assets/logo.svg" width="112" height="112" alt="Recursa logo: an R made of railway track, with a red carriage on the bend">
+  <img src="recursa/assets/logo.svg" width="112" height="112" alt="Recursa logo: a loop of railway track under a straight line, with a red carriage where they meet">
 </p>
 
 # Recursa
