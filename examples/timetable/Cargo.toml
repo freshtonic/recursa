@@ -16,6 +16,7 @@ build = "build.rs"
 
 [features]
 default = []
+explorer = ["recursa/explorer", "recursa-codegen/explorer"]
 
 [dependencies]
 recursa = { version = "=0.2.3", features = ["diagrams", "spans"], path = "../../recursa" }
