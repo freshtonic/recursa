@@ -18,3 +18,9 @@ h1, h2, h3, .menu-title { font-family: Gabarito, "Hanken Grotesk", sans-serif; f
 .content main a:link, .content main a:visited { text-decoration: underline; text-underline-offset: 3px; }
 .coal code.hljs { background: #1d1f14; }
 .light code.hljs { background: #f7f8ec; }
+html.light, .light { --table-border-color: #dfe3bd; --table-header-bg: #cfc7f5; --table-alternate-bg: #f9faf0; }
+html.coal, .coal { --table-border-color: #33371f; --table-header-bg: #2b2742; --table-alternate-bg: #1a1c12; }
+.content table { margin-inline: 0; }
+.content th { text-align: start; }
+@media (min-width: 620px) { .content :not(pre) > code { white-space: nowrap; } }
+@media (max-width: 619px) { .content table td, .content table th { padding: 4px 8px; } }

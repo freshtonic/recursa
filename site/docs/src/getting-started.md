@@ -113,6 +113,7 @@ harmless, and mean only that you aren't using every part of the lexer yet.
 
 ## Where next
 
+- The [guide](guide-words.md) goes through all of this properly, with a bigger example.
 - The [expressions example](https://github.com/freshtonic/recursa/tree/main/examples/expressions)
   adds operators and precedence.
 - The [JSON example](https://github.com/freshtonic/recursa/tree/main/examples/json) adds

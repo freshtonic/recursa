@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - site/**
+      - examples/signalbox/**
       - examples/timetable/**
       - recursa/assets/**
       - .github/workflows/site.yml
@@ -14,6 +15,7 @@ on:
       - main
     paths:
       - site/**
+      - examples/signalbox/**
       - examples/timetable/**
       - recursa/assets/**
       - .github/workflows/site.yml

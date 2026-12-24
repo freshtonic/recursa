@@ -4,6 +4,7 @@ members = [
     "examples/json",
     "examples/expressions",
     "examples/timetable",
+    "examples/signalbox",
     "recursa",
     "recursa-core",
     "recursa-codegen",
