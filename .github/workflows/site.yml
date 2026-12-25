@@ -6,8 +6,10 @@ on:
   pull_request:
     paths:
       - site/**
-      - examples/signalbox/**
-      - examples/timetable/**
+      - examples/lighting/**
+      - examples/agenda/**
+      - docs/pretty-layout.md
+      - recursa/CHANGELOG.md
       - recursa/assets/**
       - .github/workflows/site.yml
   push:
@@ -15,8 +17,10 @@ on:
       - main
     paths:
       - site/**
-      - examples/signalbox/**
-      - examples/timetable/**
+      - examples/lighting/**
+      - examples/agenda/**
+      - docs/pretty-layout.md
+      - recursa/CHANGELOG.md
       - recursa/assets/**
       - .github/workflows/site.yml
   workflow_dispatch:

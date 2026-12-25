@@ -1,0 +1,5 @@
+-- Evening lights
+let level = 40+2 * 10;
+light Kitchen at level+5 with flashing,dimmed;
+/* for the cat /* and the dog */ */ light Hall at level;
+announce "Dinner is ready" please twice; -- done

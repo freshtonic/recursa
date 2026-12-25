@@ -1,14 +1,17 @@
 <p align="center">
-  <img src="recursa/assets/logo.svg" width="112" height="112" alt="Recursa logo: a loop of railway track under a straight line, with a red carriage where they meet">
+  <img src="recursa/assets/logo.svg" width="112" height="112" alt="Recursa logo: a circle under a straight line, with a red square where they meet">
 </p>
 
 # Recursa
 
-**The AST is the grammar.** Recursa is a parser generator for Rust. Describe the
-tree you wish somebody would hand you, and note where the punctuation goes. It
-builds the lexer, the parser and the railway.
+**The AST is the grammar.** Recursa is a parser generator for Rust. You write the
+types of your syntax tree and annotate them with the tokens around each value.
+Recursa generates the lexer and the parser.
 
-Here is a type:
+Read the [documentation](https://freshtonic.github.io/recursa/docs/), or go straight to
+[Getting started](https://freshtonic.github.io/recursa/docs/getting-started.html).
+
+This type is the grammar of an arithmetic expression:
 
 ```rust,ignore
 recursa::ast_node! {
@@ -28,8 +31,8 @@ recursa::ast_node! {
 }
 ```
 
-And here is the diagram Recursa drew from it. Eight variants went in and eight
-tracks came out:
+Recursa generated this railroad diagram from it. There is one path for each
+variant:
 
 <p align="center">
   <img src="recursa/assets/railroad-expr.svg" alt="Railroad diagram of Expr, with one track for each of its eight variants">
@@ -37,38 +40,33 @@ tracks came out:
 
 ## What makes Recursa unique
 
-Most parser generators ask for a grammar, then make you build a tree out of
-whatever falls out of it. Recursa starts at the other end. You already know what
-you want to hold in your hands, so you write that down first.
+With most parser generators, you write a grammar first and then write code that
+turns the parse result into the tree you want. With Recursa, you write the tree
+first, and its types are the grammar.
 
-- **Commas do their job and leave.** Delimiters, separators and keywords are
-  attributes around your data. They never turn into fields you have to ignore.
-- **The types are honest.** `Option<one_or_many!(Value)>` says a list is empty or
-  has at least one value. There is no third thing to check for. `Option<T>`,
-  `zero_or_many!(T)` and `one_or_many!(T)` state cardinality without fixing how
-  the collection is stored.
-- **Your docs come with a map.** With the `diagrams` feature, `cargo doc` draws a
-  railroad diagram for each node.
-- **It argues at build time.** The parser is LALR(1), and a conflict in the
-  grammar is a generation error. You hear about it while the grammar is still on
-  your screen.
-- **One declaration, several free gifts.** The same types can grow visitors, a
+- **Punctuation stays out of your tree.** Delimiters, separators and keywords are
+  attributes on your types. They don't become fields.
+- **The types say what is allowed.** `Option<one_or_many!(Value)>` is either
+  absent or has at least one value. `Option<T>`, `zero_or_many!(T)` and
+  `one_or_many!(T)` state cardinality without fixing how the collection is
+  stored.
+- **It draws your grammar.** With the `diagrams` feature, `cargo doc` adds a
+  railroad diagram to the page of each node.
+- **Ambiguity is a build error.** The parser is LALR(1), and a conflict in the
+  grammar stops generation.
+- **You get more than a parser.** The same types can have visitors, a
   pretty-printer that keeps comments, Serde support, random sample documents and
-  a local [Explorer](#local-explorer). Ask for the ones you want.
+  a local [Explorer](#local-explorer). You choose which to generate.
 
-Recursa is a different trade-off from its neighbours. Parser combinators build
-parsers directly in Rust. Lex and yacc-style tools usually keep a separate
-grammar with semantic actions. Recursa generates the lexer and the parser from
-annotated AST Node declarations. Which is clearest depends on your language and
-the application around it.
+Parser combinator libraries build a parser directly in Rust code. Tools in the
+style of lex and yacc usually keep a separate grammar with semantic actions.
+Recursa generates the lexer and the parser from annotated AST Node declarations.
+Which approach is clearest depends on your language and your application.
 
-Recursa won't guess and it won't recover. The parser looks one token ahead, so
-some grammars need reshaping, and broken input gives you an error rather than a
-partial tree.
+Recursa has limits. The parser looks one token ahead, so some grammars need to be
+restructured. Invalid input gives you an error and not a partial tree.
 
-For a grammar with some freight behind it, see
-[pgtk](https://github.com/freshtonic/pgtk), which parses PostgreSQL's SQL with
-Recursa.
+[pgtk](https://github.com/freshtonic/pgtk) uses Recursa to parse PostgreSQL's SQL.
 
 ## Quickstart
 
@@ -124,8 +122,8 @@ recursa::ast_node! {
 }
 ```
 
-The brackets and commas shape the syntax without becoming dead fields. This is
-the diagram for `Value`, the type at the top of that grammar:
+The brackets and commas are part of the syntax but not of the tree. This is the
+diagram for `Value`, the top-level type of that grammar:
 
 <p align="center">
   <img src="recursa/assets/railroad-json-value.svg" alt="Railroad diagram of a JSON Value: an object, an array, a string, a number, a boolean or null">
@@ -297,8 +295,8 @@ to those adapters.
 | [`recursa-explorer`](recursa-explorer) | Supported loopback launcher and bundled interactive Explorer UI |
 | [`recursa-example-json`](examples/json) | Compiled and runnable JSON example |
 | [`recursa-example-expressions`](examples/expressions) | Compiled and runnable declared-precedence expression example |
-| [`recursa-example-timetable`](examples/timetable) | The small grammar that the getting started guide builds |
-| [`recursa-example-signalbox`](examples/signalbox) | The grammar and code behind the guide and its "How do I…?" recipes |
+| [`recursa-example-agenda`](examples/agenda) | The small grammar that the getting started guide builds |
+| [`recursa-example-lighting`](examples/lighting) | The grammar and code behind the guide and how-to pages |
 
 Most applications depend on `recursa` and use `recursa-codegen` only from
 `build.rs`. The other packages document implementation and advanced support

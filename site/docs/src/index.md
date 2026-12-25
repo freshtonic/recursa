@@ -1,22 +1,23 @@
-# Welcome aboard
+# Recursa documentation
 
-Recursa is a parser generator for Rust. You describe the tree you want, note where
-the punctuation goes, and it builds the lexer and the parser.
+Recursa is a parser generator for Rust. You write the types of your syntax tree and
+annotate them with the tokens that surround each value. Recursa generates the lexer and
+the parser from those types.
 
-- **New here?** [Getting started](getting-started.md) builds a working parser for
-  train timetables. It has four files and no prior knowledge of LR tables.
-- **Ready for more?** The [guide](guide-words.md) covers words, shapes, operators and what
-  to do with a tree, one short chapter each.
-- **Stuck on something?** [How do I…?](how-do-i.md) has short answers to particular
-  questions.
-- **Wondering what's under the floor?** [How it works](how-it-works.md) covers the
-  choices behind the lexer and parser, and what they cost you.
-- **Know what you're looking for?** The [reference](reference.md) lists every
-  setting and attribute.
+## Where to start
 
-The [front page](https://freshtonic.github.io/recursa/) has the train.
+- [Getting started](getting-started.md) builds a small working parser from an empty crate.
+- The [guide](guide/tokens.md) explains each part of a grammar, one topic on each page.
+- [How do I…?](how-to/index.md) has short answers to specific questions.
+- The [reference](reference/index.md) lists every setting, attribute and feature.
+- [How it works](how-it-works/index.md) describes the lexer and parser, and their limits.
 
-Most of the Rust samples come from two crates that CI compiles and tests:
-[timetable](https://github.com/freshtonic/recursa/tree/main/examples/timetable) and
-[signalbox](https://github.com/freshtonic/recursa/tree/main/examples/signalbox). If one of
-those is wrong, the build falls over before you do. The rest are short excerpts.
+The Rust API is documented on docs.rs: [`recursa`](https://docs.rs/recursa) for your
+program and [`recursa-codegen`](https://docs.rs/recursa-codegen) for your build script.
+
+## About the examples
+
+Most code on these pages comes from two crates in the repository,
+[agenda](https://github.com/freshtonic/recursa/tree/main/examples/agenda) and
+[lighting](https://github.com/freshtonic/recursa/tree/main/examples/lighting). They are
+compiled and tested on every change. The other samples are short excerpts.

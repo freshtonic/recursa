@@ -10,6 +10,18 @@ additional-css = ["theme/recursa.css"]
 git-repository-url = "https://github.com/freshtonic/recursa"
 site-url = "/recursa/docs/"
 smart-punctuation = false
+no-section-label = true
 
 [output.html.fold]
-enable = false
+enable = true
+level = 0
+
+# The pages of the first version of the site, which was split into smaller pages.
+[output.html.redirect]
+"/guide-words.html" = "guide/tokens.html"
+"/guide-shapes.html" = "guide/nodes.html"
+"/guide-operators.html" = "guide/operators.html"
+"/guide-tree.html" = "guide/parsed-values.html"
+"/how-do-i.html" = "how-to/index.html"
+"/reference.html" = "reference/index.html"
+"/how-it-works.html" = "how-it-works/index.html"

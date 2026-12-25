@@ -27,8 +27,8 @@ target=$(mktemp -d)
 trap 'rm -rf "$target"' EXIT
 
 cargo doc --quiet --locked --no-deps --target-dir "$target" \
-  -p recursa-example-json -p recursa-example-expressions -p recursa-example-timetable \
-  -p recursa-example-signalbox
+  -p recursa-example-json -p recursa-example-expressions -p recursa-example-agenda \
+  -p recursa-example-lighting
 
 stale=0
 # Usage: diagram EXAMPLE NODE ASSET
@@ -54,9 +54,9 @@ diagram() {
 
 diagram json grammar::Value railroad-json-value.svg
 diagram expressions grammar::Expr railroad-expr.svg
-diagram timetable grammar::Train railroad-train.svg
-diagram signalbox grammar::Signal railroad-signal.svg
-diagram signalbox grammar::Announce railroad-announce.svg
+diagram agenda grammar::Meeting railroad-meeting.svg
+diagram lighting grammar::Light railroad-light.svg
+diagram lighting grammar::Announce railroad-announce.svg
 
 if [[ $stale == 1 ]]; then
   echo "run scripts/update-docs-diagrams.sh" >&2

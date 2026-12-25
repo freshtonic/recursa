@@ -328,6 +328,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "recursa-example-agenda"
+version = "0.0.0"
+dependencies = [
+ "recursa",
+ "recursa-codegen",
+]
+
+[[package]]
 name = "recursa-example-expressions"
 version = "0.0.0"
 dependencies = [
@@ -344,18 +352,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "recursa-example-signalbox"
+name = "recursa-example-lighting"
 version = "0.0.0"
 dependencies = [
  "arbitrary",
- "recursa",
- "recursa-codegen",
-]
-
-[[package]]
-name = "recursa-example-timetable"
-version = "0.0.0"
-dependencies = [
  "recursa",
  "recursa-codegen",
 ]

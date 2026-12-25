@@ -1600,9 +1600,8 @@ impl<T: ExplorerNode> ExplorerSeq for Vec<T> {
     }
 
     fn get(&self, index: usize) -> Option<&dyn ExplorerNode> {
-        self.as_slice()
-            .get(index)
-            .map(|value| value as &dyn ExplorerNode)
+        // `self.get(index)` would call this method again.
+        <[T]>::get(self, index).map(|value| value as &dyn ExplorerNode)
     }
 }
 

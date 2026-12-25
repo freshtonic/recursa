@@ -16,8 +16,9 @@ This one comes from the [JSON example](https://github.com/freshtonic/recursa/tre
 
 <img src="https://raw.githubusercontent.com/freshtonic/recursa/main/recursa/assets/railroad-json-value.svg" alt="Railroad diagram of a JSON Value: an object, an array, a string, a number, a boolean or null">
 
-[What makes Recursa unique](https://github.com/freshtonic/recursa#what-makes-recursa-unique)
-has the longer pitch.
+The [website](https://freshtonic.github.io/recursa/) has a
+[getting started page](https://freshtonic.github.io/recursa/docs/getting-started.html), a guide and a full
+reference.
 
 ## Setup
 

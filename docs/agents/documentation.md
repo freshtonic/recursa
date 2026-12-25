@@ -77,3 +77,14 @@ All three layers run on stable Rust and must remain compatible with the workspac
 The READMEs and the `recursa` crate page show railroad diagrams from `recursa/assets`. They are
 generated from the compiled examples, so do not edit them. When an example grammar or the diagram
 renderer changes, run `scripts/update-docs-diagrams.sh`. CI runs it with `--check`.
+
+## The website
+
+The website is in `site`. Write it in plain, direct language, without jokes or a theme. Give each
+topic its own page, and add the page to `site/docs/src/SUMMARY.md`. Do not link to a Markdown file in
+this repository: put the content on the website instead.
+
+The code samples come from the compiled `agenda` and `lighting` examples. The website also includes
+the layout part of `docs/pretty-layout.md` and the changelog of `recursa`. The other files in `docs`
+are design records. When a change makes a page of the website wrong, update that page in the same
+pull request.

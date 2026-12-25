@@ -119,7 +119,7 @@ impl LexicalPlan {
                 kind,
                 base.pattern,
                 closed,
-                base.target_names.as_slice().join(","),
+                base.target_names.join(","),
                 base.authored_priority.unwrap_or(0),
             )
             .expect("writing to String cannot fail");

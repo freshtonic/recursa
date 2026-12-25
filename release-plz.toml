@@ -64,11 +64,11 @@ release = false
 publish = false
 
 [[package]]
-name = "recursa-example-timetable"
+name = "recursa-example-agenda"
 release = false
 publish = false
 
 [[package]]
-name = "recursa-example-signalbox"
+name = "recursa-example-lighting"
 release = false
 publish = false
