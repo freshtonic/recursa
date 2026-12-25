@@ -20,6 +20,14 @@ use crate::source_syntax::{
     CargoCfgSnapshot, ClassifySyntax, RejectRuleSyntax, configured_attribute_metas, span_range,
 };
 
+/// Name of the variant that analysis adds to an enum with `#[group(OPEN, this, CLOSE)]`.
+///
+/// Analysis sees the grouping as an ordinary enclosure variant, so token resolution, conflict
+/// reports, restrictions, diagrams and the enclosure proof need no second path for it. The
+/// emitted enum has no such variant, the parser never builds one, and generated code never
+/// matches one. It is always the last variant, so it moves no index of an authored variant.
+pub(crate) const GROUPING_VARIANT: &str = "__RecursaGroup";
+
 /// Metadata retained when one declaration item replaces its enclosing macro invocation.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct DeclarationOrigin {
@@ -57,6 +65,9 @@ pub(crate) struct DeclarationRestriction {
     /// Whether the author wrote `#[restricts(Base, leading)]`: only an operand that leads a rule
     /// is retyped, and one that ends a rule keeps the base.
     pub(crate) leading_only: bool,
+    /// Whether the author wrote `#[restricts(Base, ungrouped)]`: the grouping that the base
+    /// declares with `#[group(...)]` is refused. Without it, the restriction admits the grouping.
+    pub(crate) ungrouped: bool,
     /// Every other attribute the author wrote on the declaration, by path and range. A
     /// restriction is a nonterminal, not a type, so it configures nothing and each of these is
     /// an authoring error reported by source-model lowering.
@@ -184,6 +195,7 @@ fn prepare_emitted_item(item: &mut Item, cfg: &CargoCfgSnapshot) {
     };
     let _ = attrs.pop();
     configure_emitted_attributes(attrs, cfg);
+    remove_grouping_variant(item);
     match item {
         Item::Struct(item) => {
             let fields = std::mem::replace(&mut item.fields, syn::Fields::Unit);
@@ -420,6 +432,7 @@ fn parse_declaration_items(
             continue;
         }
         let active_variants = declared_variant_names(&item);
+        add_grouping_variant(&mut item)?;
         let removed_variants = authored_variants
             .into_iter()
             .filter(|name| !active_variants.contains(name))
@@ -441,6 +454,94 @@ fn parse_declaration_items(
         declarations.push((item, marker_ranges, None, removed_variants));
     }
     Ok(declarations)
+}
+
+/// Replaces `#[group(OPEN, this, CLOSE)]` on an enum by its [`GROUPING_VARIANT`].
+///
+/// A restricted expression keeps the attribute: it configures a type, which a restriction is not,
+/// and source-model lowering reports it with the other such attributes.
+fn add_grouping_variant(item: &mut Item) -> syn::Result<()> {
+    let attrs = match &mut *item {
+        Item::Struct(item) => &mut item.attrs,
+        Item::Enum(item) => &mut item.attrs,
+        _ => return Ok(()),
+    };
+    if attrs
+        .iter()
+        .any(|attribute| attribute.path().is_ident("restricts"))
+    {
+        return Ok(());
+    }
+    let groups = attrs
+        .iter()
+        .filter(|attribute| attribute.path().is_ident("group"))
+        .cloned()
+        .collect::<Vec<_>>();
+    attrs.retain(|attribute| !attribute.path().is_ident("group"));
+    let Some(group) = groups.first() else {
+        return Ok(());
+    };
+    if let Some(second) = groups.get(1) {
+        return Err(syn::Error::new(
+            second.span(),
+            "an enum Node accepts at most one #[group(...)]",
+        ));
+    }
+    let Item::Enum(item) = item else {
+        return Err(syn::Error::new(
+            group.span(),
+            "#[group(...)] belongs on an enum Node: it lets a value of the enum stand between \
+             two fixed tokens without a variant for them",
+        ));
+    };
+    let GroupArguments { open, close } = group.parse_args().map_err(|error| {
+        syn::Error::new(
+            error.span(),
+            "#[group(OPEN, this, CLOSE)] names one fixed token on each side of `this`",
+        )
+    })?;
+    let name = syn::Ident::new(GROUPING_VARIANT, group.span());
+    item.variants.push(syn::parse_quote_spanned!(group.span()=>
+        #[omit(Arbitrary)]
+        #name(#[tok(#open, this, #close)] boxed!(Self))
+    ));
+    Ok(())
+}
+
+/// Removes the [`GROUPING_VARIANT`] from the enum that generation emits.
+fn remove_grouping_variant(item: &mut Item) {
+    if let Item::Enum(item) = item
+        && item
+            .variants
+            .last()
+            .is_some_and(|variant| variant.ident == GROUPING_VARIANT)
+    {
+        item.variants.pop();
+        item.variants.pop_punct();
+    }
+}
+
+/// The arguments of `#[group(OPEN, this, CLOSE)]`.
+struct GroupArguments {
+    /// The fixed token before the value.
+    open: syn::Ident,
+    /// The fixed token after the value.
+    close: syn::Ident,
+}
+
+impl syn::parse::Parse for GroupArguments {
+    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
+        let open = input.parse()?;
+        input.parse::<syn::Token![,]>()?;
+        let this: syn::Ident = input.parse()?;
+        if this != "this" {
+            return Err(syn::Error::new(this.span(), "expected `this`"));
+        }
+        input.parse::<syn::Token![,]>()?;
+        let close = input.parse()?;
+        input.parse::<Option<syn::Token![,]>>()?;
+        Ok(Self { open, close })
+    }
 }
 
 /// Returns the names of one declaration's enum variants, in authored order.
@@ -797,11 +898,16 @@ fn restriction_syntax(item: &Item) -> syn::Result<Option<DeclarationRestriction>
     else {
         return Ok(None);
     };
-    let RestrictsArguments { base, leading_only } = attribute.parse_args().map_err(|error| {
+    let RestrictsArguments {
+        base,
+        leading_only,
+        ungrouped,
+    } = attribute.parse_args().map_err(|error| {
         syn::Error::new(
             error.span(),
             "#[restricts(Base)] names one base Node: the expression this Node restricts, \
-                 with `leading` after it when only a leading operand is restricted",
+                 with `leading` after it when only a leading operand is restricted, and \
+                 `ungrouped` when the grouping of the base is refused",
         )
     })?;
     if !generics.params.is_empty() {
@@ -850,34 +956,47 @@ fn restriction_syntax(item: &Item) -> syn::Result<Option<DeclarationRestriction>
         variants,
         enumerated: matches!(item, Item::Enum(_)),
         leading_only,
+        ungrouped,
         configured,
     }))
 }
 
-/// The arguments of `#[restricts(Base)]` or `#[restricts(Base, leading)]`.
+/// The arguments of `#[restricts(Base)]`, with the options `leading` and `ungrouped` after it.
 struct RestrictsArguments {
     /// The base Node the declaration restricts.
     base: syn::Path,
     /// Whether `leading` follows the base.
     leading_only: bool,
+    /// Whether `ungrouped` follows the base.
+    ungrouped: bool,
 }
 
 impl syn::parse::Parse for RestrictsArguments {
     fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
         let base = input.parse()?;
         let mut leading_only = false;
-        if input.parse::<Option<syn::Token![,]>>()?.is_some() && !input.is_empty() {
+        let mut ungrouped = false;
+        while input.parse::<Option<syn::Token![,]>>()?.is_some() && !input.is_empty() {
             let option: syn::Ident = input.parse()?;
-            if option != "leading" {
+            let selected = if option == "leading" {
+                &mut leading_only
+            } else if option == "ungrouped" {
+                &mut ungrouped
+            } else {
                 return Err(syn::Error::new(
                     option.span(),
-                    "the only option of #[restricts(Base, ...)] is `leading`",
+                    "the options of #[restricts(Base, ...)] are `leading` and `ungrouped`",
                 ));
+            };
+            if std::mem::replace(selected, true) {
+                return Err(syn::Error::new(option.span(), "duplicate option"));
             }
-            leading_only = true;
-            input.parse::<Option<syn::Token![,]>>()?;
         }
-        Ok(Self { base, leading_only })
+        Ok(Self {
+            base,
+            leading_only,
+            ungrouped,
+        })
     }
 }
 
@@ -935,6 +1054,50 @@ mod tests {
             .to_token_stream()
             .to_string();
         assert!(!emitted.contains("recursa :: Node"));
+    }
+
+    #[test]
+    fn a_grouping_is_analyzed_as_the_last_variant_and_never_emitted() {
+        let expand = |source: &str| {
+            expand_declarations(
+                &items(source),
+                "recursa",
+                false,
+                &CargoCfgSnapshot::default(),
+            )
+        };
+        let expansion =
+            expand("recursa::ast_node! { #[group(OPEN, this, CLOSE)] enum Expr { Name(Name), } }");
+        assert!(expansion.errors.is_empty());
+        let syn::Item::Enum(analyzed) = &expansion.items[0] else {
+            panic!("an enum stays an enum");
+        };
+        assert_eq!(analyzed.variants.len(), 2);
+        assert_eq!(analyzed.variants[1].ident, super::GROUPING_VARIANT);
+        let emitted = expansion.origins[0]
+            .1
+            .concrete_item
+            .to_token_stream()
+            .to_string();
+        assert!(emitted.contains("Name (Name)"), "{emitted}");
+        assert!(!emitted.contains("group"), "{emitted}");
+        assert!(!emitted.contains(super::GROUPING_VARIANT), "{emitted}");
+
+        for (source, message) in [
+            ("#[group(OPEN, this, CLOSE)] struct A;", "an enum Node"),
+            (
+                "#[group(OPEN, CLOSE)] enum A { B }",
+                "on each side of `this`",
+            ),
+            (
+                "#[group(A, this, B)] #[group(C, this, D)] enum A { B }",
+                "at most one",
+            ),
+        ] {
+            let errors = expand(&format!("recursa::ast_node! {{ {source} }}")).errors;
+            assert_eq!(errors.len(), 1, "{source}");
+            assert!(errors[0].to_string().contains(message), "{}", errors[0]);
+        }
     }
 
     #[test]

@@ -25,6 +25,7 @@ use syn::parse::{Parse, ParseStream, Parser as _};
 use syn::spanned::Spanned as _;
 use syn::{Item, LitStr, Meta, Token};
 
+use crate::declaration::GROUPING_VARIANT;
 use crate::lowering::{
     ElementId as GrammarElementId, ModuleId, NodeId, TokenDefinitionId, TokenUseId,
 };
@@ -4811,6 +4812,23 @@ impl SourceModelBuilder<'_> {
             if malformed {
                 continue;
             }
+            // The grouping of the base, `#[group(...)]`, has no name to list, so a restriction
+            // admits it unless it says `ungrouped`.
+            if admitted.iter().any(|name| name == GROUPING_VARIANT) {
+                if !authored.ungrouped {
+                    names.push(GROUPING_VARIANT.to_owned());
+                }
+            } else if authored.ungrouped {
+                self.diagnostics
+                    .push(SourceModelDiagnosticKind::RestrictedVariantUnknown.at(
+                        site.clone(),
+                        format!(
+                            "`ungrouped` refuses the grouping of `{}`, but it has none",
+                            self.restriction_base_name(base),
+                        ),
+                    ));
+                continue;
+            }
             let variants = self.root_variant_order(root, &names);
             restrictions.push(SourceRestriction {
                 alias: alias_id,
@@ -4965,7 +4983,8 @@ impl SourceModelBuilder<'_> {
     }
 
     /// The variant names one restriction base admits: an enum Node's own variants, or the
-    /// admitted subset of a base that is itself a restriction.
+    /// admitted subset of a base that is itself a restriction. The grouping of the enum is among
+    /// them, under its analysis name, when the whole chain of restrictions admits it.
     fn admitted_variant_names(&self, base: RestrictionBase) -> Vec<String> {
         match base {
             RestrictionBase::Node(node) => self.node_variant_names(node),
@@ -4980,9 +4999,45 @@ impl SourceModelBuilder<'_> {
                         .variants
                         .iter()
                         .map(|variant| variant.name.clone())
+                        .chain(
+                            self.alias_admits_grouping(alias)
+                                .then(|| GROUPING_VARIANT.to_owned()),
+                        )
                         .collect()
                 })
                 .unwrap_or_default(),
+        }
+    }
+
+    /// Reports whether an alias chain ends at an enum with a grouping that no restriction on the
+    /// way refuses. The caller has proved that the chain ends at a Node.
+    fn alias_admits_grouping(&self, alias: TypeAliasId) -> bool {
+        let mut current = alias;
+        loop {
+            let alias = &self.resolved.type_aliases[current.index()];
+            if alias
+                .restriction
+                .as_ref()
+                .is_some_and(|restriction| restriction.ungrouped)
+            {
+                return false;
+            }
+            match alias.target.as_ref().map(|target| &target.kind) {
+                Some(ResolvedTypeKind::Semantic {
+                    target: SemanticTarget::TypeAlias(next),
+                    ..
+                }) => current = *next,
+                Some(ResolvedTypeKind::Semantic {
+                    target: SemanticTarget::Node(node),
+                    ..
+                }) => {
+                    return self
+                        .node_variant_names(*node)
+                        .iter()
+                        .any(|name| name == GROUPING_VARIANT);
+                }
+                _ => return false,
+            }
         }
     }
 
@@ -13359,6 +13414,23 @@ recursa::ast_node! {
         assert!(unknown.source_modeled.is_none());
         assert_code(
             &unknown,
+            SourceModelDiagnosticKind::RestrictedVariantUnknown,
+            "RCA3136",
+        );
+
+        let ungrouped = with(
+            r#"recursa::ast_node! {
+
+    #[restricts(Expr, ungrouped)]
+    pub enum BExpr {
+        Name,
+    }
+}
+"#,
+        );
+        assert!(ungrouped.source_modeled.is_none());
+        assert_code(
+            &ungrouped,
             SourceModelDiagnosticKind::RestrictedVariantUnknown,
             "RCA3136",
         );

@@ -98,6 +98,14 @@ pub(super) struct VariantParsePlan {
     pub(super) declared_precedence: Option<DeclaredVariantLevel>,
 }
 
+impl VariantParsePlan {
+    /// Reports whether this is the grouping of its enum, `#[group(OPEN, this, CLOSE)]`: a rule of
+    /// the grammar with no variant in the generated enum, so no generated pattern names it.
+    pub(super) fn is_grouping(&self) -> bool {
+        self.ident == crate::declaration::GROUPING_VARIANT
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 /// Declared `precedence { ... }` level and associativity assigned to one plain enum variant's
 /// rule under the bison-style model that [`crate::lr::declared_precedence`] applies to the LR

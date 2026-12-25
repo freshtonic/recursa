@@ -420,7 +420,16 @@ pub(super) fn authoritative_explorer_plan(
     let nodes = lowered
         .applications
         .iter()
-        .map(|application| authoritative_explorer_node(lowered, application))
+        .map(|application| {
+            let mut node = authoritative_explorer_node(lowered, application)?;
+            // The grouping of an enum has no variant that a parsed value could show.
+            if let ExplorerNodeBodyPlan::Enum(variants) = &mut node.body {
+                variants.retain(|variant| {
+                    variant.name.as_deref() != Some(crate::declaration::GROUPING_VARIANT)
+                });
+            }
+            Ok(node)
+        })
         .collect::<Result<Vec<_>, String>>()?;
     Ok(Some(ExplorerPlan {
         grammar: ExplorerGrammarPlan {
@@ -572,8 +581,7 @@ pub(super) fn emitted_explorer_node(
             emitted_explorer_variant(None, None, &qualified_name, elements.iter()),
         ),
         NodeBodyPlan::Enum { variants, .. } => ExplorerNodeBodyPlan::Enum(
-            variants
-                .iter()
+            emitted_variants(variants)
                 .map(|variant| {
                     emitted_explorer_variant(
                         Some(variant.resolved_variant),

@@ -88,6 +88,10 @@ pub enum FoldKind {
     /// `list1t -> list1 [sep]` and `list -> list1 [sep]`: the list with a trailing separator;
     /// `list -> %empty`: an empty list.
     ListThrough,
+    /// `e -> OPEN e CLOSE` of a `#[group(OPEN, this, CLOSE)]`: the occurrence of the middle
+    /// entry, with the two tokens recorded on it. The entry itself covers the tokens, so an
+    /// enclosing occurrence includes them in its span.
+    Grouping,
 }
 
 impl FoldKind {
@@ -102,6 +106,7 @@ impl FoldKind {
             5 => Self::ListStart,
             6 => Self::ListExtend,
             7 => Self::ListThrough,
+            8 => Self::Grouping,
             other => panic!("fold kind {other} is not a packed kind"),
         }
     }
@@ -354,6 +359,19 @@ impl<'arena> OccurrenceStack<'arena> {
             FoldKind::Through => {
                 debug_assert_eq!(pops, 1, "a pass-through rule has exactly one symbol");
                 return;
+            }
+            FoldKind::Grouping => {
+                let [open, value, close] = popped else {
+                    unreachable!("a grouping is one value between two tokens");
+                };
+                let (Payload::Token(open), Payload::Token(close)) = (take(open), take(close))
+                else {
+                    unreachable!("a grouping begins and ends with a fixed token");
+                };
+                let Payload::Folded(value) = take(value) else {
+                    unreachable!("a grouping encloses a grammar type");
+                };
+                Payload::Folded(value.grouped(self.arena, open, close))
             }
             FoldKind::Absent => Payload::Folded(Occurrence::absent()),
             FoldKind::Node => {

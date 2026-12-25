@@ -108,7 +108,6 @@ pub fn evaluate(expr: &Expr<'_>) -> Option<i64> {
     Some(match expr {
         Expr::Number(number) => number.digits.text().parse().ok()?,
         Expr::Name(_) => return None,
-        Expr::Group(inner) => evaluate(inner)?,
         Expr::Negative(inner) => -evaluate(inner)?,
         Expr::Multiply(left, right) => evaluate(left)? * evaluate(right)?,
         Expr::Add(left, right) => evaluate(left)? + evaluate(right)?,

@@ -9,6 +9,12 @@ both sides:
 
 `Add` starts with another `Expr`. This is called left recursion, and Recursa supports it.
 
+## Allow parentheses
+
+`#[group(LPAREN, this, RPAREN)]` accepts parentheses around any `Expr`. They aren't in the tree:
+`(40 + 2) * 10` is a `Multiply` that holds an `Add`. The pretty-printer adds parentheses where the
+tree needs them. See [Parentheses](../reference/precedence.md#parentheses).
+
 ## Declare precedence
 
 The enum alone is ambiguous: `40 + 2 * 10` could be read in two ways. The `precedence`

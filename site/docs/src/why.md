@@ -62,8 +62,8 @@ possible to represent a tree that can't be printed and parsed back. To achieve t
 - Use `zero_or_many!`, which is backed by a `Vec`, for a sequence that can be empty.
 - Use `one_or_many!`, which is backed by a `Vec1`, for a sequence that _can't be empty_.
 - Derive `Arbitrary`, so that you can fuzz test a round trip from a tree to text and back.
-  If your grammar has operators, ignore grouping parentheses when you compare the trees,
-  because the pretty-printer adds them where precedence needs them.
+  If your grammar has operators, declare its parentheses with
+  [`#[group(…)]`](reference/precedence.md#parentheses), so that they aren't part of the tree.
 
 See [Lists, options and boxes](guide/lists.md) for every way to say how many items there are.
 

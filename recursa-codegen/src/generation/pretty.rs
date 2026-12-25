@@ -1157,7 +1157,7 @@ fn emitted_pretty_declared_behavior(
     );
     if requires_grouping && grouping.is_none() {
         return Err(format!(
-            "Pretty cannot repair precedence for Node `{}` because its grammar has no atom that encloses Self between fixed tokens",
+            "Pretty cannot repair precedence for Node `{}` because its grammar has no atom that encloses Self between fixed tokens; add `#[group(OPEN, this, CLOSE)]` to the enum",
             node.ident,
         ));
     }
@@ -1828,7 +1828,7 @@ fn authoritative_pretty_declared_behavior(
     )?;
     if requires_grouping && grouping.is_none() {
         return Err(format!(
-            "Pretty cannot repair precedence for Node `{}` because its grammar has no atom that encloses Self between fixed tokens",
+            "Pretty cannot repair precedence for Node `{}` because its grammar has no atom that encloses Self between fixed tokens; add `#[group(OPEN, this, CLOSE)]` to the enum",
             resolved_node.ident,
         ));
     }
@@ -2486,7 +2486,12 @@ pub(super) fn render_declared_enum_pretty(
                     .before
                     .iter()
                     .map(|fixed| {
-                        render_pretty_synthetic_fixed(plan, &fixed.spelling, fixed.rendering)
+                        render_pretty_synthetic_fixed(
+                            plan,
+                            &fixed.spelling,
+                            fixed.rendering,
+                            Some(false),
+                        )
                     })
                     .collect::<proc_macro2::TokenStream>()
             });
@@ -2495,7 +2500,12 @@ pub(super) fn render_declared_enum_pretty(
                     .after
                     .iter()
                     .map(|fixed| {
-                        render_pretty_synthetic_fixed(plan, &fixed.spelling, fixed.rendering)
+                        render_pretty_synthetic_fixed(
+                            plan,
+                            &fixed.spelling,
+                            fixed.rendering,
+                            Some(true),
+                        )
                     })
                     .collect::<proc_macro2::TokenStream>()
             });
@@ -3321,19 +3331,24 @@ fn render_pretty_optional_fixed_group(
     quote!(#scoped?;)
 }
 
-/// Renders canonical fixed text for a synthetic document without source provenance.
+/// Renders one canonical token of the parentheses that repair precedence.
+///
+/// `close` is the side of the value the token stands on, for a token that a grouping of the
+/// source (`#[group(OPEN, this, CLOSE)]`) can supply: it then keeps its source, so the comments
+/// inside the parentheses stay inside. Any other token has no source.
 pub(super) fn render_pretty_synthetic_fixed(
     plan: &EmissionPlan,
     spelling: &str,
     rendering: PrettyFixedRendering,
+    close: Option<bool>,
 ) -> proc_macro2::TokenStream {
     let method = pretty_fixed_method(rendering);
     let fallback = pretty_fixed_fallback(plan, spelling);
-    let scoped = render_pretty_context_scope(
-        &format_ident!("without_provenance_scope"),
-        quote!(),
-        quote!(context.#method(#fallback)),
-    );
+    let (scope, arguments) = match close {
+        Some(close) => (format_ident!("grouping_token_scope"), quote!(#close)),
+        None => (format_ident!("without_provenance_scope"), quote!()),
+    };
+    let scoped = render_pretty_context_scope(&scope, arguments, quote!(context.#method(#fallback)));
     quote!(#scoped?;)
 }
 
@@ -4121,7 +4136,7 @@ pub(super) fn render_pretty_leading_level(
             .unwrap_or_else(|| none.clone()),
         NodeBodyPlan::Enum { variants } if variants.is_empty() => none.clone(),
         NodeBodyPlan::Enum { variants } => {
-            let arms = variants.iter().map(|variant| {
+            let arms = emitted_variants(variants).map(|variant| {
                 let (pattern, bindings) = variant_bound_pattern(&ident, variant, "pretty_leading");
                 let value = variant
                     .elements
@@ -4538,7 +4553,7 @@ impl FrameRenderer<'_> {
                     ..
                 },
             ) if rest.is_none() => Some(render_pretty_synthetic_fixed(
-                self.plan, spelling, *rendering,
+                self.plan, spelling, *rendering, None,
             )),
             (ElementParseKind::OptionalFixedTokenGroup { .. }, _) if rest.is_none() => {
                 Some(proc_macro2::TokenStream::new())
@@ -4639,7 +4654,7 @@ impl FrameRenderer<'_> {
                         rendering,
                         ..
                     },
-                ) => render_pretty_synthetic_fixed(self.plan, spelling, *rendering),
+                ) => render_pretty_synthetic_fixed(self.plan, spelling, *rendering, None),
                 _ => self.element(element, element_behavior, None, false)?,
             });
         }
@@ -4655,14 +4670,25 @@ impl FrameRenderer<'_> {
         attachment: &PrettyAttachmentBehavior,
         value: proc_macro2::TokenStream,
     ) -> Option<proc_macro2::TokenStream> {
-        let syntax = |syntax: &PrettyAttachedSyntaxBehavior| match syntax {
-            PrettyAttachedSyntaxBehavior::Required(fixed) => {
-                render_pretty_synthetic_fixed(self.plan, &fixed.spelling, fixed.rendering)
-            }
+        let render = |syntax: &PrettyAttachedSyntaxBehavior, close: bool| match syntax {
+            PrettyAttachedSyntaxBehavior::Required(fixed) => render_pretty_synthetic_fixed(
+                self.plan,
+                &fixed.spelling,
+                fixed.rendering,
+                Some(close),
+            ),
             PrettyAttachedSyntaxBehavior::Optional(_) => proc_macro2::TokenStream::new(),
         };
-        let before = attachment.before.iter().map(syntax).collect::<Vec<_>>();
-        let after = attachment.after.iter().map(syntax).collect::<Vec<_>>();
+        let before = attachment
+            .before
+            .iter()
+            .map(|syntax| render(syntax, false))
+            .collect::<Vec<_>>();
+        let after = attachment
+            .after
+            .iter()
+            .map(|syntax| render(syntax, true))
+            .collect::<Vec<_>>();
         if attachment.layout == PrettySequenceLayout::Delimited {
             let open = before.first()?;
             let leading = &before[1..];

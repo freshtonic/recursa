@@ -473,7 +473,9 @@ struct OccurrenceNode<'arena> {
     span: Option<Span>,
     /// Semantic and fixed-element children in generated ordinal order.
     children: BumpVec<'arena, Occurrence<'arena>>,
-    /// Fixed separators retained independently from semantic children.
+    /// Fixed tokens retained independently from semantic children: the separators of a
+    /// repetition, or the two tokens of a grouping around an enum value. A repetition and an enum
+    /// value never share an occurrence.
     repetition_separators: BumpVec<'arena, RepetitionSeparatorOccurrence>,
 }
 
@@ -1477,6 +1479,30 @@ impl<'arena> Occurrence<'arena> {
             }
         }
         Render(self).to_string()
+    }
+
+    /// Records the tokens of a grouping around this occurrence. The tokens of an outer grouping
+    /// replace those of an inner one, because a rendering writes at most one pair.
+    pub(crate) fn grouped(self, arena: &'arena Bump, open: Span, close: Span) -> Self {
+        let Some(node) = self.node else {
+            return self;
+        };
+        let children = BumpVec::from_iter_in(
+            node.children
+                .iter()
+                .map(|child| Occurrence { node: child.node }),
+            arena,
+        );
+        Occurrence {
+            node: Some(arena.alloc(OccurrenceNode {
+                span: node.span,
+                children,
+                repetition_separators: BumpVec::from_iter_in(
+                    [open, close].map(RepetitionSeparatorOccurrence::from_span),
+                    arena,
+                ),
+            })),
+        }
     }
 
     /// Whether this occurrence retains any captured extent or descendant.

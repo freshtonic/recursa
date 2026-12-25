@@ -40,7 +40,7 @@ pub(super) fn validate_accessor_names(
             }
         }
         NodeBodyPlan::Enum { variants, .. } => {
-            for variant in variants {
+            for variant in emitted_variants(variants) {
                 for element in &variant.elements {
                     check(element)?;
                 }
@@ -48,6 +48,14 @@ pub(super) fn validate_accessor_names(
         }
     }
     Ok(())
+}
+
+/// Returns the variants that the generated enum has, with their authored indices: every one but
+/// the grouping, which is last.
+pub(super) fn emitted_variants(
+    variants: &[VariantParsePlan],
+) -> impl Iterator<Item = &VariantParsePlan> {
+    variants.iter().filter(|variant| !variant.is_grouping())
 }
 
 /// Renders source-order element metadata for every active shape of a Node.
@@ -70,7 +78,7 @@ pub(super) fn render_metadata(
             quote!(pub(crate) static #name: [#facade::ElementMetadata; #count] = [#(#entries),*];)
         }
         NodeBodyPlan::Enum { variants, .. } => {
-            let definitions = variants.iter().enumerate().map(|(index, variant)| {
+            let definitions = emitted_variants(variants).enumerate().map(|(index, variant)| {
                 let name = metadata_static(node_index, Some(index));
                 let count = variant.elements.len();
                 let entries = variant
@@ -115,12 +123,14 @@ pub(super) fn render_span_elements(
         }
         NodeBodyPlan::Enum { variants, .. } => {
             let node_ident = &node.ident;
-            let arms = variants.iter().enumerate().map(|(index, variant)| {
-                let variant_ident = &variant.ident;
-                let pattern = variant_pattern(node_ident, variant_ident, variant.style);
-                let metadata = metadata_static(node_index, Some(index));
-                quote!(#pattern => cursor.elements(&#module_anchor::#metadata),)
-            });
+            let arms = emitted_variants(variants)
+                .enumerate()
+                .map(|(index, variant)| {
+                    let variant_ident = &variant.ident;
+                    let pattern = variant_pattern(node_ident, variant_ident, variant.style);
+                    let metadata = metadata_static(node_index, Some(index));
+                    quote!(#pattern => cursor.elements(&#module_anchor::#metadata),)
+                });
             quote!(match self { #(#arms)* })
         }
     }
@@ -143,7 +153,7 @@ pub(super) fn render_accessors(
             quote!(#(#methods)*)
         }
         NodeBodyPlan::Enum { variants, .. } => {
-            let methods = variants.iter().flat_map(|variant| {
+            let methods = emitted_variants(variants).flat_map(|variant| {
                 variant
                     .elements
                     .iter()

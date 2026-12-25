@@ -46,6 +46,28 @@ fn formatting_keeps_comments_and_breaks_long_lists() {
 }
 
 #[test]
+fn formatting_writes_only_the_parentheses_that_precedence_needs() {
+    for (source, expected) in [
+        ("((a))", "a"),
+        ("(a * b) + c", "a * b + c"),
+        ("((a + b)) * c", "(a + b) * c"),
+        ("a - (b - c)", "a - (b - c)"),
+        ("-(-a)", "- -a"),
+        // A comment inside parentheses that are printed stays inside them.
+        ("(/*1*/ a + b /*2*/) * c", "(/*1*/ a + b/*2*/) * c"),
+        ("/*1*/ (a + b) /*2*/ * c", "/*1*/(a + b) /*2*/* c"),
+        // No comment is lost with the parentheses around it.
+        ("(/*1*/ a /*2*/)", "/*1*/ a /*2*/"),
+    ] {
+        let printed = parse(&format!("let x = {source};"))
+            .expect("parses")
+            .try_render()
+            .expect("keeps the comments");
+        assert_eq!(printed, format!("let x = {expected};"));
+    }
+}
+
+#[test]
 fn optional_words_are_dropped_or_recorded() {
     let script = parse(SCRIPT).expect("parses").into_ast();
     let announcements = script
@@ -92,8 +114,9 @@ fn whatever_we_print_we_can_parse() {
         let Ok(script) = Script::arbitrary(&mut Unstructured::new(&bytes)) else {
             continue;
         };
-        let source = Parsed::synthetic(script).render();
-        assert!(parse(&source).is_ok(), "{source}");
+        let source = Parsed::synthetic(script.clone()).render();
+        let parsed = parse(&source).expect("parses").into_ast();
+        assert_eq!(parsed, script, "{source}");
         samples += 1;
     }
     assert!(samples > 100, "only {samples} samples");

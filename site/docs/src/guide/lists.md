@@ -38,7 +38,7 @@ A Rust type can't contain itself directly. Use `boxed!(…)` where you would nor
 `Box`:
 
 ```rust,ignore
-Group(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+Negative(#[tok(MINUS, this)] boxed!(Self)),
 ```
 
 Recursa doesn't add boxes automatically.

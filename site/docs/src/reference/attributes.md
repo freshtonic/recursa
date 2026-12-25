@@ -27,6 +27,7 @@ or none of them.
 |---|---|
 | `#[parse(prec = NAME)]` | Uses a [precedence level](precedence.md) for this rule |
 | `#[parse(lr_conflict(…))]` | Settles one [conflict](conflicts.md) |
+| `#[group(OPEN, this, CLOSE)]` on an enum | Allows [parentheses around a value](precedence.md#parentheses), and leaves them out of the tree |
 | `#[restricts(Base)]` | Declares a [restricted expression](precedence.md#restricted-expressions) |
 | `#[reject(…)]` | Adds a [rejection rule](rejections.md) |
 | `#[classify(…)]` | Tells rejection rules [how to read a name](rejections.md#rules-about-text) |

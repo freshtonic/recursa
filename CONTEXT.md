@@ -436,6 +436,12 @@ A member of a declared precedence level that names no token and exists only so
 that a Node or variant override can take that level.
 _Avoid_: Pseudo-token, UMINUS token
 
+**Grouping**:
+The declaration `#[group(OPEN, this, CLOSE)]` that lets a value of an enum Node stand between two
+fixed tokens. It is a rule of the grammar and no variant of the enum: the parser returns the value
+between the tokens, and only provenance records them. It proves the grouping atom of its Node.
+_Avoid_: Implicit parentheses, paren variant
+
 **Grouping atom**:
 The variant of a declared-precedence Node that encloses the Node itself between
 fixed syntax on both sides, which is what lets Pretty repair precedence by

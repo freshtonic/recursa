@@ -15,7 +15,8 @@ pub(crate) struct PrettyProvenance {
     span: Option<Span>,
     /// Child provenance in generated element/occurrence order.
     children: Box<[PrettyProvenance]>,
-    /// Separator text and spans kept outside semantic child ordinals.
+    /// Separator text and spans kept outside semantic child ordinals, or the two tokens of a
+    /// grouping around an enum value.
     repetition_separators: Box<[RepetitionSeparatorProvenance]>,
 }
 
@@ -1663,7 +1664,37 @@ impl PrettyContext {
                 .as_ref()
                 .and_then(|provenance| provenance.span)
         {
-            self.write_comments_before(span.start(), false);
+            // A grouping token before the value is part of the syntax that a comment precedes.
+            let start = self
+                .provenance
+                .as_ref()
+                .and_then(|provenance| provenance.repetition_separators.first())
+                .map_or(span.start(), |token| span.start().min(token.span.start()));
+            self.write_comments_before(start, false);
+        }
+    }
+
+    /// Enters one token of the parentheses that generated code writes around the active enum
+    /// value: the first when `close` is false, the last when it is true. The scope has the
+    /// token's source when the value was grouped there, and no occurrence otherwise.
+    #[doc(hidden)]
+    pub fn grouping_token_scope(&mut self, close: bool) -> PrettyScope<'_> {
+        let token = self.provenance.as_ref().and_then(|provenance| {
+            let [first, last] = &*provenance.repetition_separators else {
+                return None;
+            };
+            let token = if close { last } else { first };
+            Some(PrettyProvenance::new(
+                Some(token.text.clone()),
+                Some(token.span),
+                Box::new([]),
+                Box::new([]),
+            ))
+        });
+        let previous = std::mem::replace(&mut self.provenance, token);
+        PrettyScope {
+            context: self,
+            restore: PrettyScopeRestore::Provenance(previous),
         }
     }
 

@@ -13,7 +13,7 @@
 recursa::grammar! {
     module = crate::grammar,
     diagrams,
-    derives(Debug, Clone, Pretty, Visit, VisitMut, Arbitrary),
+    derives(Debug, Clone, PartialEq, Pretty, Visit, VisitMut, Arbitrary),
     pretty(max_width = 60, indent = 2, breaks = hinted),
     keyword_matching = ascii_insensitive,
 }
@@ -136,10 +136,10 @@ recursa::ast_node! {
 
 // ANCHOR: expr
 recursa::ast_node! {
+    #[group(LPAREN, this, RPAREN)]
     pub enum Expr {
         Number(Number),
         Name(Name),
-        Group(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
         #[parse(prec = NEGATIVE)]
         Negative(#[tok(MINUS, this)] boxed!(Self)),
         Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
