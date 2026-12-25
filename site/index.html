@@ -47,10 +47,13 @@ pre .a{color:var(--red)}pre .s{color:light-dark(#5b3fc4,#b9aaff)}pre .c{color:va
 .real path{fill:none;stroke:var(--rail);stroke-width:3}.real rect{fill:var(--station);stroke:var(--rail);stroke-width:3}.real .railroad_canvas{fill:none;stroke:none}
 .real .labeledbox>rect{fill:var(--nest);stroke-width:1;stroke-dasharray:5}.real text.comment{font:600 13px "Hanken Grotesk",sans-serif}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(24px,3vw,48px)}
+.cols.four{grid-template-columns:repeat(4,minmax(0,1fr))}.two.top{align-items:start}
+.rules li{padding:14px 0;border-top:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}.rules li:first-child{border-top:0;padding-top:0}
 ul{margin:0;padding:0;list-style:none}li+li{margin-top:0}.cols li{padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
 #goods{display:block;width:100%;height:150px}
 footer .row{gap:8px 28px;padding-top:20px}
-@media(max-width:860px){.two,.hero .two,.cols{grid-template-columns:minmax(0,1fr)}nav a:not(.brand){font-size:16px}.brand{width:100%}}
+@media(max-width:1100px){.cols.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.two,.hero .two,.cols,.cols.four{grid-template-columns:minmax(0,1fr)}nav a:not(.brand){font-size:16px}.brand{width:100%}}
 @media(max-width:480px){.board{font-size:13px}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -92,14 +95,29 @@ footer .row{gap:8px 28px;padding-top:20px}
 <p style="margin-top:28px"><a class="btn" href="docs/getting-started.html">Build a parser step by step</a></p>
 </div></section>
 
-<section class="band lilac" id="unique"><div class="in">
-<h2>What makes Recursa unique</h2>
-<div class="cols" style="margin-top:24px">
-<div><h3>No punctuation in your tree</h3><p>Brackets, commas and keywords are attributes on your types. The parser checks them, and your tree contains only the values.</p></div>
-<div><h3>Problems found at build time</h3><p>If a grammar is ambiguous, the build fails and shows you where. Recursa never picks a meaning without telling you.</p></div>
-<div><h3>More than a parser</h3><p>The same types can have visitors, a pretty-printer that keeps comments, Serde support, random test samples and railroad diagrams.</p></div></div>
-<p style="margin-top:28px"><a class="btn" href="docs/why.html">Read more</a></p>
+<section class="band lilac" id="features"><div class="in">
+<h2>Key features</h2>
+<div class="cols four" style="margin-top:24px">
+<div><h3>AST-first</h3><p>You start with the syntax tree that you want, and its types are the grammar.</p></div>
+<div><h3>Optional railroad diagrams in Rustdoc</h3><p><code>cargo doc</code> can add a diagram of the syntax to the page of every node.</p></div>
+<div><h3>Optional <code>Visitor</code> and <code>VisitorMut</code></h3><p>Find or change every node of a type, at any depth, without writing the code that walks the tree.</p></div>
+<div><h3>Optional <code>Arbitrary</code></h3><p>Generate random trees to use in fuzz tests and property tests.</p></div>
+<div><h3>Optional pretty-printing</h3><p>Print any tree as source text, or format existing source and keep its comments.</p></div>
+<div><h3>Opt-in arena allocation</h3><p>One grammar setting stores the lists and boxes of a tree together in an arena, and your declarations stay the same.</p></div>
+<div><h3>Sophisticated keyword classification</h3><p>Group keywords into categories and named sets, then choose which sets can also be used as names in each part of the grammar.</p></div>
+<div><a class="btn" href="docs/why.html">Read more</a></div></div>
 </div></section>
+
+<section class="band" id="well-designed"><div class="in two top"><div>
+<h2>A <em>well-designed</em> AST</h2>
+<p>Recursa gives you the primitives to define <em>precise</em> ASTs. In a precise AST, it isn't possible to represent a tree that can't be printed and parsed back.</p>
+<p>To achieve this, design your types with these rules.</p></div>
+<ul class="rules">
+<li>Use <em>enums</em> for the parts of your AST that are mutually exclusive, and <em>structs</em> for the parts that can vary independently.</li>
+<li>Use <code>zero_or_many!</code>, which is backed by a <code>Vec</code>, for a sequence of repeated syntax items that can be empty.</li>
+<li>Use <code>one_or_many!</code>, which is backed by a <code>Vec1</code>, for a sequence of repeated syntax items that <em>can't be empty</em>.</li>
+<li>Derive <code>Arbitrary</code> for your AST nodes, so that you can <a href="docs/how-to/random-input.html">fuzz test</a> an <code>ast</code> → <code>format</code> → <code>parse</code> round trip and assert that the resulting AST is equal to the initial one. If your grammar has operators, ignore grouping parentheses in the comparison, because the pretty-printer adds them where precedence needs them.</li>
+</ul></div></section>
 
 <section class="band lime" id="docs"><div class="in">
 <h2>Documentation</h2>
