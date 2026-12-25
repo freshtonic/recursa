@@ -149,6 +149,24 @@ one: a `(` after `DO ALSO` opens the action list, so the action's
 without it, `Action UNION Action`, which rejects that statement. The trailing
 restriction is what `b_expr` needs, so it stays the default.
 
+A grouping of the base (`#[group(...)]`, below) has no name to list, so a restriction admits it by
+default. `#[restricts(Base, ungrouped)]` refuses it, and so does every restriction of that
+restriction. It is an error when the base has no grouping.
+
+### Groupings
+
+`#[group(OPEN, this, CLOSE)]` on an enum Node adds the rule `Expr -> OPEN Expr CLOSE`, whose value
+is the value between the tokens ([ADR 0017](adr/0017-groupings-without-a-variant.md)). Analysis
+sees an ordinary enclosure variant with a reserved name, the last one of the enum, so the enclosure
+proof, conflicts, diagrams and restrictions follow the paths that an authored variant takes. The
+emitted enum has no such variant, and generated code never matches one.
+
+The reduce builds nothing. Its fold keeps the occurrence of the value, and records the two tokens
+on it, the outermost pair when there are several. The entry on the occurrence stack covers the
+tokens, so the span of an enclosing occurrence includes them and the span of the value does not.
+Pretty writes a pair only where the rules below need it. When the source had one there, the pair
+keeps its source, so the comments inside it stay inside.
+
 ### Attachment units inline
 
 A semantic field with attached fixed tokens and cardinality one
@@ -273,7 +291,8 @@ Nodes, as pg-sql's `ParenthesizedExpr` reaches `Expr` through
 `ParenthesizedOpen`, `ParenContent` and `ParenthesizedClose`. A Node with an
 operator variant and no proven atom is the build error
 "Pretty cannot repair precedence for Node `N` because its grammar has no atom
-that encloses Self between fixed tokens" (`RCA9105`).
+that encloses Self between fixed tokens; add `#[group(OPEN, this, CLOSE)]` to the enum"
+(`RCA9105`).
 
 **What counts as fixed syntax.** A helper Node on the path is fixed syntax when
 every one of its variants expands to the *same rendered fixed syntax*: the same

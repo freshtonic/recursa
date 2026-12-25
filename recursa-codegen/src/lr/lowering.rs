@@ -1285,13 +1285,26 @@ impl<'a> Lowering<'a> {
                 }
             }
             let value_pops = self.value_pops(&rhs);
+            // The rule of `#[group(OPEN, this, CLOSE)]` builds no value: it passes the value
+            // between its tokens through, as an attachment unit does, and its fold records the
+            // tokens on the occurrence of that value.
+            let (action, fold) = match kind {
+                ConstructKind::Construct {
+                    type_id,
+                    variant: Some(variant),
+                } if self.is_grouping(variant) => (
+                    RuleAction::Attachment { type_id },
+                    RuleFold::plain(FoldKind::Grouping, FoldPolicy::Inherited),
+                ),
+                _ => (action, RuleFold::node(fold_sites)),
+            };
             self.lr.add_rule(Rule {
                 lhs,
                 rhs,
                 value_pops,
                 precedence,
                 action,
-                fold: RuleFold::node(fold_sites),
+                fold,
                 tail,
             });
             // Advance the odometer over the sites' alternatives, last site fastest.
@@ -1308,6 +1321,15 @@ impl<'a> Lowering<'a> {
                 selection[position] = 0;
             }
         }
+    }
+
+    /// Reports whether an enum alternative is the grouping of its enum, `#[group(...)]`.
+    fn is_grouping(&self, variant: DeclId) -> bool {
+        self.grammar.declarations[variant.index()]
+            .name
+            .rsplit("::")
+            .next()
+            == Some(crate::declaration::GROUPING_VARIANT)
     }
 
     /// Counts the value-carrying symbols of a right-hand side.

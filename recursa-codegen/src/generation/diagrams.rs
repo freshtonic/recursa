@@ -290,6 +290,15 @@ fn diagram_production(
                 .iter()
                 .zip(materialized)
                 .map(|(variant, materialized)| {
+                    if variant.is_grouping() {
+                        // `#[group(...)]` is syntax with no variant to name or link.
+                        return diagram_sequence(
+                            &variant.elements,
+                            &materialized.elements,
+                            lowered,
+                            links,
+                        );
+                    }
                     let ident = variant.ident.unraw().to_string();
                     Ok(sequence(vec![
                         DiagramNode::LinkedComment {

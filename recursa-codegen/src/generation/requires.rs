@@ -346,7 +346,7 @@ pub(super) fn render_node_requires(
         }
         NodeBodyPlan::Enum { variants } => {
             let mut arms = Vec::new();
-            for variant in variants {
+            for variant in emitted_variants(variants) {
                 let (pattern, bindings) = variant_bound_pattern(node_ident, variant, "requires");
                 let fields = semantic_fields(&variant.elements);
                 let site = format!("::{}", variant.ident);

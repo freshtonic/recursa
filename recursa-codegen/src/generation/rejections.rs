@@ -387,7 +387,7 @@ fn resolve_wrapped_field(
         return None;
     }
     let mut wrapped_texts = Vec::new();
-    for wrapped in variants {
+    for wrapped in emitted_variants(variants) {
         let fields = semantic_fields(&wrapped.elements);
         let [(_, projection)] = fields.as_slice() else {
             return None;
@@ -1206,8 +1206,7 @@ fn render_nested_key_arms(
         return Ok(Vec::new());
     };
     let rejections = plan.rejections.rules(node.node);
-    variants
-        .iter()
+    emitted_variants(variants)
         .enumerate()
         .map(|(index, variant)| {
             let tag = u32::try_from(index).unwrap_or(u32::MAX);

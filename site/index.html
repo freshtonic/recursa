@@ -116,7 +116,7 @@ footer .row{gap:8px 28px;padding-top:20px}
 <li>Use <em>enums</em> for the parts of your AST that are mutually exclusive, and <em>structs</em> for the parts that can vary independently.</li>
 <li>Use <code>zero_or_many!</code>, which is backed by a <code>Vec</code>, for a sequence of repeated syntax items that can be empty.</li>
 <li>Use <code>one_or_many!</code>, which is backed by a <code>Vec1</code>, for a sequence of repeated syntax items that <em>can't be empty</em>.</li>
-<li>Derive <code>Arbitrary</code> for your AST nodes, so that you can <a href="docs/how-to/random-input.html">fuzz test</a> an <code>ast</code> → <code>format</code> → <code>parse</code> round trip and assert that the resulting AST is equal to the initial one. If your grammar has operators, ignore grouping parentheses in the comparison, because the pretty-printer adds them where precedence needs them.</li>
+<li>Derive <code>Arbitrary</code> for your AST nodes, so that you can <a href="docs/how-to/random-input.html">fuzz test</a> an <code>ast</code> → <code>format</code> → <code>parse</code> round trip and assert that the resulting AST is equal to the initial one. If your grammar has operators, declare its parentheses with <a href="docs/reference/precedence.html#parentheses"><code>#[group(…)]</code></a>, so that they aren't part of the tree.</li>
 </ul></div></section>
 
 <section class="band lime" id="docs"><div class="in">

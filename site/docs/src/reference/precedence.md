@@ -65,10 +65,51 @@ start and end of each variant, but not to operands inside brackets.
 
 `#[restricts(Expr, leading)]` restricts only the operand at the start.
 
-## Parentheses in printed output
+`#[group(…)]` on the base also applies to the restricted expression. To refuse the parentheses
+there, write `#[restricts(Expr, ungrouped)]`.
 
-If you build a tree in code, printing it may need parentheses that weren't in any source.
-The pretty-printer adds them where the precedence levels require it. For this, an enum with
-operators needs a variant that puts the expression between fixed tokens, such as
-`Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self))`. Without one, a grammar that
-generates `Pretty` fails to build.
+## Parentheses
+
+`#[group(OPEN, this, CLOSE)]` on an enum lets a value stand between two tokens:
+
+```rust,ignore
+recursa::ast_node! {
+    #[group(LPAREN, this, RPAREN)]
+    pub enum Expr {
+        Integer(Integer),
+        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
+        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+    }
+}
+```
+
+The parentheses aren't part of the tree, because the shape of the tree already says how the
+operators group. `(a + b) * c` is a `Multiply` that holds an `Add`.
+
+The pretty-printer writes parentheses only where the precedence levels need them, also around a
+tree that you build in code. This means that formatting removes the others:
+
+| Source | Printed |
+|---|---|
+| `(a + b) * c` | `(a + b) * c` |
+| `(a * b) + c` | `a * b + c` |
+| `((a))` | `a` |
+
+The source position of a value doesn't include the parentheses around it, but the position of
+the node that holds the value does.
+
+### Parentheses with a meaning
+
+In some languages, parentheses change more than the grouping. For example, `(f())` in Lua keeps
+only the first result of the call. To see them in the tree, use a variant instead of
+`#[group(…)]`:
+
+```rust,ignore
+Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+```
+
+The pretty-printer then keeps every pair that was in the source. If it must add a pair to a tree
+that you built in code, the printed text parses to a tree with an extra `Parenthesized`.
+
+An enum with operators needs one of the two. Without either, a grammar that generates `Pretty`
+fails to build. An enum with both has a [conflict](conflicts.md), and also fails to build.

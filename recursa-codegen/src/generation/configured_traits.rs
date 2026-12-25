@@ -851,7 +851,11 @@ fn render_variant_choice(
 /// Returns the struct or enum variant shapes participating in structural trait behavior.
 pub(super) fn trait_variants(body: &NodeBodyPlan) -> Vec<VariantParsePlan> {
     match body {
-        NodeBodyPlan::Enum { variants, .. } => variants.clone(),
+        NodeBodyPlan::Enum { variants, .. } => variants
+            .iter()
+            .filter(|variant| !variant.is_grouping())
+            .cloned()
+            .collect(),
         NodeBodyPlan::Struct { .. } => unreachable!("struct Nodes do not have variants"),
     }
 }
@@ -1503,7 +1507,12 @@ pub(super) fn render_node_arbitrary(
                 .iter()
                 .enumerate()
                 .filter(|(variant, admitted)| {
-                    let resolved_variant = trait_variants(&node.body)[*variant].resolved_variant;
+                    let variants = trait_variants(&node.body);
+                    // The grouping is the last admission and no variant of the enum.
+                    let Some(variant) = variants.get(*variant) else {
+                        return false;
+                    };
+                    let resolved_variant = variant.resolved_variant;
                     **admitted
                         && !plan
                             .validations

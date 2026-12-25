@@ -427,6 +427,103 @@ fn scaffold(fixture: &str, grammar: Option<&str>) -> TempDir {
     package
 }
 
+/// Replaces one exact text of a fixture file, which must hold it.
+fn replaced(text: &str, from: &str, to: &str) -> String {
+    assert!(text.contains(from), "the fixture holds {from:?}");
+    text.replace(from, to)
+}
+
+#[test]
+fn a_group_attribute_replaces_the_parenthesized_variant() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
+    let read = |file: &str| fs::read_to_string(fixture.join(file)).expect("read the fixture");
+
+    let grammar = read("src/grammar.rs");
+    let grammar = replaced(
+        &grammar,
+        "        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),\n",
+        "",
+    );
+    let grammar = replaced(&grammar, "        Parenthesized,\n", "");
+    let grammar = replaced(
+        &grammar,
+        "    pub enum Expr {",
+        "    #[group(LPAREN, this, RPAREN)]\n    pub enum Expr {",
+    );
+    // `Strict` holds a restriction of a restriction that refuses the grouping.
+    let grammar = grammar
+        + r"
+recursa::ast_node! {
+    #[restricts(BExpr, ungrouped)]
+    pub enum CExpr { Name, Power }
+}
+
+recursa::ast_node! {
+    #[restricts(CExpr)]
+    pub enum DExpr { Name }
+}
+
+recursa::ast_node! {
+    #[derive(Debug, Clone)]
+    pub struct Strict {
+        #[tok(USING, this)]
+        pub value: boxed!(DExpr),
+    }
+}
+";
+
+    // The same program without the variant: `shape` never writes `paren(...)`, so its round trips
+    // compare the trees exactly.
+    let main = read("src/main.rs");
+    let main = replaced(
+        &main,
+        "        grammar::Expr::Parenthesized(inner) => format!(\"paren({})\", shape(inner)),\n",
+        "",
+    );
+    let main = replaced(&main, " | Expr::Parenthesized(_) => true", " => true");
+    let main = replaced(
+        &main,
+        "        Expr::Parenthesized(operand)\n        | Expr::Negate(operand)",
+        "        Expr::Negate(operand)",
+    );
+    let main = replaced(
+        &main,
+        "    println!(\"expressions-ok\");",
+        r#"    for source in ["using a", "using (a)"] {
+        let lexed = grammar::lex(source);
+        println!("strict {source} {}", grammar::Strict::parse(&mut lexed.input()).is_ok());
+    }
+    for source in ["((a))", "(a * b) + c", "(a + b) * c", "a between ((b and c)) and d"] {
+        let lexed = grammar::lex(source);
+        let mut input = lexed.input();
+        let parsed = grammar::Expr::parse_spanned(&mut input).expect("a grouped value parses");
+        println!("dropped {source} => {}", parsed.render());
+    }
+    println!("expressions-ok");"#,
+    );
+
+    let package = scaffold(FIXTURE, Some(&grammar));
+    fs::write(package.path().join("src/main.rs"), main).expect("write the program");
+    let output = run_fixture(&package);
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    for expected in [
+        "lr ok \"a between ( b and c ) and d\" => between(a, and(b, c), d) eof=true\n",
+        "repair \"a between (b and c) and d\"\n",
+        "arbitrary round trip ok\n",
+        "followed round trip ok\n",
+        "strict using a true\n",
+        "strict using (a) false\n",
+        "dropped ((a)) => a\n",
+        "dropped (a * b) + c => a * b + c\n",
+        "dropped (a + b) * c => (a + b) * c\n",
+        "dropped a between ((b and c)) and d => a between (b and c) and d\n",
+        "expressions-ok\n",
+    ] {
+        assert!(stdout.contains(expected), "{expected}\n{stdout}");
+    }
+}
+
 /// Selects the generated parser's tagged fixture lines and terminates each with a newline so
 /// the assertions can match whole lines.
 fn parser_lines(stdout: &str) -> String {
