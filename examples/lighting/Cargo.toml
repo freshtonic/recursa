@@ -19,10 +19,10 @@ default = []
 explorer = ["recursa/explorer", "recursa-codegen/explorer"]
 
 [dependencies]
-recursa = { version = "=0.2.3", features = ["arbitrary", "diagrams", "spans"], path = "../../recursa" }
+recursa = { version = "=0.2.4", features = ["arbitrary", "diagrams", "spans"], path = "../../recursa" }
 
 [build-dependencies]
-recursa-codegen = { version = "=0.2.3", features = ["diagrams", "spans"], path = "../../recursa-codegen" }
+recursa-codegen = { version = "=0.2.4", features = ["diagrams", "spans"], path = "../../recursa-codegen" }
 
 [dev-dependencies]
 arbitrary = "1"

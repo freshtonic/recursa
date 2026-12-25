@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4](https://github.com/freshtonic/recursa/compare/recursa-core-v0.2.3...recursa-core-v0.2.4) - 2026-12-25
+
+### Added
+
+- keep redundant parentheses with `redundant = keep`
+- accept grouping parentheses without a variant
+
+### Other
+
+- satisfy the lints in Rust 1.101
+
 ## [0.2.1](https://github.com/freshtonic/recursa/compare/recursa-core-v0.2.0...recursa-core-v0.2.1) - 2026-12-19
 
 ### Other

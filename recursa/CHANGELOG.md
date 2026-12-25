@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4](https://github.com/freshtonic/recursa/compare/recursa-v0.2.3...recursa-v0.2.4) - 2026-12-25
+
+### Other
+
+- use the key features list in the README, Rustdoc and website docs
+- *(site)* use plain language and split the website into pages
+- *(site)* add the guide, the "How do I…?" recipes and a fuller reference
+- add the website
+- use the loop as the logo
+- show the railroad diagrams and say what makes Recursa unique
+
 ## [0.2.3](https://github.com/freshtonic/recursa/compare/recursa-v0.2.2...recursa-v0.2.3) - 2026-12-20
 
 ### Added
