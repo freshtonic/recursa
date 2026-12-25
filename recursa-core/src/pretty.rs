@@ -1674,6 +1674,15 @@ impl PrettyContext {
         }
     }
 
+    /// Reports whether the active enum value stood between the tokens of its grouping in the
+    /// source, `#[group(OPEN, this, CLOSE)]`. Only the grouping records tokens on an enum value.
+    #[doc(hidden)]
+    pub fn grouped_in_source(&self) -> bool {
+        self.provenance
+            .as_ref()
+            .is_some_and(|provenance| provenance.repetition_separators.len() == 2)
+    }
+
     /// Enters one token of the parentheses that generated code writes around the active enum
     /// value: the first when `close` is false, the last when it is true. The scope has the
     /// token's source when the value was grouped there, and no occurrence otherwise.

@@ -2151,6 +2151,11 @@ pub(super) fn render_declared_enum_pretty(
         .filter(|(_, restriction)| restriction.leading_only)
         .map(|(index, _)| u16::try_from(index).expect("a restriction index fits u16"))
         .collect::<Vec<_>>();
+    // Read from the plan's own variants: `trait_variants` has no grouping.
+    let keeps_groupings = matches!(
+        &node.body,
+        NodeBodyPlan::Enum { variants } if variants.iter().any(VariantParsePlan::is_kept_grouping)
+    );
     let rendered_variants = variants
         .iter()
         .zip(&behavior.variant_layouts)
@@ -2524,6 +2529,10 @@ pub(super) fn render_declared_enum_pretty(
                 parenthesize_terms.push(quote! {
                     matches!(restriction, ::core::option::Option::Some(#(#inadmissible)|*))
                 });
+            }
+            // The grouping keeps the redundant parentheses of the source.
+            if keeps_groupings {
+                parenthesize_terms.push(quote!(context.grouped_in_source()));
             }
             let parenthesize_check = if parenthesize_terms.is_empty() {
                 quote!(false)

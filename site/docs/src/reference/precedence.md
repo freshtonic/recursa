@@ -87,13 +87,23 @@ The parentheses aren't part of the tree, because the shape of the tree already s
 operators group. `(a + b) * c` is a `Multiply` that holds an `Add`.
 
 The pretty-printer writes parentheses only where the precedence levels need them, also around a
-tree that you build in code. This means that formatting removes the others:
+tree that you build in code. By default, formatting removes the others:
 
 | Source | Printed |
 |---|---|
 | `(a + b) * c` | `(a + b) * c` |
 | `(a * b) + c` | `a * b + c` |
 | `((a))` | `a` |
+
+To keep the parentheses that an author added for clarity, add `redundant = keep`:
+
+```rust,ignore
+#[group(LPAREN, this, RPAREN, redundant = keep)]
+```
+
+`(a * b) + c` then prints unchanged, and `((a))` prints as `(a)`, because two pairs around the same
+value become one. The tree is the same as without the option. A tree that you build in code has no
+source, so it still gets only the parentheses that it needs. The default is `redundant = drop`.
 
 The source position of a value doesn't include the parentheses around it, but the position of
 the node that holds the value does.

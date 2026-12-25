@@ -25,7 +25,7 @@ use syn::parse::{Parse, ParseStream, Parser as _};
 use syn::spanned::Spanned as _;
 use syn::{Item, LitStr, Meta, Token};
 
-use crate::declaration::GROUPING_VARIANT;
+use crate::declaration::is_grouping_variant;
 use crate::lowering::{
     ElementId as GrammarElementId, ModuleId, NodeId, TokenDefinitionId, TokenUseId,
 };
@@ -4814,9 +4814,9 @@ impl SourceModelBuilder<'_> {
             }
             // The grouping of the base, `#[group(...)]`, has no name to list, so a restriction
             // admits it unless it says `ungrouped`.
-            if admitted.iter().any(|name| name == GROUPING_VARIANT) {
+            if let Some(grouping) = admitted.iter().find(|name| is_grouping_variant(name)) {
                 if !authored.ungrouped {
-                    names.push(GROUPING_VARIANT.to_owned());
+                    names.push(grouping.clone());
                 }
             } else if authored.ungrouped {
                 self.diagnostics
@@ -4999,19 +4999,16 @@ impl SourceModelBuilder<'_> {
                         .variants
                         .iter()
                         .map(|variant| variant.name.clone())
-                        .chain(
-                            self.alias_admits_grouping(alias)
-                                .then(|| GROUPING_VARIANT.to_owned()),
-                        )
+                        .chain(self.alias_grouping(alias))
                         .collect()
                 })
                 .unwrap_or_default(),
         }
     }
 
-    /// Reports whether an alias chain ends at an enum with a grouping that no restriction on the
-    /// way refuses. The caller has proved that the chain ends at a Node.
-    fn alias_admits_grouping(&self, alias: TypeAliasId) -> bool {
+    /// The analysis name of the grouping of the enum that an alias chain ends at, when no
+    /// restriction on the way refuses it. The caller has proved that the chain ends at a Node.
+    fn alias_grouping(&self, alias: TypeAliasId) -> Option<String> {
         let mut current = alias;
         loop {
             let alias = &self.resolved.type_aliases[current.index()];
@@ -5020,7 +5017,7 @@ impl SourceModelBuilder<'_> {
                 .as_ref()
                 .is_some_and(|restriction| restriction.ungrouped)
             {
-                return false;
+                return None;
             }
             match alias.target.as_ref().map(|target| &target.kind) {
                 Some(ResolvedTypeKind::Semantic {
@@ -5033,10 +5030,10 @@ impl SourceModelBuilder<'_> {
                 }) => {
                     return self
                         .node_variant_names(*node)
-                        .iter()
-                        .any(|name| name == GROUPING_VARIANT);
+                        .into_iter()
+                        .find(|name| is_grouping_variant(name));
                 }
-                _ => return false,
+                _ => return None,
             }
         }
     }

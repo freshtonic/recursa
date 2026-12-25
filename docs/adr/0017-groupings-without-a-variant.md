@@ -15,8 +15,12 @@ returns the value between them, and `Pretty` writes the ones that precedence nee
 the LR tables are those of a grammar with the variant.
 
 Formatting therefore removes redundant parentheses, including ones that an author added for clarity.
-We accept that as the first behavior, because it is the simplest rule. The parse already records the
-tokens beside the span of the value, so a later version can keep them without a change to the tree.
+That is the default, because it is the simplest rule. A grammar that must keep them says
+`#[group(LPAREN, this, RPAREN, redundant = keep)]`. The parse records the tokens beside the span of
+the value, so the option changes no tree. Several pairs around one value are still written as one.
+
+The option belongs to the grouping, and not to `PrettyConfig` or the public API of `PrettyContext`,
+because it has no meaning for a grammar without a grouping.
 
 A variant remains the way to model parentheses that have a meaning of their own.
 

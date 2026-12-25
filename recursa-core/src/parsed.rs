@@ -1483,19 +1483,18 @@ impl<'arena> Occurrence<'arena> {
 
     /// Records the tokens of a grouping around this occurrence. The tokens of an outer grouping
     /// replace those of an inner one, because a rendering writes at most one pair.
+    ///
+    /// A value that captured nothing, such as a keyword parsed without spans, gets a node for the
+    /// tokens alone: Pretty must still know that the source grouped it.
     pub(crate) fn grouped(self, arena: &'arena Bump, open: Span, close: Span) -> Self {
-        let Some(node) = self.node else {
-            return self;
-        };
+        let children = self.node.map_or(&[][..], |node| &node.children);
         let children = BumpVec::from_iter_in(
-            node.children
-                .iter()
-                .map(|child| Occurrence { node: child.node }),
+            children.iter().map(|child| Occurrence { node: child.node }),
             arena,
         );
         Occurrence {
             node: Some(arena.alloc(OccurrenceNode {
-                span: node.span,
+                span: self.node.and_then(|node| node.span),
                 children,
                 repetition_separators: BumpVec::from_iter_in(
                     [open, close].map(RepetitionSeparatorOccurrence::from_span),

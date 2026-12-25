@@ -1329,7 +1329,7 @@ impl<'a> Lowering<'a> {
             .name
             .rsplit("::")
             .next()
-            == Some(crate::declaration::GROUPING_VARIANT)
+            .is_some_and(crate::declaration::is_grouping_variant)
     }
 
     /// Counts the value-carrying symbols of a right-hand side.
