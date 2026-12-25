@@ -1377,185 +1377,6 @@ pub(crate) fn capture_override(metas: &[Meta]) -> syn::Result<Option<CaptureMode
     Ok(capture)
 }
 
-#[cfg(test)]
-mod capture_tests {
-    use super::{CaptureMode, GrammarConfigSyntax, capture_override, path_text};
-
-    #[test]
-    fn framing_requires_a_complete_island_variant_payload_transition() {
-        let syntax: GrammarConfigSyntax = syn::parse_str(
-            r#"module = crate, framing(
-                island = Entry,
-                boundary = SEMI,
-                line = [MetaLine],
-                delimited = [RawBlock],
-                payload(after = Entry::CopyFromStdin, terminator = "\\.")
-            )"#,
-        )
-        .expect("complete-variant framing declaration parses");
-        let framing = syntax.framing.expect("framing retained");
-        assert_eq!(path_text(&framing.island), "Entry");
-        assert_eq!(framing.boundary, "SEMI");
-        assert_eq!(framing.line, ["MetaLine"]);
-        assert_eq!(framing.delimited, ["RawBlock"]);
-        let payload = framing.payload.expect("payload retained");
-        assert_eq!(path_text(&payload.after), "Entry::CopyFromStdin");
-        assert_eq!(payload.terminator.value(), "\\.");
-
-        let token_trigger = syn::parse_str::<GrammarConfigSyntax>(
-            r#"module = crate, framing(
-                island = Entry,
-                boundary = SEMI,
-                payload(trigger = COPY, terminator = "\\.")
-            )"#,
-        )
-        .unwrap_err();
-        assert_eq!(
-            token_trigger.to_string(),
-            "unsupported payload setting `trigger`"
-        );
-    }
-
-    #[test]
-    fn grammar_span_modes_are_typed_and_the_compatibility_default_is_optional() {
-        for (authored, expected) in [
-            ("off", CaptureMode::Off),
-            ("optional", CaptureMode::Optional),
-            ("mandatory", CaptureMode::Mandatory),
-        ] {
-            let syntax: GrammarConfigSyntax =
-                syn::parse_str(&format!("module = crate, spans = {authored}"))
-                    .expect("supported span mode parses");
-            assert_eq!(syntax.spans, expected);
-        }
-        let syntax: GrammarConfigSyntax =
-            syn::parse_str("module = crate").expect("default grammar configuration parses");
-        assert_eq!(syntax.spans, CaptureMode::Optional);
-    }
-
-    #[test]
-    fn invalid_span_configuration_messages_are_pinned() {
-        let error =
-            syn::parse_str::<GrammarConfigSyntax>("module = crate, spans = sometimes").unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "span capture must be `off`, `optional`, or `mandatory`"
-        );
-
-        let malformed: Vec<syn::Meta> = vec![syn::parse_quote!(spanned)];
-        assert_eq!(
-            capture_override(&malformed).unwrap_err().to_string(),
-            "`spanned` requires one of `off`, `optional`, or `mandatory`"
-        );
-
-        let duplicate: Vec<syn::Meta> = vec![
-            syn::parse_quote!(spanned(off)),
-            syn::parse_quote!(spanned(optional)),
-        ];
-        assert_eq!(
-            capture_override(&duplicate).unwrap_err().to_string(),
-            "duplicate `spanned` attribute"
-        );
-    }
-
-    #[test]
-    fn diagrams_are_an_explicit_non_default_generation_request() {
-        let core: GrammarConfigSyntax =
-            syn::parse_str("module = crate").expect("core grammar configuration parses");
-        assert!(!core.diagrams);
-
-        let diagrams: GrammarConfigSyntax = syn::parse_str("module = crate, diagrams")
-            .expect("diagram grammar configuration parses");
-        assert!(diagrams.diagrams);
-
-        let duplicate = syn::parse_str::<GrammarConfigSyntax>("module = crate, diagrams, diagrams")
-            .unwrap_err();
-        assert_eq!(duplicate.to_string(), "duplicate diagrams setting");
-    }
-
-    #[test]
-    fn pretty_defaults_are_typed_and_caller_configuration_is_retained() {
-        let defaults: GrammarConfigSyntax =
-            syn::parse_str("module = crate").expect("default configuration parses");
-        assert_eq!(defaults.pretty.max_width, 88);
-        assert_eq!(defaults.pretty.indent, 2);
-
-        let configured: GrammarConfigSyntax =
-            syn::parse_str("module = crate, pretty(max_width = 44, indent = 4)")
-                .expect("Pretty configuration parses");
-        assert_eq!(configured.pretty.max_width, 44);
-        assert_eq!(configured.pretty.indent, 4);
-        assert!(!configured.pretty.hinted_breaks);
-        let hinted: GrammarConfigSyntax = syn::parse_str("module = crate, pretty(breaks = hinted)")
-            .expect("hinted Pretty breaks parse");
-        assert!(hinted.pretty.hinted_breaks);
-        assert_eq!(hinted.pretty.max_width, 88);
-    }
-
-    #[test]
-    fn duplicate_or_unknown_pretty_settings_are_rejected() {
-        let duplicate = syn::parse_str::<GrammarConfigSyntax>(
-            "module = crate, pretty(max_width = 44, max_width = 88)",
-        )
-        .unwrap_err();
-        assert_eq!(duplicate.to_string(), "duplicate max_width Pretty setting");
-
-        let unknown =
-            syn::parse_str::<GrammarConfigSyntax>("module = crate, pretty(tab_width = 4)")
-                .unwrap_err();
-        assert_eq!(
-            unknown.to_string(),
-            "unsupported Pretty setting `tab_width`"
-        );
-    }
-
-    #[test]
-    fn the_removed_flat_flag_is_refused_with_a_pointer_to_the_arena_ast() {
-        let error = syn::parse_str::<GrammarConfigSyntax>("module = crate, flat")
-            .expect_err("the flat flag is gone");
-        assert!(
-            error.to_string().contains("the Flat AST was removed"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn unknown_grammar_settings_are_reported_at_the_key_before_parsing_a_value() {
-        for setting in ["packed", "packed = true", "packed(option)"] {
-            let source = format!("module = crate, {setting},");
-            let error = syn::parse_str::<GrammarConfigSyntax>(&source).unwrap_err();
-            assert_eq!(error.to_string(), "unsupported grammar setting `packed`");
-            let range = super::span_range(error.span());
-            assert_eq!(&source[range.start as usize..range.end as usize], "packed");
-        }
-    }
-
-    #[test]
-    fn removed_predictive_parser_settings_have_targeted_migration_errors() {
-        for (source, message) in [
-            (
-                "module = crate, parser_style = recursive_descent",
-                "parser selection has been removed; Recursa generates one LR parser",
-            ),
-            (
-                "module = crate, parsers(rd = recursive_descent)",
-                "named parsers have been removed; Recursa generates one LR parser",
-            ),
-            (
-                "module = crate, max_lookahead = 3",
-                "max_lookahead has been removed; LR parsing does not use predictive lookahead depth",
-            ),
-        ] {
-            assert_eq!(
-                syn::parse_str::<GrammarConfigSyntax>(source)
-                    .unwrap_err()
-                    .to_string(),
-                message,
-            );
-        }
-    }
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 /// Carries the invalid keyword matching syntax parsed from authored Rust syntax before semantic resolution.
 pub(crate) struct InvalidKeywordMatchingSyntax {
@@ -2089,4 +1910,183 @@ fn cfg_lookup_error(failure: CfgLookupFailure, span: Span, name: &str) -> Config
 pub(crate) fn span_range(span: Span) -> Range<u32> {
     let range = span.byte_range();
     range.start.try_into().unwrap_or(u32::MAX)..range.end.try_into().unwrap_or(u32::MAX)
+}
+
+#[cfg(test)]
+mod capture_tests {
+    use super::{CaptureMode, GrammarConfigSyntax, capture_override, path_text};
+
+    #[test]
+    fn framing_requires_a_complete_island_variant_payload_transition() {
+        let syntax: GrammarConfigSyntax = syn::parse_str(
+            r#"module = crate, framing(
+                island = Entry,
+                boundary = SEMI,
+                line = [MetaLine],
+                delimited = [RawBlock],
+                payload(after = Entry::CopyFromStdin, terminator = "\\.")
+            )"#,
+        )
+        .expect("complete-variant framing declaration parses");
+        let framing = syntax.framing.expect("framing retained");
+        assert_eq!(path_text(&framing.island), "Entry");
+        assert_eq!(framing.boundary, "SEMI");
+        assert_eq!(framing.line, ["MetaLine"]);
+        assert_eq!(framing.delimited, ["RawBlock"]);
+        let payload = framing.payload.expect("payload retained");
+        assert_eq!(path_text(&payload.after), "Entry::CopyFromStdin");
+        assert_eq!(payload.terminator.value(), "\\.");
+
+        let token_trigger = syn::parse_str::<GrammarConfigSyntax>(
+            r#"module = crate, framing(
+                island = Entry,
+                boundary = SEMI,
+                payload(trigger = COPY, terminator = "\\.")
+            )"#,
+        )
+        .unwrap_err();
+        assert_eq!(
+            token_trigger.to_string(),
+            "unsupported payload setting `trigger`"
+        );
+    }
+
+    #[test]
+    fn grammar_span_modes_are_typed_and_the_compatibility_default_is_optional() {
+        for (authored, expected) in [
+            ("off", CaptureMode::Off),
+            ("optional", CaptureMode::Optional),
+            ("mandatory", CaptureMode::Mandatory),
+        ] {
+            let syntax: GrammarConfigSyntax =
+                syn::parse_str(&format!("module = crate, spans = {authored}"))
+                    .expect("supported span mode parses");
+            assert_eq!(syntax.spans, expected);
+        }
+        let syntax: GrammarConfigSyntax =
+            syn::parse_str("module = crate").expect("default grammar configuration parses");
+        assert_eq!(syntax.spans, CaptureMode::Optional);
+    }
+
+    #[test]
+    fn invalid_span_configuration_messages_are_pinned() {
+        let error =
+            syn::parse_str::<GrammarConfigSyntax>("module = crate, spans = sometimes").unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "span capture must be `off`, `optional`, or `mandatory`"
+        );
+
+        let malformed: Vec<syn::Meta> = vec![syn::parse_quote!(spanned)];
+        assert_eq!(
+            capture_override(&malformed).unwrap_err().to_string(),
+            "`spanned` requires one of `off`, `optional`, or `mandatory`"
+        );
+
+        let duplicate: Vec<syn::Meta> = vec![
+            syn::parse_quote!(spanned(off)),
+            syn::parse_quote!(spanned(optional)),
+        ];
+        assert_eq!(
+            capture_override(&duplicate).unwrap_err().to_string(),
+            "duplicate `spanned` attribute"
+        );
+    }
+
+    #[test]
+    fn diagrams_are_an_explicit_non_default_generation_request() {
+        let core: GrammarConfigSyntax =
+            syn::parse_str("module = crate").expect("core grammar configuration parses");
+        assert!(!core.diagrams);
+
+        let diagrams: GrammarConfigSyntax = syn::parse_str("module = crate, diagrams")
+            .expect("diagram grammar configuration parses");
+        assert!(diagrams.diagrams);
+
+        let duplicate = syn::parse_str::<GrammarConfigSyntax>("module = crate, diagrams, diagrams")
+            .unwrap_err();
+        assert_eq!(duplicate.to_string(), "duplicate diagrams setting");
+    }
+
+    #[test]
+    fn pretty_defaults_are_typed_and_caller_configuration_is_retained() {
+        let defaults: GrammarConfigSyntax =
+            syn::parse_str("module = crate").expect("default configuration parses");
+        assert_eq!(defaults.pretty.max_width, 88);
+        assert_eq!(defaults.pretty.indent, 2);
+
+        let configured: GrammarConfigSyntax =
+            syn::parse_str("module = crate, pretty(max_width = 44, indent = 4)")
+                .expect("Pretty configuration parses");
+        assert_eq!(configured.pretty.max_width, 44);
+        assert_eq!(configured.pretty.indent, 4);
+        assert!(!configured.pretty.hinted_breaks);
+        let hinted: GrammarConfigSyntax = syn::parse_str("module = crate, pretty(breaks = hinted)")
+            .expect("hinted Pretty breaks parse");
+        assert!(hinted.pretty.hinted_breaks);
+        assert_eq!(hinted.pretty.max_width, 88);
+    }
+
+    #[test]
+    fn duplicate_or_unknown_pretty_settings_are_rejected() {
+        let duplicate = syn::parse_str::<GrammarConfigSyntax>(
+            "module = crate, pretty(max_width = 44, max_width = 88)",
+        )
+        .unwrap_err();
+        assert_eq!(duplicate.to_string(), "duplicate max_width Pretty setting");
+
+        let unknown =
+            syn::parse_str::<GrammarConfigSyntax>("module = crate, pretty(tab_width = 4)")
+                .unwrap_err();
+        assert_eq!(
+            unknown.to_string(),
+            "unsupported Pretty setting `tab_width`"
+        );
+    }
+
+    #[test]
+    fn the_removed_flat_flag_is_refused_with_a_pointer_to_the_arena_ast() {
+        let error = syn::parse_str::<GrammarConfigSyntax>("module = crate, flat")
+            .expect_err("the flat flag is gone");
+        assert!(
+            error.to_string().contains("the Flat AST was removed"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn unknown_grammar_settings_are_reported_at_the_key_before_parsing_a_value() {
+        for setting in ["packed", "packed = true", "packed(option)"] {
+            let source = format!("module = crate, {setting},");
+            let error = syn::parse_str::<GrammarConfigSyntax>(&source).unwrap_err();
+            assert_eq!(error.to_string(), "unsupported grammar setting `packed`");
+            let range = super::span_range(error.span());
+            assert_eq!(&source[range.start as usize..range.end as usize], "packed");
+        }
+    }
+
+    #[test]
+    fn removed_predictive_parser_settings_have_targeted_migration_errors() {
+        for (source, message) in [
+            (
+                "module = crate, parser_style = recursive_descent",
+                "parser selection has been removed; Recursa generates one LR parser",
+            ),
+            (
+                "module = crate, parsers(rd = recursive_descent)",
+                "named parsers have been removed; Recursa generates one LR parser",
+            ),
+            (
+                "module = crate, max_lookahead = 3",
+                "max_lookahead has been removed; LR parsing does not use predictive lookahead depth",
+            ),
+        ] {
+            assert_eq!(
+                syn::parse_str::<GrammarConfigSyntax>(source)
+                    .unwrap_err()
+                    .to_string(),
+                message,
+            );
+        }
+    }
 }
