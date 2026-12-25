@@ -2,7 +2,7 @@
 
 [Introduction](index.md)
 
-- [What makes Recursa unique](why.md)
+- [Key features](why.md)
 - [Getting started](getting-started.md)
 
 # Guide

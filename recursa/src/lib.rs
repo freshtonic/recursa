@@ -28,22 +28,24 @@
 //!
 #![doc = include_str!("../assets/railroad-expr.svg")]
 //!
-//! # What makes Recursa unique
+//! # Key features
 //!
 //! With most parser generators, you write a grammar first and then write code that turns the parse
 //! result into the tree you want. With Recursa, you write the tree first, and its types are the
 //! grammar.
 //!
-//! - **Punctuation stays out of your tree.** Delimiters, separators and keywords are attributes on
-//!   your types. They don't become fields.
-//! - **The types say what is allowed.** `Option<one_or_many!(Value)>` is either absent or has at
-//!   least one value, which [`Vec1`] guarantees.
-//! - **It draws your grammar.** With the `diagrams` feature, `cargo doc` adds a railroad diagram to
-//!   the page of each node.
-//! - **Ambiguity is a build error.** The parser is LALR(1), and a conflict in the grammar stops
-//!   generation.
-//! - **You get more than a parser.** The same types can have a [`Visitor`], a [`Pretty`] printer that
-//!   keeps comments, Serde support, random sample documents and a local Explorer.
+//! - **AST-first.** You start with the syntax tree that you want, and its types are the grammar.
+//! - **Optional railroad diagrams in Rustdoc.** With the `diagrams` feature, `cargo doc` adds a
+//!   diagram of the syntax to the page of every node.
+//! - **Optional [`Visitor`] and [`VisitorMut`].** Find or change every node of a type, at any
+//!   depth, without writing the code that walks the tree.
+//! - **Optional `Arbitrary`.** Generate random trees to use in fuzz tests and property tests.
+//! - **Optional pretty-printing.** Print any tree as source text, or format existing source and
+//!   keep its comments.
+//! - **Opt-in arena allocation.** One grammar setting stores the lists and boxes of a tree together
+//!   in an arena, and your declarations stay the same.
+//! - **Sophisticated keyword classification.** Group keywords into categories and named sets, then
+//!   choose which sets can also be used as names in each part of the grammar.
 //!
 //! # Getting started
 //!
