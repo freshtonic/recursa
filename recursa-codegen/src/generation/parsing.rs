@@ -102,7 +102,13 @@ impl VariantParsePlan {
     /// Reports whether this is the grouping of its enum, `#[group(OPEN, this, CLOSE)]`: a rule of
     /// the grammar with no variant in the generated enum, so no generated pattern names it.
     pub(super) fn is_grouping(&self) -> bool {
-        self.ident == crate::declaration::GROUPING_VARIANT
+        crate::declaration::is_grouping_variant(&self.ident.to_string())
+    }
+
+    /// Reports whether this is a grouping that Pretty writes again wherever the source had it:
+    /// `#[group(OPEN, this, CLOSE, redundant = keep)]`.
+    pub(super) fn is_kept_grouping(&self) -> bool {
+        self.ident == crate::declaration::KEPT_GROUPING_VARIANT
     }
 }
 

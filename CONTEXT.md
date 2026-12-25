@@ -440,6 +440,8 @@ _Avoid_: Pseudo-token, UMINUS token
 The declaration `#[group(OPEN, this, CLOSE)]` that lets a value of an enum Node stand between two
 fixed tokens. It is a rule of the grammar and no variant of the enum: the parser returns the value
 between the tokens, and only provenance records them. It proves the grouping atom of its Node.
+Pretty drops a grouping that precedence does not need, unless the declaration says
+`redundant = keep`.
 _Avoid_: Implicit parentheses, paren variant
 
 **Grouping atom**:

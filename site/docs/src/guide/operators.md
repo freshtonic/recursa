@@ -13,7 +13,7 @@ both sides:
 
 `#[group(LPAREN, this, RPAREN)]` accepts parentheses around any `Expr`. They aren't in the tree:
 `(40 + 2) * 10` is a `Multiply` that holds an `Add`. The pretty-printer adds parentheses where the
-tree needs them. See [Parentheses](../reference/precedence.md#parentheses).
+tree needs them, and it can also keep the others from the source. See [Parentheses](../reference/precedence.md#parentheses).
 
 ## Declare precedence
 

@@ -503,7 +503,7 @@ recursa::ast_node! {
     );
 
     let package = scaffold(FIXTURE, Some(&grammar));
-    fs::write(package.path().join("src/main.rs"), main).expect("write the program");
+    fs::write(package.path().join("src/main.rs"), &main).expect("write the program");
     let output = run_fixture(&package);
     assert_success(&output);
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -522,7 +522,101 @@ recursa::ast_node! {
     ] {
         assert!(stdout.contains(expected), "{expected}\n{stdout}");
     }
+
+    // The same grammar, which now keeps the redundant parentheses of the source.
+    let grammar = replaced(
+        &grammar,
+        "#[group(LPAREN, this, RPAREN)]",
+        "#[group(LPAREN, this, RPAREN, redundant = keep)]",
+    );
+    let main = replaced(&main, "dropped {source}", "kept {source}");
+    let main = replaced(
+        &main,
+        "    println!(\"expressions-ok\");",
+        "    keeps_every_pair();\n    println!(\"expressions-ok\");",
+    ) + KEEPS_EVERY_PAIR;
+    fs::write(package.path().join("src/grammar.rs"), grammar).expect("write the grammar");
+    fs::write(package.path().join("src/main.rs"), main).expect("write the program");
+    let output = run_fixture(&package);
+    assert_success(&output);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    for expected in [
+        // A tree without a source still gets only the parentheses that it needs.
+        "repair \"a between (b and c) and d\"\n",
+        "arbitrary round trip ok\n",
+        "followed round trip ok\n",
+        "strict using (a) false\n",
+        "kept ((a)) => (a)\n",
+        "kept (a * b) + c => (a * b) + c\n",
+        "kept (a + b) * c => (a + b) * c\n",
+        "kept a between ((b and c)) and d => a between (b and c) and d\n",
+        "every pair kept\n",
+        "expressions-ok\n",
+    ] {
+        assert!(stdout.contains(expected), "{expected}\n{stdout}");
+    }
 }
+
+/// Writes sampled values with parentheses around every operand that has operands, and around
+/// some of the others, and checks that a formatted parse holds exactly the same tokens.
+const KEEPS_EVERY_PAIR: &str = r#"
+fn written(expression: &grammar::Expr<'_>, pairs: &mut u64) -> String {
+    use grammar::Expr;
+    let mut operand = |operand: &Expr<'_>| {
+        let atom = matches!(operand, Expr::Integer(_) | Expr::Name(_) | Expr::Null);
+        let text = written(operand, pairs);
+        *pairs = pairs.rotate_left(1);
+        if atom && *pairs & 1 == 0 { text } else { format!("({text})") }
+    };
+    match expression {
+        Expr::Integer(_) | Expr::Name(_) | Expr::Null => shape(expression),
+        Expr::Negate(value) => format!("- {}", operand(value)),
+        Expr::Factorial(value) => format!("{} !", operand(value)),
+        Expr::Power(left, right) => format!("{} ^ {}", operand(left), operand(right)),
+        Expr::Multiply(left, right) => format!("{} * {}", operand(left), operand(right)),
+        Expr::Add(left, right) => format!("{} + {}", operand(left), operand(right)),
+        Expr::Subtract(left, right) => format!("{} - {}", operand(left), operand(right)),
+        Expr::And(left, right) => format!("{} and {}", operand(left), operand(right)),
+        Expr::Equals(left, right) => format!("{} = {}", operand(left), operand(right)),
+        Expr::Like(left, right) => format!("{} like {}", operand(left), operand(right)),
+        Expr::LikeEscape(left, right, escape) => format!(
+            "{} like {} escape {}", operand(left), operand(right), escape.text.text()
+        ),
+        Expr::Between(low, middle, high) => format!(
+            "{} between {} and {}", operand(low), operand(middle), operand(high)
+        ),
+        // The other operators have spellings of their own; their first operand is enough here.
+        Expr::Abs(value) | Expr::Center(value) | Expr::Quant(value, _) => operand(value),
+    }
+}
+
+fn keeps_every_pair() {
+    let mut checked = 0;
+    for seed in 0..2_000_u64 {
+        let bytes = entropy(seed);
+        let mut input = recursa::__private::arbitrary::Unstructured::new(&bytes);
+        let Ok(sampled) = <grammar::Expr<'static> as Arbitrary>::arbitrary(&mut input) else {
+            continue;
+        };
+        let source = written(&sampled, &mut seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        // A pair directly inside another is written once, so the source has none.
+        if source.contains("((") {
+            continue;
+        }
+        let lexed = grammar::lex(&source);
+        let mut input = lexed.input();
+        let parsed = grammar::Expr::parse(&mut input)
+            .unwrap_or_else(|error| panic!("{source:?} parses: {error}"));
+        assert!(input.is_eof(), "{source:?} is fully consumed");
+        let printed = parsed.render_with(PrettyConfig::default());
+        let tokens = |text: &str| text.split_whitespace().collect::<String>();
+        assert_eq!(tokens(&printed), tokens(&source));
+        checked += source.contains('(') as usize;
+    }
+    assert!(checked > 100, "the sampler yields values: {checked}");
+    println!("every pair kept");
+}
+"#;
 
 /// Selects the generated parser's tagged fixture lines and terminates each with a newline so
 /// the assertions can match whole lines.

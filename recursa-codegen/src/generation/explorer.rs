@@ -425,7 +425,10 @@ pub(super) fn authoritative_explorer_plan(
             // The grouping of an enum has no variant that a parsed value could show.
             if let ExplorerNodeBodyPlan::Enum(variants) = &mut node.body {
                 variants.retain(|variant| {
-                    variant.name.as_deref() != Some(crate::declaration::GROUPING_VARIANT)
+                    !variant
+                        .name
+                        .as_deref()
+                        .is_some_and(crate::declaration::is_grouping_variant)
                 });
             }
             Ok(node)

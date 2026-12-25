@@ -28,6 +28,16 @@ use crate::source_syntax::{
 /// matches one. It is always the last variant, so it moves no index of an authored variant.
 pub(crate) const GROUPING_VARIANT: &str = "__RecursaGroup";
 
+/// Name of the [`GROUPING_VARIANT`] of an enum whose grouping says `redundant = keep`: Pretty
+/// writes every grouping of the source again, and not only the ones that precedence needs. The
+/// name carries the option through analysis, so two enums that differ in it stay different.
+pub(crate) const KEPT_GROUPING_VARIANT: &str = "__RecursaKeptGroup";
+
+/// Reports whether a variant name is the one that analysis gives to a grouping.
+pub(crate) fn is_grouping_variant(name: &str) -> bool {
+    name == GROUPING_VARIANT || name == KEPT_GROUPING_VARIANT
+}
+
 /// Metadata retained when one declaration item replaces its enclosing macro invocation.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct DeclarationOrigin {
@@ -494,13 +504,17 @@ fn add_grouping_variant(item: &mut Item) -> syn::Result<()> {
              two fixed tokens without a variant for them",
         ));
     };
-    let GroupArguments { open, close } = group.parse_args().map_err(|error| {
-        syn::Error::new(
-            error.span(),
-            "#[group(OPEN, this, CLOSE)] names one fixed token on each side of `this`",
-        )
-    })?;
-    let name = syn::Ident::new(GROUPING_VARIANT, group.span());
+    let GroupArguments {
+        open,
+        close,
+        keep_redundant,
+    } = group.parse_args()?;
+    let name = if keep_redundant {
+        KEPT_GROUPING_VARIANT
+    } else {
+        GROUPING_VARIANT
+    };
+    let name = syn::Ident::new(name, group.span());
     item.variants.push(syn::parse_quote_spanned!(group.span()=>
         #[omit(Arbitrary)]
         #name(#[tok(#open, this, #close)] boxed!(Self))
@@ -514,33 +528,71 @@ fn remove_grouping_variant(item: &mut Item) {
         && item
             .variants
             .last()
-            .is_some_and(|variant| variant.ident == GROUPING_VARIANT)
+            .is_some_and(|variant| is_grouping_variant(&variant.ident.to_string()))
     {
         item.variants.pop();
         item.variants.pop_punct();
     }
 }
 
-/// The arguments of `#[group(OPEN, this, CLOSE)]`.
+/// The arguments of `#[group(OPEN, this, CLOSE)]`, with the option `redundant` after them.
 struct GroupArguments {
     /// The fixed token before the value.
     open: syn::Ident,
     /// The fixed token after the value.
     close: syn::Ident,
+    /// Whether the author wrote `redundant = keep`. The default is `redundant = drop`.
+    keep_redundant: bool,
 }
 
 impl syn::parse::Parse for GroupArguments {
     fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
-        let open = input.parse()?;
-        input.parse::<syn::Token![,]>()?;
-        let this: syn::Ident = input.parse()?;
-        if this != "this" {
-            return Err(syn::Error::new(this.span(), "expected `this`"));
-        }
-        input.parse::<syn::Token![,]>()?;
-        let close = input.parse()?;
-        input.parse::<Option<syn::Token![,]>>()?;
-        Ok(Self { open, close })
+        let tokens = |input: syn::parse::ParseStream<'_>| {
+            let open = input.parse()?;
+            input.parse::<syn::Token![,]>()?;
+            let this: syn::Ident = input.parse()?;
+            if this != "this" {
+                return Err(syn::Error::new(this.span(), "expected `this`"));
+            }
+            input.parse::<syn::Token![,]>()?;
+            Ok((open, input.parse()?))
+        };
+        let (open, close) = tokens(input).map_err(|error: syn::Error| {
+            syn::Error::new(
+                error.span(),
+                "#[group(OPEN, this, CLOSE)] names one fixed token on each side of `this`",
+            )
+        })?;
+        let option = |input: syn::parse::ParseStream<'_>| {
+            if input.is_empty() {
+                return Ok(false);
+            }
+            input.parse::<syn::Token![,]>()?;
+            if input.is_empty() {
+                return Ok(false);
+            }
+            let name: syn::Ident = input.parse()?;
+            input.parse::<syn::Token![=]>()?;
+            let value: syn::Ident = input.parse()?;
+            input.parse::<Option<syn::Token![,]>>()?;
+            match (name.to_string().as_str(), value.to_string().as_str()) {
+                ("redundant", "keep") if input.is_empty() => Ok(true),
+                ("redundant", "drop") if input.is_empty() => Ok(false),
+                _ => Err(syn::Error::new(name.span(), "unknown option")),
+            }
+        };
+        let keep_redundant = option(input).map_err(|error| {
+            syn::Error::new(
+                error.span(),
+                "the option of #[group(OPEN, this, CLOSE, ...)] is `redundant = keep` or \
+                 `redundant = drop`",
+            )
+        })?;
+        Ok(Self {
+            open,
+            close,
+            keep_redundant,
+        })
     }
 }
 
@@ -1074,6 +1126,23 @@ mod tests {
         };
         assert_eq!(analyzed.variants.len(), 2);
         assert_eq!(analyzed.variants[1].ident, super::GROUPING_VARIANT);
+        for (option, name) in [
+            ("redundant = drop", super::GROUPING_VARIANT),
+            ("redundant = keep", super::KEPT_GROUPING_VARIANT),
+            ("redundant = keep,", super::KEPT_GROUPING_VARIANT),
+        ] {
+            let expansion = expand(&format!(
+                "recursa::ast_node! {{ #[group(OPEN, this, CLOSE, {option})] enum A {{ B }} }}"
+            ));
+            assert!(expansion.errors.is_empty(), "{option}");
+            let syn::Item::Enum(analyzed) = &expansion.items[0] else {
+                panic!("an enum stays an enum");
+            };
+            assert_eq!(analyzed.variants[1].ident, name, "{option}");
+            let emitted = &expansion.origins[0].1.concrete_item;
+            let emitted = emitted.to_token_stream().to_string();
+            assert!(!emitted.contains(name), "{emitted}");
+        }
         let emitted = expansion.origins[0]
             .1
             .concrete_item
@@ -1088,6 +1157,18 @@ mod tests {
             (
                 "#[group(OPEN, CLOSE)] enum A { B }",
                 "on each side of `this`",
+            ),
+            (
+                "#[group(OPEN, this, CLOSE, redundant = maybe)] enum A { B }",
+                "`redundant = keep`",
+            ),
+            (
+                "#[group(OPEN, this, CLOSE, redundant = keep, redundant = drop)] enum A { B }",
+                "`redundant = keep`",
+            ),
+            (
+                "#[group(OPEN, this, CLOSE, keep)] enum A { B }",
+                "`redundant = keep`",
             ),
             (
                 "#[group(A, this, B)] #[group(C, this, D)] enum A { B }",

@@ -167,6 +167,12 @@ tokens, so the span of an enclosing occurrence includes them and the span of the
 Pretty writes a pair only where the rules below need it. When the source had one there, the pair
 keeps its source, so the comments inside it stay inside.
 
+`#[group(OPEN, this, CLOSE, redundant = keep)]` also writes a pair around each value that the parse
+recorded one on. Several pairs around one value become one. The option changes only the generated
+Pretty code: the reserved name of the variant carries it, and the language, the tables and the tree
+stay the same. A value that no source grouped, such as one built in code, gets only the pairs that
+it needs. The default is `redundant = drop`.
+
 ### Attachment units inline
 
 A semantic field with attached fixed tokens and cardinality one
