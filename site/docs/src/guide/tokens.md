@@ -1,18 +1,10 @@
 # Fixed tokens
 
-The guide uses one example throughout: a small language that controls lights and makes
-announcements.
-
-```text
-{{#include ../../../../examples/lighting/evening.lights}}
-```
-
-The complete grammar is in the
-[lighting example](https://github.com/freshtonic/recursa/tree/main/examples/lighting).
+A fixed token always has the same text, such as a keyword or a comma.
 
 ## Declare keywords and punctuation
 
-A fixed token always has the same text. Declare each one in the `tokens!` macro:
+Declare each fixed token in the `tokens!` macro:
 
 ```rust,ignore
 recursa::tokens! {

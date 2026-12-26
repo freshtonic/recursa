@@ -6,11 +6,13 @@ Every node type has these methods:
 
 | Method | Result |
 |---|---|
-| `parse` | A `Parsed<T>`. It has source positions if the `spans` feature is on |
-| `parse_spanned` | A `Parsed<T>` with source positions |
+| `parse`, `parse_spanned` | A `Parsed<T>` with source positions, if the `spans` feature is on |
 | `parse_without_spans` | A `Parsed<T>` without source positions |
 
-To generate them for only some types, use
+Turn on the [`spans` feature](../reference/features.md) for both crates if you need positions. The
+[`spans` setting](../reference/grammar-settings.md#spans) can turn them off again for one grammar.
+
+To generate these methods for only some types, use
 [`entry_points`](../reference/grammar-settings.md#entry_points).
 
 ## Keep the positions, or take the tree

@@ -10,6 +10,7 @@ unless the page says otherwise.
 - [Allow comments](comments.md)
 - [Set operator precedence](precedence.md)
 - [Accept an optional word](optional-words.md)
+- [Use a keyword as a name](keyword-names.md)
 
 **Errors**
 
@@ -25,6 +26,7 @@ unless the page says otherwise.
 
 - [Find every node of one type](find-nodes.md)
 - [Change a tree](change-a-tree.md)
+- [Store a tree in an arena](arena.md)
 
 **Developing a grammar**
 

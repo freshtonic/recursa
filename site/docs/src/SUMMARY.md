@@ -7,12 +7,14 @@
 
 # Guide
 
+- [Guide overview](guide/index.md)
 - [Fixed tokens](guide/tokens.md)
 - [Tokens with text](guide/content-tokens.md)
 - [Whitespace and comments](guide/whitespace.md)
 - [Nodes](guide/nodes.md)
 - [Lists, options and boxes](guide/lists.md)
 - [Operators](guide/operators.md)
+- [Design a precise AST](guide/precise-asts.md)
 - [Parsed values](guide/parsed-values.md)
 - [Generated traits](guide/traits.md)
 - [Visitors](guide/visitors.md)
@@ -25,12 +27,14 @@
   - [Allow comments](how-to/comments.md)
   - [Set operator precedence](how-to/precedence.md)
   - [Accept an optional word](how-to/optional-words.md)
+  - [Use a keyword as a name](how-to/keyword-names.md)
   - [Refuse a bad combination](how-to/refuse-combinations.md)
   - [Write good error messages](how-to/error-messages.md)
   - [Format source and keep comments](how-to/format-source.md)
   - [Control line breaks](how-to/line-breaks.md)
   - [Find every node of one type](how-to/find-nodes.md)
   - [Change a tree](how-to/change-a-tree.md)
+  - [Store a tree in an arena](how-to/arena.md)
   - [Test with random input](how-to/random-input.md)
   - [Draw railroad diagrams](how-to/diagrams.md)
   - [Fix a grammar conflict](how-to/conflicts.md)
@@ -39,7 +43,7 @@
 
 # Reference
 
-- [Overview](reference/index.md)
+- [Reference overview](reference/index.md)
 - [Grammar settings](reference/grammar-settings.md)
 - [The tokens! macro](reference/tokens.md)
 - [Matchers](reference/matchers.md)
@@ -61,7 +65,7 @@
 
 # How it works
 
-- [Overview](how-it-works/index.md)
+- [How Recursa works](how-it-works/index.md)
 - [The lexer](how-it-works/lexer.md)
 - [The parser](how-it-works/parser.md)
 - [The tree](how-it-works/tree.md)
@@ -72,3 +76,5 @@
 
 - [Who uses Recursa](projects.md)
 - [Changelog](changelog.md)
+  - [Changes to recursa](changelog/recursa.md)
+  - [Changes to recursa-codegen](changelog/recursa-codegen.md)

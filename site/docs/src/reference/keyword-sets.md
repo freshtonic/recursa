@@ -2,6 +2,7 @@
 
 In some languages, a keyword can also be used as a name. SQL is an example: many of its
 keywords are valid column names. Recursa handles this with sets of keywords.
+[Use a keyword as a name](../how-to/keyword-names.md) shows a small complete example.
 
 ```rust,ignore
 recursa::tokens! {

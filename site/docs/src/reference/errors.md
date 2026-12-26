@@ -28,8 +28,10 @@ are the ones you are most likely to see:
 | `RCA3153` | `#[sep]` uses the name of a [lookahead filter](conflicts.md#lookahead-filters) |
 | `RCA3154` | One variant or text is classified twice |
 | `RCA3155` | A rule about text has no matching `#[classify]` |
+| `RCA3211` | The pretty-printer may need to add a space or a line break where the grammar [doesn't skip them](../guide/printing.md#before-you-start) |
+| `RCA9105` | If the message says that `Pretty` can't repair precedence, an enum with operators has no [parentheses](precedence.md#parentheses). Add `#[group(…)]` to it |
 
-Codes from `RCA9000` up are errors in Recursa itself. Please
+Apart from that case, codes from `RCA9000` up are errors in Recursa itself. Please
 [report them](https://github.com/freshtonic/recursa/issues).
 
 ## Lexer errors

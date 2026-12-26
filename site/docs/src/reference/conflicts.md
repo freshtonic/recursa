@@ -1,7 +1,8 @@
 # Conflicts and lookahead
 
 Recursa's parser decides what to do by looking at one token ahead. A conflict is a point
-where one token isn't enough to decide. It is always a build error, and never a warning.
+where one token isn't enough to decide. It is a build error, and never a warning. The only
+exception is [a harmless case](#the-one-case-that-is-settled-for-you) at the end of the input.
 
 | Code | Kind | What it means |
 |---|---|---|

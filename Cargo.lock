@@ -336,6 +336,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "recursa-example-arena"
+version = "0.0.0"
+dependencies = [
+ "recursa",
+ "recursa-codegen",
+]
+
+[[package]]
 name = "recursa-example-expressions"
 version = "0.0.0"
 dependencies = [
@@ -345,6 +353,14 @@ dependencies = [
 
 [[package]]
 name = "recursa-example-json"
+version = "0.0.0"
+dependencies = [
+ "recursa",
+ "recursa-codegen",
+]
+
+[[package]]
+name = "recursa-example-keyword-names"
 version = "0.0.0"
 dependencies = [
  "recursa",

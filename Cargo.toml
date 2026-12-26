@@ -5,6 +5,8 @@ members = [
     "examples/expressions",
     "examples/agenda",
     "examples/lighting",
+    "examples/keyword-names",
+    "examples/arena",
     "recursa",
     "recursa-core",
     "recursa-codegen",

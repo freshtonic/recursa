@@ -4,7 +4,7 @@ No feature is on by default.
 
 | Feature | `recursa` | `recursa-codegen` | What it adds |
 |---|---|---|---|
-| `spans` | Yes | Yes | Source positions from an ordinary `parse` |
+| `spans` | Yes | Yes | [Source positions](grammar-settings.md#spans) in parsed values |
 | `diagrams` | Yes | Yes | [Railroad diagrams](../how-to/diagrams.md) in `cargo doc` |
 | `explorer` | Yes | Yes | The [local Explorer](explorer.md) and [document framing](framing.md) |
 | `arbitrary` | Yes | | [`Arbitrary`](../how-to/random-input.md) in `derives(…)` |

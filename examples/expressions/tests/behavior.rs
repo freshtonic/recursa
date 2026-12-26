@@ -36,7 +36,11 @@ fn left_associativity_prefix_postfix_and_grouping_are_explicit() {
     let grammar::Expr::Multiply(left, three) = grouped else {
         panic!("grouping overrides precedence");
     };
-    assert!(matches!(*left, grammar::Expr::Parenthesized(_)));
+    let grammar::Expr::Add(one, two) = *left else {
+        panic!("the parentheses are not part of the tree");
+    };
+    assert_eq!(integer(&one), "1");
+    assert_eq!(integer(&two), "2");
     assert_eq!(integer(&three), "3");
 }
 

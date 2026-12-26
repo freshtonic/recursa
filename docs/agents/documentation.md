@@ -84,7 +84,10 @@ The website is in `site`. Write it in plain, direct language, without jokes or a
 topic its own page, and add the page to `site/docs/src/SUMMARY.md`. Do not link to a Markdown file in
 this repository: put the content on the website instead.
 
-The code samples come from the compiled `agenda` and `lighting` examples. The website also includes
-the layout part of `docs/pretty-layout.md` and the changelog of `recursa`. The other files in `docs`
-are design records. When a change makes a page of the website wrong, update that page in the same
-pull request.
+The code samples come from the compiled `agenda`, `lighting`, `keyword-names` and `arena` examples.
+The website also includes the changelogs of `recursa` and `recursa-codegen`. The files in `docs` are
+design records, and the website doesn't include them. When a change makes a page of the website
+wrong, update that page in the same pull request.
+
+`site/build.py` builds the website and then checks every internal link and anchor. A broken one fails
+the build. It doesn't check links to other websites.

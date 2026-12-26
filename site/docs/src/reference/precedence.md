@@ -54,7 +54,7 @@ For this, declare a second enum that lists the variants you want to allow:
 recursa::ast_node! {
     #[restricts(Expr)]
     pub enum SimpleExpr {
-        Integer, Name, Parenthesized, Negate, Multiply, Add,
+        Integer, Name, Negate, Multiply, Add,
     }
 }
 ```
@@ -122,4 +122,4 @@ The pretty-printer then keeps every pair that was in the source. If it must add 
 that you built in code, the printed text parses to a tree with an extra `Parenthesized`.
 
 An enum with operators needs one of the two. Without either, a grammar that generates `Pretty`
-fails to build. An enum with both has a [conflict](conflicts.md), and also fails to build.
+fails to build with [`RCA9105`](errors.md#build-errors). An enum with both has a [conflict](conflicts.md), and also fails to build.

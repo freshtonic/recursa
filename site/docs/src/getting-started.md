@@ -71,7 +71,8 @@ In `Meeting`:
 In `Topics`, `one_or_many!(Word)` is a list with at least one item, and `#[sep(COMMA)]` is
 the token between items. `about;` with no topics is a syntax error.
 
-This is the diagram that Recursa generates for `Meeting`:
+Recursa can draw a diagram of each node in your Rustdoc. This is the one for `Meeting`. To turn
+them on, see [Draw railroad diagrams](how-to/diagrams.md).
 
 ![Railroad diagram of a meeting: the word meeting, a time, the word with, a name, an optional list of topics, and a semicolon](assets/railroad-meeting.svg)
 
@@ -111,7 +112,7 @@ warnings.
 
 ## Next steps
 
-- Read the [guide](guide/tokens.md), which covers each part of a grammar in more detail.
+- Read the [guide](guide/index.md), which covers each part of a grammar in more detail.
 - See the [JSON](https://github.com/freshtonic/recursa/tree/main/examples/json) and
   [expressions](https://github.com/freshtonic/recursa/tree/main/examples/expressions)
   examples.

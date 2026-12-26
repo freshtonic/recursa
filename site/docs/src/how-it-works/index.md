@@ -1,4 +1,4 @@
-# How it works
+# How Recursa works
 
 Recursa does most of its work when your crate is built. The build script reads your grammar
 module and generates Rust code. That code contains a lexer, the parser tables and the types of
