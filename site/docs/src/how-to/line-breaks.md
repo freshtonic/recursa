@@ -1,7 +1,7 @@
 # Control line breaks
 
-Add `#[pretty(…)]` to a field, a variant or a type. In the lighting grammar, it is on the
-list of modes:
+Add `#[pretty(…)]` to a field, a variant or a type. The lighting grammar has it on the list of
+modes:
 
 ```rust,ignore
 #[sep(COMMA)]
@@ -14,7 +14,7 @@ pub modes: one_or_many!(Mode),
 - `indent` indents the new lines by one level.
 - `break_before = soft` allows a line break before the first item.
 
-The result, with a line width of 40:
+With a line width of 40, a light with two modes prints like this:
 
 ```text
 light Kitchen at level + 5 with
@@ -29,4 +29,4 @@ inside brackets and where you added a hint, set `breaks = hinted` on the grammar
 pretty(max_width = 60, indent = 2, breaks = hinted),
 ```
 
-[Pretty-printing layout](../reference/pretty-layout.md) lists every option.
+All the other options are in [Pretty-printing layout](../reference/pretty-layout.md).

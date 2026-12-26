@@ -1,70 +1,74 @@
 # Design decisions
 
-This page explains the main choices behind Recursa and what each one costs.
+Most of these decisions came out of work on [pgtk](https://github.com/freshtonic/pgtk), whose
+SQL grammar follows PostgreSQL's own. That grammar has about 1,700 nodes, and it showed us which
+ideas didn't work at that size.
 
 ## One kind of parser
 
-Earlier versions could generate two kinds of parser, and you chose between them. Now there is
-only the LALR(1) parser.
+Recursa first generated recursive-descent parsers. When we compared pgtk with PostgreSQL's own
+parser, which bison generates, pgtk took 3.4 times as long, and each level of nesting cost about
+7.5 times as much. Recursive descent makes a function call for each level. A bison parser pushes
+a small number onto a stack.
 
-LALR(1) parsers use little time and memory for nested input, because each level of nesting
-adds a few bytes to a stack instead of a function call. Keeping a second parser would have
-meant maintaining two sets of behaviour for no clear benefit.
-
-The cost is that you must settle the LALR(1) conflicts in your grammar. See
-[Conflicts and lookahead](../reference/conflicts.md).
+So we added an LALR(1) parser, and for a while you could choose between the two. The new one was
+the one worth keeping. We removed recursive descent instead of maintaining both, which means
+that every grammar now has to settle its LALR(1) [conflicts](../reference/conflicts.md).
 
 ## Precedence works as it does in bison
 
-Recursa used to give each operator its own binding powers, in the style of a Pratt parser. It
-now has one table of levels with the same rules as bison.
+We used to give each operator binding powers, in the style of a Pratt parser. To restrict which
+operators could appear in some part of the grammar, Recursa copied the rules for expressions
+without the ones that weren't allowed. In pgtk those copies came to 2,301 rules, where
+PostgreSQL's grammar has 104.
 
-This makes it possible to follow an existing bison grammar closely. PostgreSQL's grammar was
-the test case. It also makes the parser smaller, because the old approach had to copy many
-rules.
-
-The cost is that you write [restricted expressions](../reference/precedence.md#restricted-expressions)
-by hand.
+PostgreSQL uses bison's declared levels, so we switched to the same system with the same rules.
+Recursa no longer makes the copies. You write a
+[restricted expression](../reference/precedence.md#restricted-expressions) yourself where you
+need one, as PostgreSQL's authors do.
 
 ## Node declarations don't name their containers
 
-You write `one_or_many!(T)` and not `Vec<T>`. The declaration says how many values there are,
-and the grammar's settings say how they are stored.
-
-The cost is a few macros to learn in place of familiar types.
+You used to write the real Rust types, with `Vec` and `Box` in them. That tied the grammar to one
+way of storing the tree. We replaced them with declarations such as `one_or_many!(T)`, which say
+how many values there are and leave the storage to a setting. It was a breaking change with no
+transition period, because pgtk was the only project using Recursa at the time.
 
 ## No partial results
 
-The parser, the Explorer and document framing all either succeed or report an error. An
-earlier version could show a partial tree for invalid input. It added about 11 MB of generated
-code to a large grammar, and only document framing relied on it, so it was removed.
-
-The cost is that Recursa isn't suited to editors that need a tree for incomplete code.
+An earlier version could show a partial tree for invalid input in the Explorer. In a large
+grammar, that added about 11 MB of generated code to every build. Only
+[document framing](../reference/framing.md) relied on it, and framing could be done without it.
+We removed it, and now a parse either succeeds or reports an error. That rules Recursa out for
+editors that need a tree for incomplete code.
 
 ## Checks can run your code
 
-Most checks that syntax can't express are [rejection rules](../reference/rejections.md), which
-Recursa can analyse. Some checks need real code, such as comparing the length of two lists. A
-[validation function](../reference/validation.md) can do that, and it reports errors in the
-same way as a rule.
+Recursa has [rejection rules](../reference/rejections.md) for input that has valid syntax but
+isn't allowed, and it can analyse them during the build. pgtk also needed checks that compare
+values. In `row OVERLAPS row`, for example, PostgreSQL counts the values in each row. We didn't
+want to add a new kind of rule to Recursa for each of PostgreSQL's checks, so you can write a
+[validation function](../reference/validation.md) instead. Recursa can't analyse those
+functions, and random trees may contain values that they refuse.
 
-The cost is that Recursa can't analyse those functions. For example, random samples may
-contain values that they refuse.
+## Entry points are optional
 
-## A small set of entry points, if you want it
+By default, you can parse any node on its own. pgtk only ever parses statements and expressions,
+but it was paying for parse methods on all 1,700 nodes. Listing those two in
+[`entry_points`](../reference/grammar-settings.md#entry_points) cut the compile time of its
+grammar crate from about 89 seconds to 59.
 
-Every node can be parsed on its own by default. That is convenient for a small grammar but
-expensive for a large one. [`entry_points`](../reference/grammar-settings.md#entry_points) lets
-you list the few types that you parse directly.
+## The flat tree was removed
 
-## An alternative tree format was removed
-
-For a time, Recursa could also generate a compact "flat" tree. In benchmarks it was about 5%
-slower than the arena version, and it roughly doubled the amount of generated code. Use
-[`arena_ast`](../reference/grammar-settings.md#arena_ast) if you want a compact tree.
+For a time, Recursa could also generate a compact "flat" tree, which we expected to be faster to
+parse. In pgtk's benchmarks it was about 5% slower than the arena version. It also roughly
+doubled the generated code, and removing it cut the compile time of pgtk's grammar crate from
+about 169 seconds to 119. Use [`arena_ast`](../reference/grammar-settings.md#arena_ast) if you
+want a compact tree.
 
 ## The Explorer runs on your computer
 
-The [Explorer](../reference/explorer.md) is a small program that you build with your own
-grammar, and it accepts connections from your computer only. A shared online version would need
-much more work on security, so there isn't one.
+The [Explorer](../reference/explorer.md) shows your own types, and a ready-made program couldn't
+know about them. You build a small program that contains your grammar, and it accepts connections
+from your computer only. We decided against a shared online version because it would need a stable
+protocol and much more work on security.

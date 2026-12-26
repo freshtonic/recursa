@@ -1,8 +1,8 @@
 # Reference overview
 
-The Rust API is on docs.rs: [`recursa`](https://docs.rs/recursa) and
-[`recursa-codegen`](https://docs.rs/recursa-codegen). These pages cover the grammar
-language.
+This part of the documentation covers what you write in a grammar module. The Rust API is on
+docs.rs: [`recursa`](https://docs.rs/recursa) and
+[`recursa-codegen`](https://docs.rs/recursa-codegen).
 
 ## The three macros
 
@@ -17,30 +17,6 @@ A grammar module contains:
 Your build script passes the file that contains this module to
 `recursa_codegen::generate`.
 
-## What is on each page
-
-**Writing a grammar**
-
-- [Matchers](matchers.md) for text that a regular expression can't match
-- [Keywords as names](keyword-sets.md), for keywords that aren't reserved
-- [Attributes](attributes.md) that go on nodes, variants and fields
-- [Precedence](precedence.md)
-- [Conflicts and lookahead](conflicts.md)
-- [Rejection rules](rejections.md) and [validation functions](validation.md)
-- [Language versions](configurations.md)
-
-**Output**
-
-- [Pretty-printing layout](pretty-layout.md)
-- [Comments in printed output](pretty-comments.md)
-
-**Tools and larger documents**
-
-- [Document framing](framing.md)
-- [The local Explorer](explorer.md)
-
-**Lists**
-
-- [Cargo features](features.md)
-- [Error codes](errors.md)
-- [Glossary](glossary.md)
+If you've seen an attribute in some code and want to know what it does, start with
+[Attributes](attributes.md), which lists them all. For a build error, look up its code in
+[Error codes](errors.md). The [glossary](glossary.md) explains words such as *reduce* and *trivia*.

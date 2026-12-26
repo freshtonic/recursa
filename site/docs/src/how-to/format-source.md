@@ -18,10 +18,6 @@ After:
 {{#include ../../../../examples/lighting/evening.formatted.lights}}
 ```
 
-This needs two things in the grammar:
-
-- `Pretty` in `derives(…)`
-- comments declared in `trivia`, as shown in [Allow comments](comments.md)
-
-[Comments in printed output](../reference/pretty-comments.md) explains where each comment
-goes.
+The grammar needs `Pretty` in `derives(…)`, and its [comments declared in `trivia`](comments.md).
+Each comment is printed [before the syntax that came after it](../reference/pretty-comments.md) in
+the source.

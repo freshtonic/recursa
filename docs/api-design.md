@@ -24,7 +24,7 @@ fail generation. An expression Node is an ordinary left-recursive enum whose
 operators take declared levels; see
 [declared precedence](declared-precedence.md). Fixed-token, container, and
 lexical declarations retain the contracts documented in the
-[facade guide](../recursa/README.md).
+[grammar reference](https://freshtonic.github.io/recursa/docs/reference/).
 
 The supported grammar surface is the compiled facade API and its Rustdoc. For
 the parser architecture, migration of removed declarations, and the acceptance

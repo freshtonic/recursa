@@ -4,8 +4,8 @@
 
 ## Before you start
 
-- The grammar must skip both spaces and newlines, in `ignore` or `trivia`. The printer adds
-  them, so the parser must accept them. Otherwise, the build fails with `RCA3211`.
+- The grammar must skip both spaces and newlines, in `ignore` or `trivia`, because the printer
+  adds them. Otherwise, the build fails with `RCA3211`.
 - An enum with operators needs a way to add parentheses, usually
   [`#[group(…)]`](../reference/precedence.md#parentheses).
 
@@ -16,8 +16,7 @@
 | `render()` | Left out | Trees that you built or changed |
 | `try_render()` | Kept | Formatting existing source |
 
-`try_render()` returns an error if a comment has no safe place in the output. It never
-drops a comment silently.
+If a comment has no safe place in the output, `try_render()` returns an error.
 
 Both methods have a `_with` version that takes a `PrettyConfig`, where you set the line
 width and the indentation.
@@ -42,8 +41,6 @@ Defaults go in the `grammar!` macro:
 pretty(max_width = 60, indent = 2, breaks = hinted),
 ```
 
-To control one node or field, use the `#[pretty(…)]` attribute. See
-[Control line breaks](../how-to/line-breaks.md) for an example and
-[Pretty-printing layout](../reference/pretty-layout.md) for every option.
-
-This is the end of the guide. For specific tasks, see [How do I…?](../how-to/index.md).
+To [control the line breaks](../how-to/line-breaks.md) of one node or field, use the
+`#[pretty(…)]` attribute. Every option is described in
+[Pretty-printing layout](../reference/pretty-layout.md).

@@ -1,8 +1,7 @@
 # Support several language versions
 
-List the versions on the grammar, oldest first. Each version after the first has a Cargo
-feature. Then mark what each version added. This example isn't part of the lighting
-grammar:
+List the versions on the grammar, oldest first, with a Cargo feature for each one after the first.
+Then mark what each version added. This example isn't part of the lighting grammar:
 
 ```rust,ignore
 recursa::grammar! {
@@ -28,5 +27,5 @@ With `Requires`, you can ask for the oldest version that accepts a parsed value:
 let needed = parsed.minimum_requirement();
 ```
 
-[Language versions](../reference/configurations.md) covers the rest, including syntax that
-changed or was removed.
+You can also mark syntax that was [removed or became optional](../reference/configurations.md) in a
+later version.

@@ -1,8 +1,8 @@
 # Conflicts and lookahead
 
 Recursa's parser decides what to do by looking at one token ahead. A conflict is a point
-where one token isn't enough to decide. It is a build error, and never a warning. The only
-exception is [a harmless case](#the-one-case-that-is-settled-for-you) at the end of the input.
+where one token isn't enough to decide. Every conflict is a build error, except for
+[one at the end of the input](#the-one-case-that-is-settled-for-you).
 
 | Code | Kind | What it means |
 |---|---|---|
@@ -33,13 +33,12 @@ restructure the rules first. The two features on this page are for the cases tha
 | `expect` | How many table entries this should settle |
 
 The declaration must match the conflict exactly. If you change the grammar later and the
-conflict goes away, the declaration becomes an error, so it can't stay behind unnoticed.
+conflict goes away, the declaration becomes an error.
 
 ## Lookahead filters
 
-Sometimes a keyword has a different meaning because of the word after it. For example, in
-`FORMAT JSON` the word `FORMAT` may start a clause, while elsewhere it is a name. One token of
-lookahead can't tell these apart.
+In SQL, `FORMAT` starts a clause when the next word is `JSON`, and can be a name everywhere else.
+One token of lookahead can't tell these apart.
 
 A lookahead filter gives the keyword a second name when certain tokens follow it:
 
@@ -69,6 +68,5 @@ about the token stays the same, including its text and position.
 ## The one case that is settled for you
 
 Some conflicts can occur only at the end of the input. If two rules each wrap a single value
-and compete only there, the one that is declared first wins. This is safe because both rules
-accept the same text. It affects only which type you get if you parse a type that isn't the
-top of your grammar.
+and compete only there, the one that is declared first wins. Both rules accept the same text, so the choice affects only which
+type you get, and only if you parse a type that isn't the top of your grammar.

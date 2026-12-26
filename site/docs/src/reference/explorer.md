@@ -1,7 +1,7 @@
 # The local Explorer
 
-The `recursa-explorer` crate shows your grammar in a web page on your own computer. See
-[Explore a grammar in the browser](../how-to/explorer.md) for how to start it.
+The `recursa-explorer` crate shows your grammar in a web page on your own computer. You
+[start it](../how-to/explorer.md) from a small program of your own.
 
 ## The page
 
@@ -26,5 +26,5 @@ more tools:
 - The server accepts connections from your own computer only (`127.0.0.1`), on a free port
   that the operating system chooses.
 - It works without a network connection.
-- It isn't meant to run as a public service, and it has no option to do so.
+- It has no option to run as a public service.
 - The protocol between the page and the server is private and can change in any release.

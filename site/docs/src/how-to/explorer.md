@@ -1,7 +1,7 @@
 # Explore a grammar in the browser
 
-The Explorer is a local web page for trying out a grammar. You type some source, and it
-shows the tree or the errors.
+The [Explorer](../reference/explorer.md) is a local web page for trying out a grammar. You type
+some source, and it shows the tree or the errors.
 
 1. Turn on the `explorer` feature for both `recursa` and `recursa-codegen`.
 2. Add the `recursa-explorer` crate.
@@ -15,10 +15,8 @@ fn main() -> Result<(), recursa_explorer::RunError> {
 
 The program opens your browser. Choose **Stop Explorer** on the page to end it.
 
-You can try it without writing a grammar. From a copy of the Recursa repository, run:
+To try it with a JSON grammar first, run this in a copy of the Recursa repository:
 
 ```console
 cargo run -p recursa-explorer --example json
 ```
-
-[The local Explorer](../reference/explorer.md) describes what it can do.

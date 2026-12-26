@@ -1,8 +1,7 @@
 # How do I…?
 
-Each page answers one question. The code comes from the
-[lighting example](https://github.com/freshtonic/recursa/tree/main/examples/lighting)
-unless the page says otherwise.
+Unless a page says otherwise, the code comes from the
+[lighting example](https://github.com/freshtonic/recursa/tree/main/examples/lighting).
 
 **Tokens and syntax**
 

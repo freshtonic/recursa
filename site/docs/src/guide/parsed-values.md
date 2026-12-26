@@ -17,14 +17,12 @@ To generate these methods for only some types, use
 
 ## Keep the positions, or take the tree
 
-A `Parsed<T>` holds your tree together with the source positions and comments.
+A `Parsed<T>` holds your tree together with the source positions and comments. Keep it for as long
+as you need them, for example to print the source again. `into_ast()` discards them and returns the
+tree alone.
 
-- Keep the `Parsed` value while you need positions or comments, for example to print the
-  source again.
-- Call `into_ast()` to get the tree alone. The positions and comments are discarded.
-
-You can't change a tree while it is inside a `Parsed`, because its positions would then be
-wrong. Call `into_ast()` first.
+You can't change a tree while it is inside a `Parsed`, because its positions would then be wrong.
+Call `into_ast()` first.
 
 Token text is borrowed from the source, so the source must live as long as the tree.
 
@@ -43,7 +41,18 @@ let span = root.span();
 
 `span()` returns `None` if the parse didn't record positions.
 
-Views are small and can be copied. `node_value()` returns the node itself, and `node_id()`
-returns an identifier that you can use as a key for your own data about a node.
+Views are small and can be copied. `node_value()` returns the node itself. `node_id()` returns an
+identifier for this place in the tree, which you can use as a key for your own data about a node.
 
-Next: [Generated traits](traits.md)
+When you `match` on `node_value()`, you get plain references to the children. If the grammar is
+generated with the `explorer` [feature](../reference/features.md), `child_view()` turns such a
+reference back into a view:
+
+```rust,ignore
+fn walk(expr: View<'_, Expr<'_>>) {
+    match expr.node_value() {
+        Expr::Not(inner) => walk(expr.child_view(&**inner).expect("a child of expr")),
+        _ => {}
+    }
+}
+```

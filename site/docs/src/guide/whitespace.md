@@ -1,11 +1,11 @@
 # Whitespace and comments
 
-The parser never sees whitespace and comments. You can either discard them or keep them
-beside the tree.
+Whitespace and comments are removed before the parser runs. You can discard them, or keep them
+beside the tree so that you can print them again.
 
 ## Discard them
 
-Use `ignore` if you only need the tree:
+If you only need the tree, use `ignore`:
 
 ```rust,ignore
 recursa::tokens! {
@@ -16,7 +16,7 @@ recursa::tokens! {
 
 ## Keep them
 
-Use `trivia` if you want to print the source again with its comments:
+To print the source again with its comments, use `trivia`:
 
 ```rust,ignore
 recursa::tokens! {
@@ -25,9 +25,6 @@ recursa::tokens! {
 }
 ```
 
-Mark comments with `#[comment(line)]` or `#[comment(block)]`. The pretty-printer keeps
-those and replaces everything else with its own spacing.
-
-`BlockComment` uses the `nested` matcher, so a comment can contain another comment.
-
-Next: [Nodes](nodes.md)
+The pretty-printer keeps the entries marked `#[comment(line)]` or `#[comment(block)]`, and
+replaces everything else with its own spacing. `BlockComment` uses the `nested`
+[matcher](../reference/matchers.md), so a comment can contain another comment.

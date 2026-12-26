@@ -7,18 +7,19 @@ both sides:
 {{#include ../../../../examples/lighting/src/grammar.rs:expr}}
 ```
 
-`Add` starts with another `Expr`. This is called left recursion, and Recursa supports it.
+`Add` starts with another `Expr`, which is called left recursion. Some parsers don't allow that,
+but Recursa's does.
 
 ## Allow parentheses
 
 `#[group(LPAREN, this, RPAREN)]` accepts parentheses around any `Expr`. They aren't in the tree:
 `(40 + 2) * 10` is a `Multiply` that holds an `Add`. The pretty-printer adds parentheses where the
-tree needs them, and it can also keep the others from the source. See [Parentheses](../reference/precedence.md#parentheses).
+tree needs them, and it can also [keep the others](../reference/precedence.md#parentheses) from the source.
 
 ## Declare precedence
 
-The enum alone is ambiguous: `40 + 2 * 10` could be read in two ways. The `precedence`
-section of `tokens!` settles it:
+The enum doesn't say whether `40 + 2 * 10` is 60 or 420. The
+[`precedence`](../reference/precedence.md) section of `tokens!` does:
 
 ```rust,ignore
 recursa::tokens! {
@@ -36,19 +37,14 @@ List the levels from lowest to highest. Only their order matters, so you can lea
 
 ## Use one token for two operators
 
-The `-` token is used for subtraction and for negative numbers, and these need different
-levels. `NEGATIVE` in the table isn't a token. It is a name for a level, and
-`#[parse(prec = NEGATIVE)]` applies that level to the `Negative` variant. As a result,
-`-2 * 3 + 1` means `((-2) * 3) + 1`.
+The `-` token is used for subtraction and for negative numbers, and these need different levels.
+In the table, `NEGATIVE` is the name of a level that has no token. `#[parse(prec = NEGATIVE)]`
+applies that level to the `Negative` variant, so `-2 * 3 + 1` means `((-2) * 3) + 1`.
 
 ## Evaluate an expression
 
-The tree already has the right shape, so evaluation is a `match`:
+The levels have already decided the shape of the tree, so evaluation is a `match`:
 
 ```rust,ignore
 {{#include ../../../../examples/lighting/src/lib.rs:evaluate}}
 ```
-
-See [Precedence](../reference/precedence.md) for the exact rules.
-
-Next: [Design a precise AST](precise-asts.md)

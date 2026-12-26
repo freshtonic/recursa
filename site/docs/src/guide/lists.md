@@ -11,15 +11,14 @@
 | `Option<one_or_many!(T)>` | No list, or a list with at least one item | `Option<Vec1<T>>` |
 | `boxed!(T)` | Exactly one | `Box<T>` |
 
-`Vec1` is a list that is never empty, so reading its first item can't fail.
+`Vec1` always has a first item, so reading it can't fail.
 
-`zero_or_many!(T)` and `Option<one_or_many!(T)>` accept the same input. Use `zero_or_many!`
-unless a missing list means something different from a list. With the `Option` form, code that
-reads the tree must handle the missing list first, and can then rely on a first item.
+`zero_or_many!(T)` and `Option<one_or_many!(T)>` accept the same input. `zero_or_many!` is usually
+easier to work with, because you can loop over an empty `Vec` without checking for it first.
 
 ## Tokens on a list field
 
-`#[tok(…)]` on a list field could mean two things. For example:
+Suppose a light is declared like this:
 
 ```rust,ignore
 pub struct Light {
@@ -29,8 +28,8 @@ pub struct Light {
 }
 ```
 
-This could match `with steady, dimmed` or `with steady, with dimmed`. Recursa reports
-`RCA3152` and asks you to choose:
+It isn't clear whether that should match `with steady, dimmed` or `with steady, with dimmed`, so
+Recursa reports `RCA3152` and asks you to choose:
 
 - For one `with` before the whole list, put the list in its own struct and put
   `#[tok(WITH, this)]` on that struct. The lighting grammar does this with `Modes`.
@@ -38,13 +37,11 @@ This could match `with steady, dimmed` or `with steady, with dimmed`. Recursa re
 
 ## Types that contain themselves
 
-A Rust type can't contain itself directly. Use `boxed!(…)` where you would normally use
-`Box`:
+As in any Rust type, a value that contains its own type needs a box. Write `boxed!(…)` where you
+would normally write `Box`:
 
 ```rust,ignore
 Negative(#[tok(MINUS, this)] boxed!(Self)),
 ```
 
 Recursa doesn't add boxes automatically.
-
-Next: [Operators](operators.md)

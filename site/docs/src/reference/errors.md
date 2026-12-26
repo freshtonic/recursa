@@ -1,7 +1,7 @@
 # Error codes
 
-Every error has a code that starts with `RCA`. Codes don't change, even if the message does, so
-you can search for them.
+Every error has a code that starts with `RCA`. The code stays the same even if the message changes,
+so you can search for it.
 
 ## Build errors
 

@@ -1,7 +1,7 @@
 # Test with random input
 
-Recursa can create random trees. A useful test is to print each tree, parse the result and
-check that you get the same tree.
+Recursa can create random trees. You can print each one, parse the result and check that you get
+the same tree:
 
 1. Turn on the `arbitrary` feature of `recursa`.
 2. Add `Arbitrary` to `derives(…)`.

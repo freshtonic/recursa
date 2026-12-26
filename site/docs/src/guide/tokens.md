@@ -20,8 +20,8 @@ recursa::tokens! {
 }
 ```
 
-The name on the left is how the rest of the grammar refers to the token. `spacing` is a
-hint for the [pretty-printer](printing.md). It doesn't affect parsing.
+The rest of the grammar refers to the token by the name on the left. `spacing` is a hint for the
+[pretty-printer](printing.md) and doesn't affect parsing.
 
 ## Choose how keywords match
 
@@ -32,7 +32,5 @@ hint for the [pretty-printer](printing.md). It doesn't affect parsing.
 ```
 
 With `ascii_insensitive`, `light`, `LIGHT` and `Light` are the same keyword. With
-`sensitive`, only the declared spelling matches. The setting applies to keywords only, so
-names keep the case that the author typed.
-
-Next: [Tokens with text](content-tokens.md)
+`sensitive`, only the declared spelling matches. Names aren't affected and keep the case that the author
+typed.

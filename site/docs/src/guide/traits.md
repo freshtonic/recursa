@@ -1,7 +1,6 @@
 # Generated traits
 
-By default, Recursa generates only the parser for your types. List any other traits in
-`derives(…)`:
+The parser is always generated. List the traits that you also want in `derives(…)`:
 
 ```rust,ignore
 {{#include ../../../../examples/lighting/src/grammar.rs:grammar}}
@@ -18,11 +17,8 @@ By default, Recursa generates only the parser for your types. List any other tra
 
 ## Change the traits of one type
 
-- `#[omit(Clone)]` leaves out a trait, for example because you want to write your own
-  implementation.
+- `#[omit(Clone)]` leaves out a trait, so that you can write your own implementation.
 - `#[node(derive(Clone))]` adds a generated trait.
 - An ordinary `#[derive(…)]` works for traits from other crates.
 
 It is an error to request the same trait twice for one type.
-
-Next: [Visitors](visitors.md)
