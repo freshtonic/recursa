@@ -62,6 +62,10 @@ recursa::tokens! {
 `#[comment(line)]` and `#[comment(block)]` mark an entry as a comment, so that the
 pretty-printer can keep it. An entry without either attribute is treated as whitespace.
 
+To read the comments in your own code, call `trivia_gaps()` on the result of `lex` or on
+`parsed.root()`. It returns the gaps before, between and after the tokens. Each gap has its exact
+text, and `trivia()` returns the comments and whitespace in it, with their kind, text and position.
+
 ## Which token wins
 
 When more than one token matches at the same position:
@@ -77,7 +81,7 @@ error.
 
 You can put `#[cfg(…)]` on an entry in `keywords`, `matchers`, `literals`, `lexer_tokens`
 and `lookahead`, and on a name in `precedence`. When the condition is false, the entry is
-ignored everywhere. To give an entry two forms, write it twice with opposite conditions:
+ignored everywhere. `matchers`, `literals` and `lexer_tokens` also accept `#[cfg_attr(…)]`. To give an entry two forms, write it twice with opposite conditions:
 
 ```rust,ignore
 keywords {

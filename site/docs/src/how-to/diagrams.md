@@ -23,6 +23,4 @@ cargo doc --open
 ```
 
 Every node's page now has a diagram. If your grammar module is private, add
-`--document-private-items`.
-
-Diagrams are drawn only when `cargo doc` runs, so they don't slow down normal builds.
+`--document-private-items`. Normal builds don't draw the diagrams.

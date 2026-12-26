@@ -11,8 +11,8 @@ recursa::grammar! {
 
 `LIGHT`, `light` and `Light` are now the same keyword.
 
-The setting applies to every keyword and covers ASCII letters only. It doesn't change
-names: `Kitchen` and `kitchen` are still different.
+The setting applies to every keyword, but only to ASCII letters. Names aren't affected, so
+`Kitchen` and `kitchen` are still different.
 
-It also affects printing. A tree that you built or changed is printed with its keywords in
-capitals. See [How keywords are printed](../guide/printing.md#how-keywords-are-printed).
+A tree that you built or changed is now
+[printed with its keywords in capitals](../guide/printing.md#how-keywords-are-printed).

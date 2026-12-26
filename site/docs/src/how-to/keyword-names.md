@@ -3,8 +3,8 @@
 By default, a keyword can't be a name. If `twice` is a keyword, a light can't be called
 `twice`. To allow it, put your keywords in categories and say which ones a name accepts.
 
-This page uses its own
-[small example](https://github.com/freshtonic/recursa/tree/main/examples/keyword-names).
+The code on this page comes from the
+[keyword-names example](https://github.com/freshtonic/recursa/tree/main/examples/keyword-names).
 
 ## 1. Group the keywords
 
@@ -12,9 +12,9 @@ This page uses its own
 {{#include ../../../../examples/keyword-names/src/grammar.rs:sets}}
 ```
 
-- `categories` declares the groups. Here, a reserved keyword can never be a name.
-- `in` puts a keyword in a group.
-- `admissions` gives a name to a set of keywords. `LightName` contains every unreserved keyword.
+`categories` declares the groups, and `in` puts a keyword in one of them. `admissions` then gives a
+name to a set of keywords. `LightName` contains every unreserved keyword, so a reserved keyword can
+never be the name of a light.
 
 ## 2. Use the set in a name
 
@@ -28,10 +28,8 @@ This page uses its own
 | `light Hall at 40` | A light called `Hall` |
 | `light at at 40` | A syntax error, because `at` is reserved |
 
-Different parts of a grammar can accept different sets. Declare another admission and use it in
-another node.
+To accept a different set in another part of the grammar, declare another admission and use it in
+that node. Sets can also be [combined](../reference/keyword-sets.md).
 
 If the parser can't tell whether a word is a keyword or a name at some point, the build reports a
 [conflict](conflicts.md). Take that keyword out of the set.
-
-[Keywords as names](../reference/keyword-sets.md) describes flags and how to combine sets.

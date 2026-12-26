@@ -2,19 +2,18 @@
 
 ## Declarations and generated types
 
-What you write in `ast_node!` is a description of a type, not the type itself. You say
-`zero_or_many!(T)` or `boxed!(T)`, and Recursa chooses the container. This is why you can switch
-to [arena storage](../reference/grammar-settings.md#arena_ast) with one setting.
+In `ast_node!`, you write `zero_or_many!(T)` or `boxed!(T)`, and Recursa chooses the container.
+You can therefore switch to [arena storage](../reference/grammar-settings.md#arena_ast) with one
+setting.
 
 ## Borrowed text
 
-Tokens refer to the source text and don't copy it. This saves time and memory, but the source
-must live as long as the tree. Generated types show this with an `'input` lifetime.
+Tokens refer to the source text and don't copy it, so the source must live as long as the tree.
+The `'input` lifetime on the generated types comes from this.
 
 ## Positions
 
-Source positions aren't stored in your nodes. They are kept beside the tree, in the `Parsed`
-value. Your types stay simple, and you can compare two trees without comparing where they came
-from.
+Source positions are kept beside the tree, in the `Parsed` value. Two trees with the same
+content are therefore equal even if they came from different places in the source.
 
 If you don't need positions, use `parse_without_spans`.

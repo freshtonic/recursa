@@ -1,8 +1,7 @@
 # Document framing
 
-Some documents mix parts that your grammar describes with parts that it doesn't. An example is
-a SQL script with client commands and raw data between the statements. Framing splits such a
-document into parts and parses the ones that belong to your grammar.
+A script for PostgreSQL's `psql` can have client commands and raw data between its SQL statements.
+Framing splits a document like this into parts, and parses the ones that belong to your grammar.
 
 Framing needs the `explorer` and `spans` features on both `recursa` and `recursa-codegen`.
 

@@ -18,5 +18,6 @@ front of a number, and one variant of the expression enum uses it:
 Negative(#[tok(MINUS, this)] boxed!(Self)),
 ```
 
-The guide shows the whole enum in [Operators](../guide/operators.md). The exact rules are in
-[Precedence](../reference/precedence.md).
+The whole enum is on the [Operators](../guide/operators.md) page of the guide. If your grammar needs
+different operators in different places, use a
+[restricted expression](../reference/precedence.md#restricted-expressions).

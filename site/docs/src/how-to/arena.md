@@ -3,10 +3,8 @@
 By default, each list and box in a tree is allocated separately. With `arena_ast`, they are
 stored together in one block of memory, which is freed all at once.
 
-This page uses its own
-[small example](https://github.com/freshtonic/recursa/tree/main/examples/arena).
-
-Add the setting to the grammar:
+Add the setting to the grammar. The code on this page comes from the
+[arena example](https://github.com/freshtonic/recursa/tree/main/examples/arena).
 
 ```rust,ignore
 recursa::grammar! {
@@ -34,5 +32,5 @@ A parse returns an `ArenaParsed` value, which owns the arena. Call `ast()` to bo
 - There is no `into_ast()`. The tree borrows from the arena, so it can't be taken out. Keep the
   `ArenaParsed` value for as long as you use the tree.
 - The tree is read-only, because `ast()` returns a shared reference.
-- The generated types use `ArenaBox`, `ArenaVec` and `ArenaVec1`.
-  [Grammar settings](../reference/grammar-settings.md#arena_ast) shows which type replaces which.
+- The generated types use [`ArenaBox`, `ArenaVec` and `ArenaVec1`](../reference/grammar-settings.md#arena_ast)
+  in place of the standard containers.

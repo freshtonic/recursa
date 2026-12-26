@@ -84,6 +84,34 @@ The website is in `site`. Write it in plain, direct language, without jokes or a
 topic its own page, and add the page to `site/docs/src/SUMMARY.md`. Do not link to a Markdown file in
 this repository: put the content on the website instead.
 
+These habits make text read as if a language model wrote it. Avoid them on the website, in the
+READMEs and in the crate documentation:
+
+| Avoid | Example | Write |
+|---|---|---|
+| A cost or benefit added to the end of every section | "The cost is a few macros to learn." | The trade-off where it arises, or nothing |
+| Denying something nobody suggested | "It is a build error, and never a warning." | "It is a build error." |
+| A second sentence that only comments on the first | "This makes it fast and predictable." | One sentence, or delete the comment |
+| A general opening before the real case | "Sometimes a token has two uses." | "In SQL, `AND` is an operator, but it's also part of `BETWEEN a AND b`." |
+| Three items because three sounds complete | "fast, simple and predictable" | The items that matter |
+| Sentences of the same length, one after another | "The parser reads a token. It looks up the action. It builds a node." | Sentences joined by how the ideas relate |
+| Text about the page | "This page explains…", "Next: Nodes" | The content itself |
+| A pointer as its own sentence | "See [Precedence](…)." | A link on the words that it explains |
+| An overview page that lists its section | A list of every page with a description | Where to start, and why. The sidebar has the list |
+| Reassurance | "You can ignore this", "one harmless exception" | The reason, once |
+| Avoiding a comparison | "Which approach is clearest depends on your application." | What you write in each one |
+| The slogan, repeated | "The AST is the grammar" in every introduction | The title and Key features only |
+| Words that praise | "sophisticated", "powerful", or italics for emphasis | The plain name |
+| Bold labels on every list item | "**No error recovery.** Invalid input gives…" | Prose, with the most important point first |
+| A list of reasons or explanations | Bullets that depend on each other | A paragraph. Keep lists for steps and for items that a reader scans |
+
+A contrast is useful when a reader is likely to mix up two things, such as `this` and `this_each`. The
+page of design decisions is written as "we", and says what happened and why. Take its facts from the
+records in `docs/adr`. Reference tables and the glossary can stay terse and regular.
+
+Keep the names of the features the same on the home page, on the Key features page, in both READMEs
+and in `recursa/src/lib.rs`.
+
 The code samples come from the compiled `agenda`, `lighting`, `keyword-names` and `arena` examples.
 The website also includes the changelogs of `recursa` and `recursa-codegen`. The files in `docs` are
 design records, and the website doesn't include them. When a change makes a page of the website

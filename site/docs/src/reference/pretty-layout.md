@@ -18,7 +18,7 @@ pretty(max_width = 60, indent = 2, breaks = hinted),
 |---|---|---|
 | `max_width` | `88` | The line width, if the caller doesn't give one |
 | `indent` | `2` | The number of spaces in one level of indentation, if the caller doesn't give one |
-| `breaks` | `any` | Where a line can break. See below |
+| `breaks` | `any` | Where a line can break: `any` or `hinted` |
 
 With `breaks = any`, a line can break between any two tokens. With `breaks = hinted`, it can break
 only in these places:
@@ -139,6 +139,3 @@ Other hints on the same field change the result at that width:
 
 - `spacing = around` on a keyword adds a space even before an opening bracket, as in `IN (`.
 - There is never a space after an opening bracket or after a token with `spacing = tight`.
-
-See also [Control line breaks](../how-to/line-breaks.md) and
-[Comments in printed output](pretty-comments.md).

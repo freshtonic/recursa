@@ -17,8 +17,7 @@ rename(&mut script, "Kitchen", "Pantry");
 let source = Parsed::synthetic(script).render();
 ```
 
-The printed source has no comments. They belonged to positions in the old source.
-
-The keywords may look different too. The lighting grammar ignores case, so the new source has
-its keywords in capitals, as in `LIGHT Pantry AT level + 5`. See
-[How keywords are printed](../guide/printing.md#how-keywords-are-printed).
+The new source has no comments, because they belonged to positions in the old source. In a grammar
+that ignores case, its
+[keywords are in capitals](../guide/printing.md#how-keywords-are-printed) too, as in
+`LIGHT Pantry AT level + 5`.

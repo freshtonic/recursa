@@ -64,5 +64,5 @@ recursa::ast_node! {
 ## Other attributes
 
 Doc comments, `#[cfg]`, `#[cfg_attr]` and `#[derive]` work as they do on any Rust type. Put
-them inside the macro, on the item they apply to. See [Attributes](attributes.md) for the
-ones that Recursa defines.
+them inside the macro, on the item they apply to. `#[cfg]` and `#[cfg_attr]` can also go on a whole
+`ast_node!`. Recursa's own attributes are listed in [Attributes](attributes.md).

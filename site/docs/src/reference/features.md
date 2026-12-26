@@ -12,4 +12,4 @@ No feature is on by default.
 
 If a feature exists on both crates, turn it on for both.
 
-`parse_without_spans` is always available, whatever features you use.
+`parse_without_spans` is always available.

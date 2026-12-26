@@ -10,8 +10,8 @@ A matcher finds a token that a regular expression can't describe. There are five
 | `operator_run(…)` | A run of operator characters |
 | `physical_line(prefix)` | A whole line that starts with a prefix |
 
-You can't write your own matcher in Rust code. See
-[The lexer](../how-it-works/lexer.md) for the reason.
+You [can't write your own matcher](../how-it-works/lexer.md#why-there-are-no-custom-lexer-functions)
+in Rust code.
 
 ## Use a matcher
 
@@ -59,6 +59,16 @@ BlockComment => nested(opener = "/*", closer = "*/", unterminated = to_end_of_in
 If an excluded character follows the match, the lexer reports `RCA4004`. For example,
 `Number` above rejects `12abc`.
 
+You can use this to limit the size of a number. Write a pattern that matches only the values you
+allow, and exclude a digit after it. This token accepts `$0` to `$255`:
+
+```rust,ignore
+Param => next_exclusion(
+    pattern = r"\$(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})",
+    excluded = r"[0-9]"
+),
+```
+
 ## operator_run
 
 This matcher is for languages where users can define their own operators, such as
@@ -70,6 +80,10 @@ PostgreSQL's SQL. It has four arguments:
 | `fences` | Text that ends the operator, such as the start of a comment |
 | `trailing` | Characters that are removed from the end of the operator |
 | `qualifying` | Characters that prevent that removal if the operator contains one of them |
+
+Fences also apply to operators that you declare in `punctuation`. If a comment starts at the fence,
+a fixed operator that would include the start of the comment isn't matched, unless another
+`operator_run` matches all of its text.
 
 ## physical_line
 

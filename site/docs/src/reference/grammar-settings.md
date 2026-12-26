@@ -9,7 +9,7 @@ These go in the `grammar!` macro, separated by commas. Only `module` is required
 | `derives(…)` | [Traits](../guide/traits.md) to generate for every node |
 | `pretty(…)` | [Defaults](pretty-layout.md) for the pretty-printer |
 | `diagrams` | Draws a [railroad diagram](../how-to/diagrams.md) of each node in `cargo doc` |
-| `spans = …` | Whether a parse records source positions: `off`, `optional` or `mandatory`. The default is `optional`. See [spans](#spans) |
+| `spans = …` | Whether a parse records source positions: `off`, `optional` or `mandatory`. The default is [`optional`](#spans) |
 | `entry_points(…)` | The nodes that get parse methods |
 | `arena_ast` | Stores lists and boxes in an arena |
 | `configurations(…)` | The [versions](configurations.md) of your language |
@@ -30,7 +30,7 @@ With the feature:
 | `mandatory` | Positions | No positions |
 
 Use `mandatory` for a grammar that needs positions, for example for [document framing](framing.md).
-Errors always have a position, whatever you choose.
+Errors have a position with every setting.
 
 ## entry_points
 
@@ -44,10 +44,9 @@ recursa::grammar! {
 }
 ```
 
-The other nodes are still parsed as part of these. They keep their other traits, but have
-no parse methods of their own. This makes the generated code and the tables smaller, which
-matters for large grammars. In pgtk's SQL grammar, with about 1,700 nodes, it reduced the
-compile time of the grammar crate by about a third.
+The other nodes are still parsed as part of these and keep their other traits, but have no parse
+methods of their own. The generated code and the tables are smaller as a result. In pgtk's SQL
+grammar, with about 1,700 nodes, that cut the compile time of the grammar crate by about a third.
 
 ## arena_ast
 
@@ -60,6 +59,5 @@ allocates them together in an arena instead:
 | `zero_or_many!(T)` | `Vec<T>` | `ArenaVec<'input, T>` |
 | `one_or_many!(T)` | `Vec1<T>` | `ArenaVec1<'input, T>` |
 
-Your declarations don't change. A parse returns an `ArenaParsed` value instead of a
-`Parsed` value. Use its `ast()` method to read the tree. See
-[Store a tree in an arena](../how-to/arena.md).
+Your declarations don't change. A parse returns an `ArenaParsed` value instead of a `Parsed` value,
+and you [read the tree](../how-to/arena.md) with its `ast()` method.

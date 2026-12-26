@@ -20,7 +20,8 @@ recursa::tokens! {
 - Levels go from the loosest to the tightest, with increasing `bp` values. The values only set
   the order.
 - Each level is `left`, `right` or `nonassoc`.
-- A name can be in one level only.
+- A name can be in one level only, even with
+  [opposite conditions](tokens.md#entries-for-some-builds-only).
 - A name that isn't a token, such as `UMINUS`, is a name for the level itself. At least one
   rule must use it with `#[parse(prec = …)]`.
 
@@ -39,16 +40,14 @@ either finish the current rule or continue with the new operator.
 
 If either side has no level, the conflict isn't decided and the build fails with `RCA0400`.
 
-Precedence never decides between two rules that both want to finish at the same point. See
-[Conflicts and lookahead](conflicts.md) for those.
+Precedence never decides between two rules that both want to finish at the same point. That is a
+[reduce/reduce conflict](conflicts.md).
 
 ## Restricted expressions
 
-Sometimes a token has two uses, and precedence can't tell them apart. In SQL, `AND` is an
-operator, but it is also part of `x BETWEEN a AND b`. The expression after `BETWEEN` must
-stop at `AND`.
-
-For this, declare a second enum that lists the variants you want to allow:
+In SQL, `AND` is an operator, but it's also part of `x BETWEEN a AND b`. The expression after
+`BETWEEN` must stop at `AND`, and precedence can't express that. Declare a second enum that lists
+the variants you want to allow there:
 
 ```rust,ignore
 recursa::ast_node! {
@@ -59,8 +58,8 @@ recursa::ast_node! {
 }
 ```
 
-Use `SimpleExpr` as a field type where only these variants are allowed. It isn't a new type
-in the tree: the field still holds an `Expr`. The restriction also applies to operands at the
+Use `SimpleExpr` as a field type where only these variants are allowed. The field in the tree
+still holds an `Expr`. The restriction also applies to operands at the
 start and end of each variant, but not to operands inside brackets.
 
 `#[restricts(Expr, leading)]` restricts only the operand at the start.
@@ -83,8 +82,8 @@ recursa::ast_node! {
 }
 ```
 
-The parentheses aren't part of the tree, because the shape of the tree already says how the
-operators group. `(a + b) * c` is a `Multiply` that holds an `Add`.
+The parentheses aren't part of the tree. `(a + b) * c` is a `Multiply` that holds an `Add`, which
+already says how the operators group.
 
 The pretty-printer writes parentheses only where the precedence levels need them, also around a
 tree that you build in code. By default, formatting removes the others:
@@ -110,9 +109,8 @@ the node that holds the value does.
 
 ### Parentheses with a meaning
 
-In some languages, parentheses change more than the grouping. For example, `(f())` in Lua keeps
-only the first result of the call. To see them in the tree, use a variant instead of
-`#[group(…)]`:
+In Lua, `(f())` keeps only the first result of the call, so the parentheses do more than group. To
+see them in the tree, use a variant instead of `#[group(…)]`:
 
 ```rust,ignore
 Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),

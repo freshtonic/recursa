@@ -1,11 +1,12 @@
 # Key features
 
+You always get a lexer and a parser. Everything else on this page is optional.
+
 ## AST-first
 
 With most parser generators, you write a grammar first and then write code that turns the
-parse result into the tree you want. With Recursa, you write the tree first. The types of
-your tree are the grammar. The guide explains how to
-[design a precise AST](guide/precise-asts.md).
+parse result into the tree you want. With Recursa you write the tree, and the AST is the
+grammar.
 
 Brackets, separators and keywords are attributes on your types. The parser checks them,
 but they don't become fields. This array holds only its values:
@@ -20,55 +21,58 @@ recursa::ast_node! {
 }
 ```
 
-## Optional railroad diagrams in Rustdoc
+The way you divide the tree into enums and structs decides what it can represent. The guide
+has some rules for [designing a precise AST](guide/precise-asts.md).
+
+## Railroad diagrams
 
 With the `diagrams` feature, `cargo doc` adds a [railroad diagram](how-to/diagrams.md) to
-the page of every node. This one was generated from an expression type with seven variants:
+the Rustdoc page of every node. This one was generated from an expression type with seven
+variants:
 
 ![Railroad diagram of an expression, with one path for each of its seven variants and one for parentheses](assets/railroad-expr.svg)
 
-## Optional `Visitor` and `VisitorMut`
+## Visitors
 
-A [visitor](guide/visitors.md) finds or changes every node of a type, at any depth. You
-don't write the code that walks the tree.
+A [`Visitor` or `VisitorMut`](guide/visitors.md) finds or changes every node of a type, at any
+depth. You don't write the code that walks the tree.
 
-## Optional `Arbitrary`
+## Random trees
 
-Recursa can generate [random trees](how-to/random-input.md) to use in fuzz tests and
-property tests.
+Recursa can implement `Arbitrary` for your nodes, so that you can
+[test with random trees](how-to/random-input.md).
 
-## Optional pretty-printing
+## Pretty-printing
 
 The [pretty-printer](guide/printing.md) prints any tree as source text. It can also format
 existing source and keep its comments.
 
-## Opt-in arena allocation
+## Arena allocation
 
-One grammar setting, [`arena_ast`](reference/grammar-settings.md#arena_ast), stores the
-lists and boxes of a tree together in an arena. Your declarations stay the same. See
-[Store a tree in an arena](how-to/arena.md).
+With the [`arena_ast`](how-to/arena.md) setting, the lists and boxes of a tree are stored
+together in an arena. Your declarations stay the same.
 
-## Sophisticated keyword classification
+## Keyword classification
 
-Group keywords into categories and [named sets](reference/keyword-sets.md), then choose
-which sets can also be [used as names](how-to/keyword-names.md) in each part of the grammar.
-SQL needs this, because many of its keywords are valid column names.
+Many of SQL's keywords are also valid column names, and which ones are allowed depends on
+where the name is. In Recursa, you group keywords into categories and
+[named sets](reference/keyword-sets.md), then choose which sets can be
+[used as names](how-to/keyword-names.md) in each part of the grammar.
 
-## Why Recursa
-
-### Ambiguity is a build error
+## Ambiguity is a build error
 
 If two rules compete for the same token and the grammar doesn't say which one wins,
-generation stops and reports the conflict. You find out when you write the grammar, not
-when a user finds the input that triggers it. There is
-[one harmless exception](reference/conflicts.md#the-one-case-that-is-settled-for-you).
+generation stops and reports the [conflict](how-to/conflicts.md). You find out when you write
+the grammar, before a user finds the input that triggers it.
 
-### How it compares
+## How it compares
 
-Parser combinator libraries build a parser directly in Rust code. Tools in the style of
-lex and yacc usually keep a separate grammar file with actions that build the tree.
-Recursa takes neither approach: the annotated types are the only source.
+In lex and yacc, you write three things: token rules in one file, grammar rules in another,
+and an action in C for each rule that builds a node. The node types are declared somewhere
+else again. In Recursa, you write the node types and put the tokens on them. The parser builds
+the nodes, so there are no actions to write.
 
-Recursa has [limitations](how-it-works/limitations.md) too. The parser looks one token
-ahead, so some grammars need to be restructured, and invalid input gives you an error
-instead of a partial tree.
+With a parser combinator library, you write the parser as Rust functions, and any Rust code
+can go in them. Recursa's grammar is more limited: the parser looks only one token ahead, and
+invalid input gives you an error without a partial tree. The
+[limitations](how-it-works/limitations.md) page has the details.

@@ -1,6 +1,7 @@
 # Accept an optional word
 
-There are two ways, depending on whether you need to know that the word was there:
+It depends on whether your program needs to know that the word was there. Here, `please` makes
+no difference to the announcement, but `twice` does:
 
 ```rust,ignore
 {{#include ../../../../examples/lighting/src/grammar.rs:optional}}
@@ -14,5 +15,8 @@ There are two ways, depending on whether you need to know that the word was ther
 Either form can list several tokens, as in `optional(OR, REPLACE)`. The input must then
 have all of them or none of them.
 
-`#[presence(…)]` can also go on a field with its own `#[tok(…)]` attribute, if the optional
-word has required tokens around it.
+If the optional word has required tokens around it, `#[presence(…)]` can go on a field with its own
+`#[tok(…)]` attribute.
+
+When the pretty-printer prints a tree that has no source, it prints `twice` if the field is `true`
+and always leaves out `please`.

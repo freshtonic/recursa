@@ -75,8 +75,8 @@ footer .row{gap:8px 28px;padding-top:20px}
 
 <main>
 <section class="band" id="example"><div class="in">
-<h2>Your types are the grammar</h2>
-<p>This is a complete rule for arithmetic expressions, and the railroad diagram that Recursa generates from it.</p>
+<h2>A grammar for arithmetic</h2>
+<p>Recursa reads this enum and generates a parser for expressions such as <code style="white-space:nowrap">-a! + 2 * (3 + b)</code>. It also drew the railroad diagram.</p>
 <div class="two"><pre><code>recursa::ast_node! {
   #[group(LPAREN, this, RPAREN)]
   pub enum Expr {
@@ -98,25 +98,26 @@ footer .row{gap:8px 28px;padding-top:20px}
 
 <section class="band lilac" id="features"><div class="in">
 <h2>Key features</h2>
+<p>You always get a lexer and a parser. Everything else is optional.</p>
 <div class="cols four" style="margin-top:24px">
-<div><h3>AST-first</h3><p>You start with the syntax tree that you want, and its types are the grammar.</p></div>
-<div><h3>Optional railroad diagrams in Rustdoc</h3><p><code>cargo doc</code> can add a diagram of the syntax to the page of every node.</p></div>
-<div><h3>Optional <code>Visitor</code> and <code>VisitorMut</code></h3><p>Find or change every node of a type, at any depth, without writing the code that walks the tree.</p></div>
-<div><h3>Optional <code>Arbitrary</code></h3><p>Generate random trees to use in fuzz tests and property tests.</p></div>
-<div><h3>Optional pretty-printing</h3><p>Print any tree as source text, or format existing source and keep its comments.</p></div>
-<div><h3>Opt-in arena allocation</h3><p>One grammar setting stores the lists and boxes of a tree together in an arena, and your declarations stay the same.</p></div>
-<div><h3>Sophisticated keyword classification</h3><p>Group keywords into categories and named sets, then choose which sets can also be used as names in each part of the grammar.</p></div>
+<div><h3>AST-first</h3><p>You write the syntax tree you want as Rust types. There's no separate grammar file.</p></div>
+<div><h3>Railroad diagrams</h3><p><code>cargo doc</code> can draw the syntax of each node on its Rustdoc page.</p></div>
+<div><h3>Visitors</h3><p>Find or change every node of a type, at any depth, without writing the code that walks the tree.</p></div>
+<div><h3>Random trees</h3><p>Derive <code>Arbitrary</code> and use the generated trees in fuzz tests and property tests.</p></div>
+<div><h3>Pretty-printing</h3><p>Print any tree as source text, or format existing source and keep its comments.</p></div>
+<div><h3>Arena allocation</h3><p>One setting stores all the lists and boxes of a tree together in an arena. Your declarations stay the same.</p></div>
+<div><h3>Keyword classification</h3><p>Group keywords into sets, then choose which sets can also be used as names in each part of the grammar.</p></div>
 <div><a class="btn" href="docs/why.html">Read more</a></div></div>
 </div></section>
 
 <section class="band" id="well-designed"><div class="in two top"><div>
-<h2>A <em>well-designed</em> AST</h2>
-<p>Recursa gives you the primitives to define <em>precise</em> ASTs. In a precise AST, it isn't possible to represent a tree that can't be printed and parsed back.</p>
+<h2>A well-designed AST</h2>
+<p>Recursa gives you the primitives to define precise ASTs. In a precise AST, it isn't possible to represent a tree that can't be printed and parsed back.</p>
 <p>To achieve this, design your types with these rules. The guide explains them in <a href="docs/guide/precise-asts.html">Design a precise AST</a>.</p></div>
 <ul class="rules">
-<li>Use <em>enums</em> for the parts of your AST that are mutually exclusive, and <em>structs</em> for the parts that can vary independently.</li>
+<li>Use enums for the parts of your AST that are mutually exclusive, and structs for the parts that can vary independently.</li>
 <li>Use <code>zero_or_many!</code>, which is backed by a <code>Vec</code>, for a sequence of repeated syntax items that can be empty.</li>
-<li>Use <code>one_or_many!</code>, which is backed by a <code>Vec1</code>, for a sequence of repeated syntax items that <em>can't be empty</em>.</li>
+<li>Use <code>one_or_many!</code>, which is backed by a <code>Vec1</code>, for a sequence of repeated syntax items that can't be empty.</li>
 <li>Derive <code>Arbitrary</code> for your AST nodes, so that you can <a href="docs/how-to/random-input.html">fuzz test</a> an <code>ast</code> → <code>format</code> → <code>parse</code> round trip and assert that the resulting AST is equal to the initial one. If your grammar has operators, declare its parentheses with <a href="docs/reference/precedence.html#parentheses"><code>#[group(…)]</code></a>, so that they aren't part of the tree.</li>
 </ul></div></section>
 

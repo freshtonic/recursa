@@ -1,6 +1,6 @@
 # Rejection rules
 
-A rejection rule refuses input that has valid syntax. The error carries your own message.
+A rejection rule refuses input that has valid syntax, with an error message that you write.
 
 ```rust,ignore
 {{#include ../../../../examples/lighting/src/grammar.rs:reject}}

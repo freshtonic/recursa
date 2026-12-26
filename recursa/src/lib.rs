@@ -32,25 +32,19 @@
 //! # Key features
 //!
 //! With most parser generators, you write a grammar first and then write code that turns the parse
-//! result into the tree you want. With Recursa, you write the tree first, and its types are the
-//! grammar.
+//! result into the tree you want. With Recursa you write the tree, so there is no separate grammar
+//! file. The generator always gives you a lexer and a parser. The rest is optional:
 //!
-//! - **AST-first.** You start with the syntax tree that you want, and its types are the grammar.
-//! - **Optional railroad diagrams in Rustdoc.** With the `diagrams` feature, `cargo doc` adds a
-//!   diagram of the syntax to the page of every node.
-//! - **Optional [`Visitor`] and [`VisitorMut`].** Find or change every node of a type, at any
-//!   depth, without writing the code that walks the tree.
-//! - **Optional `Arbitrary`.** Generate random trees to use in fuzz tests and property tests.
-//! - **Optional pretty-printing.** Print any tree as source text, or format existing source and
-//!   keep its comments.
-//! - **Opt-in arena allocation.** One grammar setting stores the lists and boxes of a tree together
-//!   in an arena, and your declarations stay the same.
-//! - **Sophisticated keyword classification.** Group keywords into categories and named sets, then
-//!   choose which sets can also be used as names in each part of the grammar.
+//! - Railroad diagrams of the syntax, on the Rustdoc page of every node
+//! - A [`Visitor`] or [`VisitorMut`] that finds or changes every node of a type, at any depth
+//! - Random trees for fuzz tests and property tests, through `Arbitrary`
+//! - Pretty-printing, for any tree or for existing source with its comments
+//! - Arena allocation of the lists and boxes in a tree, from one setting
+//! - Keyword classification, to choose which keywords can also be names in each part of the grammar
 //!
 //! # Getting started
 //!
-//! Recursa has two crates. Your program uses this one. Your build script uses `recursa-codegen`:
+//! Your program uses this crate, and your build script uses `recursa-codegen`:
 //!
 //! ```console
 //! cargo add recursa
