@@ -11,7 +11,8 @@ LALR(1) parsers use little time and memory for nested input, because each level 
 adds a few bytes to a stack instead of a function call. Keeping a second parser would have
 meant maintaining two sets of behaviour for no clear benefit.
 
-The cost is that every grammar must be free of LALR(1) conflicts.
+The cost is that you must settle the LALR(1) conflicts in your grammar. See
+[Conflicts and lookahead](../reference/conflicts.md).
 
 ## Precedence works as it does in bison
 

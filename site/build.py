@@ -3,7 +3,9 @@
 
 The home page is site/index.html. A comment such as `<!-- include: FILE:ANCHOR -->` is replaced
 with the code between the `ANCHOR` comments of that file, and `<!-- include: NAME.svg -->` with a
-diagram from recursa/assets. The other pages are the mdBook in site/docs, built into out/docs.
+diagram from recursa/assets. site/404.html is the page for an address that does not exist. The other
+pages are the mdBook in site/docs, built into out/docs. The build fails if an internal link or anchor
+is broken.
 
 Usage: site/build.py    (needs mdbook on the PATH)
 """
@@ -12,12 +14,16 @@ import html
 import re
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 ASSETS = ROOT / "recursa" / "assets"
 OUT = SITE / "out"
+# The path of the site on GitHub Pages.
+BASE = "/recursa/"
 
 
 def include(match):
@@ -34,11 +40,65 @@ def include(match):
     return html.escape(found[1].strip(), quote=False)
 
 
+def link_title():
+    """Makes the book's title on each page a link to the home page."""
+    title = '<h1 class="menu-title">Recursa</h1>'
+    link = f'<h1 class="menu-title"><a href="{BASE}">Recursa</a></h1>'
+    for path in (OUT / "docs").rglob("*.html"):
+        text = path.read_text()
+        if title in text:
+            path.write_text(text.replace(title, link))
+        elif 'class="menu-title"' in text:
+            raise SystemExit(f"error: {path} has a title that the build can't link")
+
+
+class Page(HTMLParser):
+    """Collects the anchors and the links of one page."""
+
+    def __init__(self, path):
+        super().__init__()
+        self.ids, self.links = set(), set()
+        self.feed(path.read_text())
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name == "id":
+                self.ids.add(value)
+            elif name in ("href", "src") and value:
+                self.links.add(value)
+
+
+def check_links():
+    """Stops the build if a page links to a page, file or anchor that isn't in the site."""
+    pages = {path: Page(path) for path in OUT.rglob("*.html")}
+    broken = []
+    for path, page in pages.items():
+        for link in page.links:
+            url = urlsplit(link)
+            if url.scheme or url.netloc:
+                continue
+            name = unquote(url.path)
+            if name.startswith(BASE):
+                target = OUT / name.removeprefix(BASE)
+            else:
+                target = path.parent / name if name else path
+            target = target.resolve()
+            if target.is_dir():
+                target /= "index.html"
+            anchor = unquote(url.fragment)
+            if not target.is_file() or (anchor and target in pages and anchor not in pages[target].ids):
+                broken.append(f"error: {path.relative_to(OUT)} has a broken link to {link}")
+    if broken:
+        raise SystemExit("\n".join(sorted(broken)))
+    print(f"checked the links of {len(pages)} pages")
+
+
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
     page = (SITE / "index.html").read_text()
     (OUT / "index.html").write_text(re.sub(r"<!-- include: (\S+) -->", include, page))
+    shutil.copy(SITE / "404.html", OUT)
     shutil.copytree(ASSETS, OUT / "assets")
 
     # mdBook takes the page icon from the theme directory; Git ignores this copy.
@@ -47,6 +107,8 @@ def main():
     shutil.copytree(ASSETS, OUT / "docs" / "assets")
     shutil.copy(SITE / "docs" / "pipeline.svg", OUT / "docs" / "assets")
     (OUT / ".nojekyll").touch()
+    link_title()
+    check_links()
 
 
 if __name__ == "__main__":

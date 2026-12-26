@@ -8,10 +8,10 @@
 //!
 //! ```rust,ignore
 //! recursa::ast_node! {
+//!     #[group(LPAREN, this, RPAREN)]
 //!     pub enum Expr {
 //!         Integer(Integer),
 //!         Name(Name),
-//!         Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
 //!
 //!         #[parse(prec = UMINUS)]
 //!         Negate(#[tok(MINUS, this)] boxed!(Self)),
@@ -24,7 +24,8 @@
 //! }
 //! ```
 //!
-//! Recursa generated this railroad diagram from it. There is one path for each variant.
+//! Recursa generated this railroad diagram from it. There is one path for each variant, and
+//! one for the parentheses.
 //!
 #![doc = include_str!("../assets/railroad-expr.svg")]
 //!

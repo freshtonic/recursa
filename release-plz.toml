@@ -72,3 +72,13 @@ publish = false
 name = "recursa-example-lighting"
 release = false
 publish = false
+
+[[package]]
+name = "recursa-example-keyword-names"
+release = false
+publish = false
+
+[[package]]
+name = "recursa-example-arena"
+release = false
+publish = false

@@ -13,6 +13,10 @@
 
 `Vec1` is a list that is never empty, so reading its first item can't fail.
 
+`zero_or_many!(T)` and `Option<one_or_many!(T)>` accept the same input. Use `zero_or_many!`
+unless a missing list means something different from a list. With the `Option` form, code that
+reads the tree must handle the missing list first, and can then rely on a first item.
+
 ## Tokens on a list field
 
 `#[tok(…)]` on a list field could mean two things. For example:

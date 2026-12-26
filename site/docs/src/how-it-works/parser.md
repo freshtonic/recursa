@@ -30,7 +30,8 @@ where one keyword depends on the word after it.
 
 If the next token isn't enough to decide, the grammar has a
 [conflict](../reference/conflicts.md). Some parser generators pick one option and print a
-warning. Recursa stops the build.
+warning. Recursa stops the build, except in
+[one harmless case](../reference/conflicts.md#the-one-case-that-is-settled-for-you).
 
 You settle a conflict with [precedence](../reference/precedence.md) or by naming it in the
 grammar. If it later goes away, the leftover declaration is reported too.

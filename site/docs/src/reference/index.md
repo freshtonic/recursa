@@ -21,9 +21,9 @@ Your build script passes the file that contains this module to
 
 **Writing a grammar**
 
-- [Attributes](attributes.md) that go on nodes, variants and fields
 - [Matchers](matchers.md) for text that a regular expression can't match
 - [Keywords as names](keyword-sets.md), for keywords that aren't reserved
+- [Attributes](attributes.md) that go on nodes, variants and fields
 - [Precedence](precedence.md)
 - [Conflicts and lookahead](conflicts.md)
 - [Rejection rules](rejections.md) and [validation functions](validation.md)

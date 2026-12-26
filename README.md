@@ -15,10 +15,10 @@ This type is the grammar of an arithmetic expression:
 
 ```rust,ignore
 recursa::ast_node! {
+    #[group(LPAREN, this, RPAREN)]
     pub enum Expr {
         Integer(Integer),
         Name(Name),
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
 
         #[parse(prec = UMINUS)]
         Negate(#[tok(MINUS, this)] boxed!(Self)),
@@ -32,10 +32,10 @@ recursa::ast_node! {
 ```
 
 Recursa generated this railroad diagram from it. There is one path for each
-variant:
+variant, and one for the parentheses:
 
 <p align="center">
-  <img src="recursa/assets/railroad-expr.svg" alt="Railroad diagram of Expr, with one track for each of its eight variants">
+  <img src="recursa/assets/railroad-expr.svg" alt="Railroad diagram of Expr, with one path for each of its seven variants and one for parentheses">
 </p>
 
 ## Key features
@@ -299,6 +299,8 @@ to those adapters.
 | [`recursa-example-expressions`](examples/expressions) | Compiled and runnable declared-precedence expression example |
 | [`recursa-example-agenda`](examples/agenda) | The small grammar that the getting started guide builds |
 | [`recursa-example-lighting`](examples/lighting) | The grammar and code behind the guide and how-to pages |
+| [`recursa-example-keyword-names`](examples/keyword-names) | A grammar in which some keywords can also be names |
+| [`recursa-example-arena`](examples/arena) | A grammar that stores its tree in an arena |
 
 Most applications depend on `recursa` and use `recursa-codegen` only from
 `build.rs`. The other packages document implementation and advanced support

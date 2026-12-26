@@ -54,10 +54,10 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
+    #[group(LPAREN, this, RPAREN)]
     pub enum Expr {
         Integer(Integer),
         Name(Name),
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
 
         /// `MINUS` is the rule's only terminal, so the override is what gives the prefix form
         /// its own level: `UMINUS` is a precedence-only name above `CARET`.

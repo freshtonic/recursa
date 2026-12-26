@@ -8,7 +8,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = match expression {
         grammar::Expr::Integer(_) => "integer",
         grammar::Expr::Name(_) => "name",
-        grammar::Expr::Parenthesized(_) => "parenthesized expression",
         grammar::Expr::Negate(_) => "prefix negation",
         grammar::Expr::Factorial(_) => "postfix factorial",
         grammar::Expr::Power(_, _) => "power",
