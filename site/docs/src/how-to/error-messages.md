@@ -8,11 +8,18 @@ the message that you wrote. This function turns all of that into a line, a colum
 {{#include ../../../../examples/lighting/src/lib.rs:errors}}
 ```
 
-For example:
+These are three pieces of invalid input, each with its message:
 
 ```text
-1:14: expected `at`
-2:9: expected `(` or `-` or a name or a number
+{{#include ../../../../examples/lighting/errors.txt:missing}}
+```
+
+```text
+{{#include ../../../../examples/lighting/errors.txt:value}}
+```
+
+```text
+{{#include ../../../../examples/lighting/errors.txt:rejected}}
 ```
 
 `expected()` returns Recursa's own names for tokens, such as `fixed:AT` for the keyword `at`. The

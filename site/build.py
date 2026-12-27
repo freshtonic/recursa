@@ -2,7 +2,7 @@
 """Build the website into site/out.
 
 The home page is site/index.html. A comment such as `<!-- include: FILE:ANCHOR -->` is replaced
-with the code between the `ANCHOR` comments of that file, and `<!-- include: NAME.svg -->` with a
+with the text between the `ANCHOR` lines of that file, or the whole file if it names no anchor, and `<!-- include: NAME.svg -->` with a
 diagram from recursa/assets. site/404.html is the page for an address that does not exist. The other
 pages are the mdBook in site/docs, built into out/docs. The build fails if an internal link or anchor
 is broken.
@@ -34,7 +34,9 @@ def include(match):
         svg = re.sub(r"<style.*?</style>", "", (ASSETS / name).read_text(), flags=re.S)
         return re.sub(r' style="[^"]*"', "", svg, count=1).strip()
     text = (ROOT / name).read_text()
-    found = re.search(rf"// ANCHOR: {anchor}\n(.*?)// ANCHOR_END: {anchor}\n", text, re.S)
+    if not anchor:
+        return html.escape(text.strip(), quote=False)
+    found = re.search(rf"^(?:// )?ANCHOR: {anchor}\n(.*?)^(?:// )?ANCHOR_END: {anchor}\n", text, re.S | re.M)
     if not found:
         raise SystemExit(f"error: {name} has no anchor {anchor}")
     return html.escape(found[1].strip(), quote=False)
@@ -105,7 +107,8 @@ def main():
     shutil.copy(ASSETS / "logo.svg", SITE / "docs" / "theme" / "favicon.svg")
     subprocess.run(["mdbook", "build", SITE / "docs", "--dest-dir", OUT / "docs"], check=True)
     shutil.copytree(ASSETS, OUT / "docs" / "assets")
-    shutil.copy(SITE / "docs" / "pipeline.svg", OUT / "docs" / "assets")
+    for name in ("pipeline.svg", "conflict.svg"):
+        shutil.copy(SITE / "docs" / name, OUT / "docs" / "assets")
     (OUT / ".nojekyll").touch()
     link_title()
     check_links()

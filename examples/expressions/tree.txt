@@ -1,0 +1,11 @@
+-a! + 2 * (3 + b)
+
+Add
+  Negate
+    Factorial
+      Name a
+  Multiply
+    Integer 2
+    Add
+      Integer 3
+      Name b

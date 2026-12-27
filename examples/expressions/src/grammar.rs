@@ -16,6 +16,7 @@ recursa::grammar! {
     keyword_matching = sensitive,
 }
 
+// ANCHOR: tokens
 recursa::tokens! {
     ignore = r"[ \t\n\r]+",
     punctuation {
@@ -35,9 +36,10 @@ recursa::tokens! {
         left(bp = 40) { BANG },
     }
 }
+// ANCHOR_END: tokens
 
+// ANCHOR: nodes
 recursa::ast_node! {
-
     pub struct Integer {
         #[lex(pattern = r"[0-9]+")]
         pub text: IntegerText,
@@ -45,7 +47,6 @@ recursa::ast_node! {
 }
 
 recursa::ast_node! {
-
     pub struct Name {
         #[lex(pattern = r"[A-Za-z_][A-Za-z0-9_]*")]
         pub text: NameText,
@@ -53,14 +54,12 @@ recursa::ast_node! {
 }
 
 recursa::ast_node! {
-
     #[group(LPAREN, this, RPAREN)]
     pub enum Expr {
         Integer(Integer),
         Name(Name),
 
-        /// `MINUS` is the rule's only terminal, so the override is what gives the prefix form
-        /// its own level: `UMINUS` is a precedence-only name above `CARET`.
+        /// `UMINUS` is the name of a precedence level, not a token.
         #[parse(prec = UMINUS)]
         Negate(#[tok(MINUS, this)] boxed!(Self)),
 
@@ -73,3 +72,4 @@ recursa::ast_node! {
         Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
     }
 }
+// ANCHOR_END: nodes

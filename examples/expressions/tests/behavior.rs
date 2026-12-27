@@ -76,6 +76,35 @@ fn precedence_and_associativity_are_visible_in_the_ast() {
     assert_eq!(integer(&four), "4");
 }
 
+/// Writes a tree with one node on each line, in the short form that the website uses.
+fn outline(expression: &grammar::Expr<'_>, depth: usize) -> String {
+    use grammar::Expr;
+
+    let (name, operands) = match expression {
+        Expr::Integer(integer) => (format!("Integer {}", integer.text.text()), vec![]),
+        Expr::Name(name) => (format!("Name {}", name.text.text()), vec![]),
+        Expr::Negate(inner) => ("Negate".to_owned(), vec![inner]),
+        Expr::Factorial(inner) => ("Factorial".to_owned(), vec![inner]),
+        Expr::Power(left, right) => ("Power".to_owned(), vec![left, right]),
+        Expr::Multiply(left, right) => ("Multiply".to_owned(), vec![left, right]),
+        Expr::Add(left, right) => ("Add".to_owned(), vec![left, right]),
+    };
+    let mut tree = format!("{}{name}\n", "  ".repeat(depth));
+    for operand in operands {
+        tree.push_str(&outline(operand, depth + 1));
+    }
+    tree
+}
+
+/// The home page of the website shows the input and the tree in `tree.txt`.
+#[test]
+fn the_tree_on_the_website_is_correct() {
+    let (source, tree) = include_str!("../tree.txt")
+        .split_once("\n\n")
+        .expect("a blank line between the input and the tree");
+    assert_eq!(outline(&parse(source).expect("parses"), 0), tree);
+}
+
 #[cfg(feature = "explorer")]
 #[test]
 fn a_recursive_expression_parses_through_the_erased_explorer_adapter() {

@@ -42,6 +42,7 @@ svg text{fill:var(--ink);font:700 14px "JetBrains Mono",monospace;text-anchor:mi
 .board div{height:10.5em;overflow-y:auto;scrollbar-width:none;overflow-wrap:anywhere;white-space:pre-wrap}.board mark{background:var(--fire);color:#17160f;border-radius:3px}
 pre{margin:0;background:var(--code);border-radius:12px;padding:18px 20px;overflow-x:auto;font:14.5px/1.6 "JetBrains Mono",monospace}
 code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere}pre code{font-size:inherit;overflow-wrap:normal}
+.install{background:var(--paper);margin-top:24px;padding:12px 18px;width:fit-content;max-width:100%}
 pre .a{color:var(--red)}pre .s{color:light-dark(#5b3fc4,#b9aaff)}pre .c{color:var(--soft)}pre .m{font-weight:700}
 .real{overflow-x:auto;margin-top:18px}.real svg{max-width:100%;height:auto;margin:auto}
 .real path{fill:none;stroke:var(--rail);stroke-width:3}.real rect{fill:var(--station);stroke:var(--rail);stroke-width:3}.real .railroad_canvas{fill:none;stroke:none}
@@ -67,6 +68,8 @@ footer .row{gap:8px 28px;padding-top:20px}
 <h1>The AST is the grammar.</h1>
 <p style="margin-top:20px">Recursa is a parser generator for Rust. You write the types of your syntax tree and annotate them with the tokens around each value. Recursa generates the lexer and the parser.</p>
 <p>The diagram shows the grammar for JSON. The red markers follow the path that the parser takes through a sample document. When a <code>Value</code> contains another <code>Value</code>, they start again from the left.</p>
+<pre class="install plain"><code>cargo add recursa
+cargo add --build recursa-codegen</code></pre>
 <div class="row" style="margin-top:24px"><a class="btn go" href="docs/getting-started.html">Get started</a><button class="btn" id="pause" aria-pressed="false">Pause</button><button class="btn" id="next">New sample</button></div>
 </div>
 <div><svg id="yard" role="img" aria-label="Railroad diagram of a JSON value. Markers follow the path for each token of a sample document."></svg>
@@ -93,6 +96,13 @@ footer .row{gap:8px 28px;padding-top:20px}
   }
 }</code></pre>
 <div class="real"><!-- include: railroad-expr.svg --></div></div>
+<div class="two top" style="margin-top:44px"><div><h3>The tree</h3>
+<p>The parentheses aren't in the result, because the shape of the tree already shows what they group. This is a short form of the tree, without the types that hold the text of each token.</p>
+<pre class="plain"><code><!-- include: examples/expressions/tree.txt --></code></pre></div>
+<div><h3>An error</h3>
+<p>A failed parse gives you the position and the tokens that would have been valid there, for you to turn into a message. You can also refuse input with a message of your own. These two come from the <a href="docs/how-to/error-messages.html">lighting example</a>.</p>
+<pre class="plain"><code><!-- include: examples/lighting/errors.txt:missing --></code></pre>
+<pre class="plain" style="margin-top:12px"><code><!-- include: examples/lighting/errors.txt:rejected --></code></pre></div></div>
 <p style="margin-top:28px"><a class="btn" href="docs/getting-started.html">Build a parser step by step</a></p>
 </div></section>
 
@@ -108,6 +118,7 @@ footer .row{gap:8px 28px;padding-top:20px}
 <div><h3>Arena allocation</h3><p>One setting stores all the lists and boxes of a tree together in an arena. Your declarations stay the same.</p></div>
 <div><h3>Keyword classification</h3><p>Group keywords into sets, then choose which sets can also be used as names in each part of the grammar.</p></div>
 <div><a class="btn" href="docs/why.html">Read more</a></div></div>
+<p style="margin:32px 0 0">The parser looks one token ahead, so some grammars have to be restructured. It stops at the first error and doesn't return a partial tree. Read the <a href="docs/how-it-works/limitations.html">limitations</a>, or <a href="docs/comparison.html">compare Recursa</a> with LALRPOP, pest, chumsky and winnow.</p>
 </div></section>
 
 <section class="band" id="well-designed"><div class="in two top"><div>
@@ -141,7 +152,7 @@ footer .row{gap:8px 28px;padding-top:20px}
 const $=i=>document.getElementById(i),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 // ---- colour the code samples
-document.querySelectorAll('pre code').forEach(c=>{c.innerHTML=esc(c.textContent).replace(/(\/\/.*)|(r?"[^"\n]*")|(#\[\w+)|(\b\w+!)/g,(m,a,b,d,e)=>`<span class="${a?'c':b?'s':d?'a':'m'}">${m}</span>`)});
+document.querySelectorAll('pre:not(.plain) code').forEach(c=>{c.innerHTML=esc(c.textContent).replace(/(\/\/.*)|(r?"[^"\n]*")|(#\[\w+)|(\b\w+!)/g,(m,a,b,d,e)=>`<span class="${a?'c':b?'s':d?'a':'m'}">${m}</span>`)});
 
 // ---- track layout: every piece knows its size, how to draw itself, and the way through for a value
 const R=12;let G=12,CW=8.4,labels=true;

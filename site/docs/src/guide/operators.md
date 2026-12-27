@@ -13,8 +13,12 @@ but Recursa's does.
 ## Allow parentheses
 
 `#[group(LPAREN, this, RPAREN)]` accepts parentheses around any `Expr`. They aren't in the tree:
-`(40 + 2) * 10` is a `Multiply` that holds an `Add`. The pretty-printer adds parentheses where the
+the `Multiply` below holds an `Add`, and nothing else records that there were parentheses. The pretty-printer adds parentheses where the
 tree needs them, and it can also [keep the others](../reference/precedence.md#parentheses) from the source.
+
+```text
+{{#include ../../../../examples/lighting/trees.txt:grouped}}
+```
 
 ## Declare precedence
 
@@ -34,6 +38,12 @@ recursa::tokens! {
 - `nonassoc` doesn't allow grouping, so with it on `<`, `a < b < c` is an error.
 
 List the levels from lowest to highest. Only their order matters, so you can leave gaps.
+
+Without the parentheses, the same numbers give a different tree:
+
+```text
+{{#include ../../../../examples/lighting/trees.txt:product_first}}
+```
 
 ## Use one token for two operators
 

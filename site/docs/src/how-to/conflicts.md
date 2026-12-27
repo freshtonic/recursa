@@ -10,7 +10,11 @@ lookahead `PLUS`; declare a precedence level for the lookahead token, or add
 ```
 
 After `1 + 2`, if the next token is another `+`, the parser could finish the first addition
-or start a new one. The `evidence` lines below the message show both choices.
+or start a new one:
+
+![After 1 + 2, with + as the next token, the parser can finish the addition, which gives (1 + 2) + 3, or continue, which gives 1 + (2 + 3)](../assets/conflict.svg)
+
+The `evidence` lines below the message show both choices.
 
 Try these fixes in order:
 

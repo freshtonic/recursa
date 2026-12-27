@@ -8,6 +8,7 @@ default-theme = "light"
 preferred-dark-theme = "coal"
 additional-css = ["theme/recursa.css"]
 git-repository-url = "https://github.com/freshtonic/recursa"
+edit-url-template = "https://github.com/freshtonic/recursa/edit/main/site/docs/{path}"
 site-url = "/recursa/docs/"
 smart-punctuation = false
 no-section-label = true

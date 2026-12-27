@@ -1,0 +1,21 @@
+Invalid input and the message for it. The website includes these samples, and tests/website.rs checks
+them. A blank line separates the input from the message.
+
+ANCHOR: missing
+light Kitchen;
+
+1:14: expected `at`
+ANCHOR_END: missing
+
+ANCHOR: value
+let x = 1;
+let y = ;
+
+2:9: expected `(` or `-` or a name or a number
+ANCHOR_END: value
+
+ANCHOR: rejected
+light Kitchen at 40 with steady, dimmed, flashing;
+
+1:42: a light can't be steady and flashing at once
+ANCHOR_END: rejected

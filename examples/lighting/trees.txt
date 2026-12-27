@@ -1,0 +1,56 @@
+Input and the tree that it parses to. The website includes these samples, and tests/website.rs checks
+them. A blank line separates the input from the tree.
+
+ANCHOR: light
+light Hall at 40 with steady, dimmed;
+
+Light
+  name: Hall
+  brightness: Number 40
+  modes: Some
+    Steady
+    Dimmed
+ANCHOR_END: light
+
+ANCHOR: no_modes
+light Hall at 40;
+
+Light
+  name: Hall
+  brightness: Number 40
+  modes: None
+ANCHOR_END: no_modes
+
+ANCHOR: product_first
+light Hall at 40 + 2 * 10;
+
+Light
+  name: Hall
+  brightness: Add
+    Number 40
+    Multiply
+      Number 2
+      Number 10
+  modes: None
+ANCHOR_END: product_first
+
+ANCHOR: grouped
+light Hall at (40 + 2) * 10;
+
+Light
+  name: Hall
+  brightness: Multiply
+    Add
+      Number 40
+      Number 2
+    Number 10
+  modes: None
+ANCHOR_END: grouped
+
+ANCHOR: announce
+announce "Doors open" please twice;
+
+Announce
+  message: "Doors open"
+  twice: true
+ANCHOR_END: announce

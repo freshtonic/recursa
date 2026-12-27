@@ -72,7 +72,6 @@ and an action in C for each rule that builds a node. The node types are declared
 else again. In Recursa, you write the node types and put the tokens on them. The parser builds
 the nodes, so there are no actions to write.
 
-With a parser combinator library, you write the parser as Rust functions, and any Rust code
-can go in them. Recursa's grammar is more limited: the parser looks only one token ahead, and
-invalid input gives you an error without a partial tree. The
-[limitations](how-it-works/limitations.md) page has the details.
+If you know those tools, [Coming from yacc or bison](yacc.md) shows where each part of a grammar
+goes. LALRPOP, pest, chumsky and winnow are in a [separate comparison](comparison.md), with the cases
+where one of them is the better choice.

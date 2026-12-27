@@ -16,6 +16,19 @@
 `zero_or_many!(T)` and `Option<one_or_many!(T)>` accept the same input. `zero_or_many!` is usually
 easier to work with, because you can loop over an empty `Vec` without checking for it first.
 
+The lighting grammar has an `Option<Modes>`, and `Modes` holds a `one_or_many!(Mode)`. With modes, you
+get a list of them:
+
+```text
+{{#include ../../../../examples/lighting/trees.txt:light}}
+```
+
+Without any, you get `None`, so you never have to handle an empty list there:
+
+```text
+{{#include ../../../../examples/lighting/trees.txt:no_modes}}
+```
+
 ## Tokens on a list field
 
 Suppose a light is declared like this:

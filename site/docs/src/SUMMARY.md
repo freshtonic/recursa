@@ -4,6 +4,8 @@
 
 - [Key features](why.md)
 - [Getting started](getting-started.md)
+- [Compare parser tools](comparison.md)
+- [Coming from yacc or bison](yacc.md)
 
 # Guide
 

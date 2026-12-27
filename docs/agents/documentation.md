@@ -112,7 +112,12 @@ records in `docs/adr`. Reference tables and the glossary can stay terse and regu
 Keep the names of the features the same on the home page, on the Key features page, in both READMEs
 and in `recursa/src/lib.rs`.
 
-The code samples come from the compiled `agenda`, `lighting`, `keyword-names` and `arena` examples.
+The code samples come from the compiled `agenda`, `lighting`, `expressions`, `keyword-names` and `arena`
+examples. The trees and error messages come from `examples/lighting/trees.txt`,
+`examples/lighting/errors.txt` and `examples/expressions/tree.txt`, which the tests of those examples
+check. The bison grammar in `site/docs/expressions.y` isn't tested, so run `bison` on it if you change
+it. The comparison page names the versions of the other tools that it describes. Check it against their
+documentation when you update it.
 The website also includes the changelogs of `recursa` and `recursa-codegen`. The files in `docs` are
 design records, and the website doesn't include them. When a change makes a page of the website
 wrong, update that page in the same pull request.

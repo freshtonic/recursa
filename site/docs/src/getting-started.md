@@ -7,6 +7,13 @@ meeting 09:15 with Priya about Budget, Hiring;
 meeting 10:30 with Sam;
 ```
 
+When it's finished, the program prints a summary of each meeting:
+
+```text
+09:15 with Priya, 2 topics
+10:30 with Sam, 0 topics
+```
+
 You need Rust 1.88 or newer.
 
 ## 1. Add the crates
