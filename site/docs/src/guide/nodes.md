@@ -20,7 +20,13 @@ This is the diagram for `Light`:
 
 ![Railroad diagram of a light: the word light, a name, the word at, an expression, an optional list of modes, and a semicolon](../assets/railroad-light.svg)
 
-The parser checks these tokens and then discards them, so the tree contains only the fields.
+The parser checks these tokens and then discards them, so the tree contains only the fields:
+
+```text
+{{#include ../../../../examples/lighting/trees.txt:light}}
+```
+
+The trees in this guide are written in a short form, without the types that hold the token text.
 
 ## Group tokens with the value they belong to
 

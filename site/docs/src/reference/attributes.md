@@ -21,6 +21,31 @@ field, it is that field.
 `optional(…)` and `#[presence(…)]` can list several tokens. The input must have all of them
 or none of them.
 
+### `tok` and `sep`
+
+```rust,ignore
+{{#include ../../../../examples/lighting/src/grammar.rs:light}}
+```
+
+```text
+{{#include ../../../../examples/lighting/trees.txt:light}}
+```
+
+With `#[tok(WITH, this_each)]` on the list, the input would be `with steady, with dimmed`. With
+`#[sep(COMMA, trailing)]`, both `steady, dimmed` and `steady, dimmed,` are accepted.
+
+### `optional` and `presence`
+
+```rust,ignore
+{{#include ../../../../examples/lighting/src/grammar.rs:optional}}
+```
+
+```text
+{{#include ../../../../examples/lighting/trees.txt:announce}}
+```
+
+`please` leaves no trace in the tree. Without `twice`, the field is `false`.
+
 ## Parsing
 
 | Attribute | Meaning |
