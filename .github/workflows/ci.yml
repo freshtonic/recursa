@@ -9,13 +9,51 @@ on:
 permissions:
   contents: read
 
+# A push to main never cancels the run of an earlier push. The later push can be a website change,
+# whose run skips the Rust jobs, and then nothing would test the earlier one.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
+  # Decides which of the other jobs and steps the change needs. See scripts/ci-scope.sh.
+  scope:
+    name: Scope
+    runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # A pull request is checked out as a merge commit, whose first parent is the base branch.
+          fetch-depth: 2
+      - name: Find the scope of the change
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ $EVENT == pull_request ]]; then
+            base=HEAD^1
+          else
+            base=$BEFORE
+            git fetch --quiet --depth=1 origin "$base" || base=
+          fi
+          paths=
+          if [[ -n $base ]]; then
+            paths=$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD)
+          fi
+          # Without a base there are no paths, and the scope is "full".
+          scope=$(printf '%s' "${paths:+$paths$'\n'}" | scripts/ci-scope.sh)
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          printf 'Scope: %s\n\n%s\n' "$scope" "$paths" | tee -a "$GITHUB_STEP_SUMMARY"
+
   fixture-locks:
     name: Fixture locks
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -31,6 +69,8 @@ jobs:
 
   msrv:
     name: Rust 1.88
+    needs: scope
+    if: needs.scope.outputs.scope != 'none'
     runs-on: ubuntu-latest
     env:
       # Nested Cargo processes spawned by the downstream fixture must use the
@@ -43,14 +83,26 @@ jobs:
           persist-credentials: false
       - name: Install Rust 1.88
         uses: dtolnay/rust-toolchain@1.88.0
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
       - name: Check workspace
         run: cargo +1.88.0 check --workspace --all-targets --all-features --locked
       - name: Smoke test generated downstream crate
+        if: needs.scope.outputs.scope == 'full'
         run: cargo +1.88.0 test -p recursa-codegen --test generated_lexing --locked a_downstream_crate_observes_typed_lexing_values_and_exact_matched_text -- --exact
 
   stable:
     name: Stable
+    needs: scope
+    if: needs.scope.outputs.scope != 'none'
     runs-on: ubuntu-latest
+    env:
+      # The recursa-codegen tests build many small crates, each in its own target directory, so
+      # Cargo compiles the same dependencies again for each one. sccache compiles them once.
+      RUSTC_WRAPPER: sccache
+      SCCACHE_CACHE_SIZE: 1G
+      # sccache can't cache an incremental build.
+      CARGO_INCREMENTAL: 0
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -60,8 +112,24 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - name: Install sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+      # A cache entry can't change after it is saved, so each run saves a new one and starts from
+      # the newest that exists.
+      - name: Cache compiler output
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/sccache
+          key: sccache-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sccache-${{ runner.os }}-
       - name: Test workspace
+        if: needs.scope.outputs.scope == 'full'
         run: cargo test --workspace --all-targets --all-features
+      - name: Test workspace without recursa-codegen
+        if: needs.scope.outputs.scope != 'full'
+        run: cargo test --workspace --exclude recursa-codegen --all-targets --all-features
       - name: Check formatting
         run: cargo fmt --all --check
       - name: Lint workspace
@@ -100,6 +168,8 @@ jobs:
 
   miri:
     name: Miri
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -110,5 +180,7 @@ jobs:
         uses: dtolnay/rust-toolchain@nightly
         with:
           components: miri
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
       - name: Run the LR value stack tests under Miri
         run: "cargo +nightly miri test -p recursa-core lr::value_stack:: --locked"

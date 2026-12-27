@@ -40,6 +40,24 @@ Tests reached by these commands must assert behavior, structure, diagnostics, or
 wall-clock duration. A test may use a timeout only to prove termination or prevent a hung process;
 the elapsed time is not a performance contract.
 
+## What CI skips
+
+The "Scope" job in `.github/workflows/ci.yml` passes the changed paths to `scripts/ci-scope.sh`,
+which picks one of three scopes:
+
+| Scope | When | What runs |
+| --- | --- | --- |
+| `none` | Only the website, prose or changelogs changed | No Rust job |
+| `examples` | The examples or the diagrams changed too | The Stable and Rust 1.88 lanes, without the `recursa-codegen` tests and the smoke test |
+| `full` | Anything else changed | Everything |
+
+A path that the script doesn't know gets the `full` scope. If a Rust test starts to read a file in
+`site/`, `docs/` or `examples/`, add that file to the `full` case of the script.
+
+The Stable lane compiles through sccache, because the downstream fixtures compile the same
+dependencies again in each target directory. A test that starts Cargo must not clear
+`RUSTC_WRAPPER`, unless it tests Cargo's own build output.
+
 ## Manual performance and aggregate evidence
 
 Benchmarks, representative-scale performance checks, execution-time budgets, and tests that rerun
