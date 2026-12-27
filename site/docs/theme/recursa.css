@@ -14,6 +14,7 @@ html.coal, .coal {
 html { font-family: "Hanken Grotesk", system-ui, sans-serif; }
 h1, h2, h3, .menu-title { font-family: Gabarito, "Hanken Grotesk", sans-serif; font-weight: 800; }
 .menu-title a { color: inherit; text-decoration: none; }
+.menu-title .version { font: 600 0.65em "JetBrains Mono", ui-monospace, monospace; vertical-align: middle; }
 .menu-title a:hover { text-decoration: underline; }
 .content main { line-height: 1.6; }
 .content img { max-width: 100%; }
@@ -25,4 +26,5 @@ html.coal, .coal { --table-border-color: #33371f; --table-header-bg: #2b2742; --
 .content table { margin-inline: 0; }
 .content th { text-align: start; }
 @media (min-width: 620px) { .content :not(pre) > code { white-space: nowrap; } }
+@media (max-width: 619px) { .menu-title { font-size: 1.8rem; } }
 @media (max-width: 619px) { .content table td, .content table th { padding: 4px 8px; } }

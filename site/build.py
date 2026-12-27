@@ -3,7 +3,8 @@
 
 The home page is site/index.html. A comment such as `<!-- include: FILE:ANCHOR -->` is replaced
 with the text between the `ANCHOR` lines of that file, or the whole file if it names no anchor, and `<!-- include: NAME.svg -->` with a
-diagram from recursa/assets. site/404.html is the page for an address that does not exist. The other
+diagram from recursa/assets. `<!-- version -->` is replaced with the version in recursa/Cargo.toml,
+which is also added to the title of the documentation pages. site/404.html is the page for an address that does not exist. The other
 pages are the mdBook in site/docs, built into out/docs. The build fails if an internal link or anchor
 is broken.
 
@@ -42,10 +43,19 @@ def include(match):
     return html.escape(found[1].strip(), quote=False)
 
 
-def link_title():
-    """Makes the book's title on each page a link to the home page."""
+def crate_version():
+    """Returns the version of the recursa crate."""
+    found = re.search(r'^version = "([^"]+)"$', (ROOT / "recursa" / "Cargo.toml").read_text(), re.M)
+    if not found:
+        raise SystemExit("error: recursa/Cargo.toml has no version")
+    return found[1]
+
+
+def link_title(version):
+    """Links the book's title on each page to the home page, and adds the version."""
     title = '<h1 class="menu-title">Recursa</h1>'
-    link = f'<h1 class="menu-title"><a href="{BASE}">Recursa</a></h1>'
+    link = f'<h1 class="menu-title"><a href="{BASE}">Recursa</a> '
+    link += f'<a class="version" href="{BASE}docs/changelog.html" aria-label="Version {version}, changelog">v{version}</a></h1>'
     for path in (OUT / "docs").rglob("*.html"):
         text = path.read_text()
         if title in text:
@@ -98,7 +108,8 @@ def check_links():
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
-    page = (SITE / "index.html").read_text()
+    version = crate_version()
+    page = (SITE / "index.html").read_text().replace("<!-- version -->", version)
     (OUT / "index.html").write_text(re.sub(r"<!-- include: (\S+) -->", include, page))
     shutil.copy(SITE / "404.html", OUT)
     shutil.copytree(ASSETS, OUT / "assets")
@@ -110,7 +121,7 @@ def main():
     for name in ("pipeline.svg", "conflict.svg"):
         shutil.copy(SITE / "docs" / name, OUT / "docs" / "assets")
     (OUT / ".nojekyll").touch()
-    link_title()
+    link_title(version)
     check_links()
 
 
