@@ -14,6 +14,7 @@ are the ones you are most likely to see:
 | `RCA0401` | [Reduce/reduce conflict](conflicts.md): two rules finish at the same point |
 | `RCA1017` | The Cargo features skip a [language version](configurations.md) |
 | `RCA3106` | A token name isn't declared |
+| `RCA3113` | `#[tok]` or another removed attribute is used. The message says what to write instead |
 | `RCA3110` | Two `matchers`, `literals` or `lexer_tokens` entries have the same name |
 | `RCA3123` | Two keywords have the same name |
 | `RCA3132` | A lookahead entry uses a token that isn't in this build |
@@ -24,7 +25,7 @@ are the ones you are most likely to see:
 | `RCA3147` | A `pair` or `once` names the same variant twice |
 | `RCA3148` | Two rejection rules have the same pair |
 | `RCA3149` | A rejection rule uses a variant that isn't in this build |
-| `RCA3152` | `this` on a list field [could mean two things](../guide/lists.md#tokens-on-a-list-field) |
+| `RCA3152` | `#[prefix]` or `#[suffix]` is on an optional list, where it [could mean two things](../guide/lists.md#tokens-on-a-list-field), or `#[prefix_each]` or `#[suffix_each]` isn't on a list |
 | `RCA3153` | `#[sep]` uses the name of a [lookahead filter](conflicts.md#lookahead-filters) |
 | `RCA3154` | One variant or text is classified twice |
 | `RCA3155` | A rule about text has no matching `#[classify]` |

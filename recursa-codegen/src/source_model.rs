@@ -17,7 +17,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use proc_macro2::Span;
+use proc_macro2::{Delimiter, Span};
 use regex_automata::dfa::{Automaton as _, StartKind, dense};
 use regex_automata::{Anchored, Input, MatchKind};
 use syn::ext::IdentExt as _;
@@ -278,7 +278,7 @@ pub(crate) enum PrecedenceOwner {
 /// One compiled lookahead filter: a fixed token that a table-driven parser's token
 /// feed reads as the merged kind `name` when the next record is one of `triggers`.
 ///
-/// The merged kind is not a token definition: `#[tok(name)]` stays unresolved, so grammar nodes
+/// The merged kind is not a token definition: `#[token(name)]` stays unresolved, so grammar nodes
 /// keep writing the underlying token and only LR lowering substitutes the merged kind.
 pub(crate) struct LookaheadFilter {
     /// The authored merged kind name, such as `NOT_LA`.
@@ -1114,10 +1114,8 @@ pub(crate) enum SourceModelDiagnosticKind {
     MultipleTokenSequences,
     /// Identifies the empty token sequence authored-source form.
     EmptyTokenSequence,
-    /// Identifies the multiple this anchors authored-source form.
-    MultipleThisAnchors,
-    /// Identifies the empty this anchor authored-source form.
-    EmptyThisAnchor,
+    /// A `#[prefix]` or `#[suffix]` is on a struct or variant without fields.
+    AffixWithoutValue,
     /// Identifies the unresolved fixed token authored-source form.
     UnresolvedFixedToken,
     /// Identifies the unsupported configured trait authored-source form.
@@ -1208,13 +1206,9 @@ pub(crate) enum SourceModelDiagnosticKind {
     UnterminatedOptionWithoutCloser,
     /// An `unterminated = ...` closed-matcher option names a value other than `to_end_of_input`.
     UnterminatedOptionUnknownValue,
-    /// A field-level `#[tok(..., this, ...)]` attaches to a `Vec`, `Vec1`, or `Option`-wrapped
-    /// repeated field without saying whether the author means the element-wise reading (each
-    /// repetition gets its own fixed tokens) or the container reading (the fixed tokens wrap the
-    /// whole list once). `this_each` confirms the element-wise reading explicitly; the container
-    /// reading needs the fixed tokens moved to the struct or variant, or onto a dedicated wrapper
-    /// Node.
-    ElementWiseAttachmentOnRepeatedField,
+    /// A plain `#[prefix]` or `#[suffix]` on an optional list doesn't say whether its tokens are
+    /// there for each item, for the list, or always; or an `_each` attribute isn't on a list.
+    AmbiguousListAffix,
     /// A position that cannot admit a `lookahead { ... }` merged kind names one: a `#[sep(...)]`
     /// separator, whose normalized form is a type reference shared by every repetition over the
     /// same separator rather than one grammar position of its own.
@@ -1412,12 +1406,10 @@ struct PendingPrecedenceOverride {
 #[derive(Clone, Copy)]
 /// Classifies the token attachment forms retained in the source model.
 enum TokenAttachment {
-    /// Identifies the struct body authored-source form.
-    StructBody,
-    /// Identifies the field authored-source form.
+    /// The body of a struct or an enum variant.
+    Declaration,
+    /// One field.
     Field,
-    /// Identifies the variant authored-source form.
-    Variant,
 }
 
 #[derive(Default)]
@@ -5156,7 +5148,7 @@ impl SourceModelBuilder<'_> {
                         origin,
                         configured,
                         fields,
-                        TokenAttachment::StructBody,
+                        TokenAttachment::Declaration,
                     );
                     if *style == ResolvedFieldStyle::Unit
                         && elements
@@ -5178,14 +5170,17 @@ impl SourceModelBuilder<'_> {
                         configured,
                         &mut self.diagnostics,
                     );
-                    if let Some(token_meta) =
-                        configured.iter().find(|meta| meta.path().is_ident("tok"))
+                    if let Some(token_meta) = configured
+                        .iter()
+                        .find(|meta| FixedAttribute::of(meta).is_some())
                     {
                         self.diagnostics.push(SourceModelDiagnostic {
                             kind: SourceModelDiagnosticKind::InvalidTokenPlacement,
                             sites: vec![self.site(origin, span_range(token_meta.span()))],
-                            message: "#[tok] belongs on each enum variant, not on the enum body"
-                                .to_owned(),
+                            message: format!(
+                                "#[{}] belongs on each enum variant, not on the enum body",
+                                path_text(token_meta.path()),
+                            ),
                         });
                     }
                     reject_removed_pratt_surface(
@@ -5218,7 +5213,7 @@ impl SourceModelBuilder<'_> {
                                     origin,
                                     &variant.metas,
                                     body.into_elements(),
-                                    TokenAttachment::Variant,
+                                    TokenAttachment::Declaration,
                                 );
                                 reject_removed_flat_attribute(
                                     &self.resolved,
@@ -7333,14 +7328,22 @@ impl TokenCatalog {
         metas: &[Meta],
     ) {
         for meta in metas {
-            if !meta.path().is_ident("tok") && !meta.path().is_ident("sep") {
-                continue;
-            }
-            let Meta::List(list) = meta else { continue };
-            let Ok(sequence) = TokenSequence::parse.parse2(list.tokens.clone()) else {
+            let entries = if FixedAttribute::of(meta).is_some() {
+                let Meta::List(list) = meta else { continue };
+                let Ok(affix) = AffixSyntax::parse.parse2(list.tokens.clone()) else {
+                    continue;
+                };
+                affix.into_tokens().collect::<Vec<_>>()
+            } else if meta.path().is_ident("sep") {
+                let Meta::List(list) = meta else { continue };
+                let Ok(sequence) = TokenSequence::parse.parse2(list.tokens.clone()) else {
+                    continue;
+                };
+                sequence.0
+            } else {
                 continue;
             };
-            for entry in sequence.0 {
+            for entry in entries {
                 let TokenSequenceEntry::Definition(spelling) = entry else {
                     continue;
                 };
@@ -7824,7 +7827,6 @@ impl TokenCatalog {
                     site: group_site,
                 });
             }
-            TokenSequenceEntry::This { .. } => return None,
         };
         let token_use = self.record_admitting_use(
             definition,
@@ -8321,7 +8323,6 @@ impl PositionalTokenPlanner {
             }
         };
         if let Some(span) = sequence.0.iter().find_map(|entry| match entry {
-            TokenSequenceEntry::This { span, .. } => Some(*span),
             TokenSequenceEntry::Optional { span, .. } => Some(*span),
             TokenSequenceEntry::Definition(_) | TokenSequenceEntry::Reference(_) => None,
         }) {
@@ -8360,7 +8361,14 @@ impl PositionalTokenPlanner {
         })
     }
 
-    /// Inserts positional fixed tokens around semantic fields according to authored attributes.
+    /// Inserts the fixed tokens that `#[token]`, `#[prefix]` and `#[suffix]` attributes declare.
+    ///
+    /// On a declaration body, the tokens go around all of its fields. On a field, a token either
+    /// attaches to the field's value or stands beside the field as an element of its own:
+    ///
+    /// - `always(...)` tokens, and plain affixes of a list, stand beside the field.
+    /// - Every other affix attaches, so an absent optional value has no tokens, and each element
+    ///   of a list has its own `_each` tokens.
     fn lower(
         resolved: &ResolvedSourceGrammar,
         tokens: &mut TokenCatalog,
@@ -8371,193 +8379,70 @@ impl PositionalTokenPlanner {
         attachment: TokenAttachment,
     ) -> Vec<GrammarElement> {
         Self::reject_legacy_syntax(resolved, origin, metas, diagnostics);
-        let token_metas = metas
-            .iter()
-            .filter(|meta| meta.path().is_ident("tok"))
-            .collect::<Vec<_>>();
-        if token_metas.len() > 1 {
-            diagnostics.push(SourceModelDiagnostic {
-                kind: SourceModelDiagnosticKind::MultipleTokenSequences,
-                sites: token_metas
-                    .iter()
-                    .map(|meta| source_site(resolved, origin, span_range(meta.span())))
-                    .collect(),
-                message: "an attachment accepts at most one #[tok(...)] sequence".to_owned(),
-            });
-            return body;
-        }
-        let Some(meta) = token_metas.first() else {
-            return body;
+        let target = match attachment {
+            TokenAttachment::Declaration if body.is_empty() => AffixTarget::Fieldless,
+            TokenAttachment::Declaration => AffixTarget::Body,
+            TokenAttachment::Field => {
+                let [GrammarElement::SemanticField { resolved_field, .. }] = body.as_slice() else {
+                    unreachable!("a field attachment owns exactly one semantic element")
+                };
+                AffixTarget::Field(FieldRepetition::of(resolved, *resolved_field))
+            }
         };
-        let Meta::List(list) = meta else {
-            diagnostics.push(SourceModelDiagnostic {
-                kind: SourceModelDiagnosticKind::EmptyTokenSequence,
-                sites: vec![source_site(resolved, origin, span_range(meta.span()))],
-                message: "#[tok] must contain one non-empty sequence".to_owned(),
-            });
-            return body;
-        };
-        let sequence = match TokenSequence::parse.parse2(list.tokens.clone()) {
-            Ok(sequence) => sequence,
+        let affixes = match Affixes::collect(metas, target) {
+            Ok(affixes) => affixes,
             Err(error) => {
                 diagnostics.push(SourceModelDiagnostic {
-                    kind: SourceModelDiagnosticKind::EmptyTokenSequence,
-                    sites: vec![source_site(resolved, origin, span_range(error.span()))],
-                    message: error.to_string(),
+                    kind: error.kind,
+                    sites: error
+                        .spans
+                        .iter()
+                        .map(|span| source_site(resolved, origin, span_range(*span)))
+                        .collect(),
+                    message: error.message,
                 });
                 return body;
             }
         };
-        if sequence.0.is_empty() {
-            diagnostics.push(SourceModelDiagnostic {
-                kind: SourceModelDiagnosticKind::EmptyTokenSequence,
-                sites: vec![source_site(resolved, origin, span_range(meta.span()))],
-                message: "#[tok] must contain one non-empty sequence".to_owned(),
+        let mut fixed = |entries: Vec<TokenSequenceEntry>| {
+            entries
+                .into_iter()
+                .filter_map(|entry| tokens.fixed_element(resolved, diagnostics, origin, entry))
+                .collect::<Vec<_>>()
+        };
+        // Token uses are recorded in source order.
+        let outer_before = fixed(affixes.outer_before);
+        let before = fixed(affixes.before);
+        let after = fixed(affixes.after);
+        let outer_after = fixed(affixes.outer_after);
+        // Every attached token may have failed to resolve, each with its own diagnostic. The field
+        // then stays unattached, because an attachment always has fixed syntax.
+        if !before.is_empty() || !after.is_empty() {
+            let [GrammarElement::SemanticField { attachment, .. }] = body.as_mut_slice() else {
+                unreachable!("only a field has attached fixed syntax")
+            };
+            *attachment = Some(FixedTokenAttachment {
+                before: before.into_iter().map(Self::attached).collect(),
+                after: after.into_iter().map(Self::attached).collect(),
             });
-            return body;
         }
-        let this_sites = sequence
-            .0
-            .iter()
-            .filter_map(|entry| match entry {
-                TokenSequenceEntry::This {
-                    span,
-                    explicit_each,
-                } => Some((*span, *explicit_each)),
-                TokenSequenceEntry::Definition(_)
-                | TokenSequenceEntry::Reference(_)
-                | TokenSequenceEntry::Optional { .. } => None,
-            })
-            .collect::<Vec<_>>();
-        if this_sites.len() > 1 {
-            diagnostics.push(SourceModelDiagnostic {
-                kind: SourceModelDiagnosticKind::MultipleThisAnchors,
-                sites: this_sites
-                    .iter()
-                    .map(|(span, _)| source_site(resolved, origin, span_range(*span)))
-                    .collect(),
-                message: "a #[tok(...)] sequence may contain at most one `this`".to_owned(),
-            });
-            return body;
-        }
-        if !this_sites.is_empty() && body.is_empty() {
-            diagnostics.push(SourceModelDiagnostic {
-                kind: SourceModelDiagnosticKind::EmptyThisAnchor,
-                sites: vec![source_site(resolved, origin, span_range(this_sites[0].0))],
-                message: "`this` cannot anchor an empty semantic body".to_owned(),
-            });
-            return body;
-        }
-
-        if !this_sites.is_empty() {
-            if matches!(attachment, TokenAttachment::Field) {
-                let (this_span, this_explicit_each) = this_sites[0];
-                if !this_explicit_each {
-                    let [GrammarElement::SemanticField { resolved_field, .. }] = body.as_slice()
-                    else {
-                        unreachable!("a field attachment owns exactly one semantic element")
-                    };
-                    if field_type_is_repeated(resolved, *resolved_field) == Some(true) {
-                        diagnostics.push(SourceModelDiagnostic {
-                            kind: SourceModelDiagnosticKind::ElementWiseAttachmentOnRepeatedField,
-                            sites: vec![source_site(resolved, origin, span_range(this_span))],
-                            message: "a field-level #[tok(...)] containing `this` attaches its \
-                                fixed tokens before and after EACH element of this repeated \
-                                field, not once around the whole list; write `this_each` to \
-                                confirm that reading, or move the fixed tokens to the struct or \
-                                variant (or a dedicated wrapper Node) to wrap the whole list once"
-                                .to_owned(),
-                        });
-                        return body;
-                    }
-                }
-                let mut before = Vec::new();
-                let mut after = Vec::new();
-                let mut seen_this = false;
-                for entry in sequence.0 {
-                    match entry {
-                        TokenSequenceEntry::This { .. } => seen_this = true,
-                        token => {
-                            if let Some(element) =
-                                tokens.fixed_element(resolved, diagnostics, origin, token)
-                            {
-                                let attached = match element {
-                                    GrammarElement::FixedToken {
-                                        token_use, site, ..
-                                    } => AttachedFixedSyntax::Required(AttachedFixedToken {
-                                        token_use,
-                                        site,
-                                    }),
-                                    GrammarElement::OptionalFixedTokenGroup {
-                                        tokens,
-                                        site,
-                                        ..
-                                    } => AttachedFixedSyntax::Optional { tokens, site },
-                                    GrammarElement::SemanticField { .. } => {
-                                        unreachable!("fixed-element lowering returns fixed syntax")
-                                    }
-                                };
-                                if seen_this {
-                                    after.push(attached);
-                                } else {
-                                    before.push(attached);
-                                }
-                            }
-                        }
-                    }
-                }
-                let [field] = body.as_mut_slice() else {
-                    unreachable!("a field attachment owns exactly one semantic element")
-                };
-                let field_attachment = match field {
-                    GrammarElement::SemanticField { attachment, .. } => attachment,
-                    GrammarElement::FixedToken { .. }
-                    | GrammarElement::OptionalFixedTokenGroup { .. } => {
-                        unreachable!("a field attachment owns one semantic element")
-                    }
-                };
-                // Every fixed token of the sequence may have failed to resolve, each with its
-                // own diagnostic: a token grammar that did not parse leaves no fixed token to
-                // resolve against. An attachment then carries no fixed syntax, and the field
-                // stays unattached rather than breaking the invariant later passes rely on.
-                *field_attachment = (!before.is_empty() || !after.is_empty())
-                    .then_some(FixedTokenAttachment { before, after });
-                return body;
-            }
-            let mut output = Vec::new();
-            for entry in sequence.0 {
-                match entry {
-                    TokenSequenceEntry::This { .. } => output.extend(body.clone()),
-                    token => {
-                        if let Some(element) =
-                            tokens.fixed_element(resolved, diagnostics, origin, token)
-                        {
-                            output.push(element);
-                        }
-                    }
-                }
-            }
-            return output;
-        }
-
-        let fixed = sequence
-            .0
-            .into_iter()
-            .filter_map(|token| tokens.fixed_element(resolved, diagnostics, origin, token))
-            .collect::<Vec<_>>();
-        Self::place_anchorless(fixed, body, attachment)
+        let mut output = outer_before;
+        output.extend(body);
+        output.extend(outer_after);
+        output
     }
 
-    /// Places an anchorless `#[tok(...)]` sequence before the semantic body it introduces.
-    fn place_anchorless(
-        mut fixed: Vec<GrammarElement>,
-        body: Vec<GrammarElement>,
-        attachment: TokenAttachment,
-    ) -> Vec<GrammarElement> {
-        match attachment {
-            TokenAttachment::StructBody | TokenAttachment::Field | TokenAttachment::Variant => {
-                fixed.extend(body);
-                fixed
+    /// Converts one fixed element to the form that a field attachment holds.
+    fn attached(element: GrammarElement) -> AttachedFixedSyntax {
+        match element {
+            GrammarElement::FixedToken {
+                token_use, site, ..
+            } => AttachedFixedSyntax::Required(AttachedFixedToken { token_use, site }),
+            GrammarElement::OptionalFixedTokenGroup { tokens, site, .. } => {
+                AttachedFixedSyntax::Optional { tokens, site }
+            }
+            GrammarElement::SemanticField { .. } => {
+                unreachable!("fixed-element lowering returns fixed syntax")
             }
         }
     }
@@ -8569,21 +8454,335 @@ impl PositionalTokenPlanner {
         metas: &[Meta],
         diagnostics: &mut Vec<SourceModelDiagnostic>,
     ) {
-        for meta in metas.iter().filter(|meta| {
-            matches!(
-                path_text(meta.path()).as_str(),
-                "kwd" | "surrounded" | "trailing"
-            )
-        }) {
+        for meta in metas {
+            let name = path_text(meta.path());
+            let advice = match name.as_str() {
+                "tok" => {
+                    "has been removed: write `#[prefix(A)]` and `#[suffix(B)]` in place of \
+                     `#[tok(A, this, B)]`, with spaces between the tokens; `#[prefix_each(A)]` in \
+                     place of `#[tok(A, this_each)]`; `#[token(A)]` in place of `#[tok(A)]` where \
+                     there are no fields; and `#[prefix(always(A))]` in place of `#[tok(A)]` on a \
+                     field"
+                }
+                "kwd" | "surrounded" | "trailing" => {
+                    "is unsupported; use #[token(...)], #[prefix(...)] and #[suffix(...)]"
+                }
+                _ => continue,
+            };
             diagnostics.push(SourceModelDiagnostic {
                 kind: SourceModelDiagnosticKind::UnsupportedFixedSyntax,
                 sites: vec![source_site(resolved, origin, span_range(meta.span()))],
-                message: format!(
-                    "#[{}] is unsupported; #[tok(...)] is the sole fixed-token syntax",
-                    path_text(meta.path()),
-                ),
+                message: format!("#[{name}] {advice}"),
             });
         }
+    }
+}
+
+/// Names one attribute that adds fixed tokens to a declaration body or a field.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FixedAttribute {
+    /// `#[token(...)]`: the whole syntax of a unit struct or a unit variant.
+    Token,
+    /// `#[prefix(...)]`: tokens before a body, a value or a whole list.
+    Prefix,
+    /// `#[suffix(...)]`: tokens after a body, a value or a whole list.
+    Suffix,
+    /// `#[prefix_each(...)]`: tokens before each item of a list.
+    PrefixEach,
+    /// `#[suffix_each(...)]`: tokens after each item of a list.
+    SuffixEach,
+}
+
+impl FixedAttribute {
+    /// Recognizes a fixed-token attribute by its name.
+    fn of(meta: &Meta) -> Option<Self> {
+        Some(match meta.path().get_ident()?.to_string().as_str() {
+            "token" => Self::Token,
+            "prefix" => Self::Prefix,
+            "suffix" => Self::Suffix,
+            "prefix_each" => Self::PrefixEach,
+            "suffix_each" => Self::SuffixEach,
+            _ => return None,
+        })
+    }
+}
+
+/// Says how many values one field holds, which decides where a plain affix goes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FieldRepetition {
+    /// One value, an optional value, or a type parameter whose shape isn't known here.
+    Single,
+    /// A list that is always there, though it can be empty.
+    List,
+    /// An `Option` around a list.
+    OptionalList,
+}
+
+impl FieldRepetition {
+    /// Classifies one resolved field through its aliases and boxes.
+    fn of(resolved: &ResolvedSourceGrammar, field: ResolvedFieldId) -> Self {
+        let mut optional = false;
+        // An alias cycle has its own diagnostic later; here it must only end.
+        let mut aliases = HashSet::new();
+        let mut ty = resolved
+            .nodes
+            .iter()
+            .flat_map(|node| node.fields.iter())
+            .find(|candidate| candidate.id == field)
+            .map(|field| &field.ty);
+        while let Some(current) = ty {
+            ty = match &current.kind {
+                ResolvedTypeKind::Semantic {
+                    target, arguments, ..
+                } => match target {
+                    SemanticTarget::Catalog(CatalogType::Vec | CatalogType::Vec1) => {
+                        return if optional {
+                            Self::OptionalList
+                        } else {
+                            Self::List
+                        };
+                    }
+                    SemanticTarget::Catalog(wrapper @ (CatalogType::Box | CatalogType::Option)) => {
+                        optional |= matches!(wrapper, CatalogType::Option);
+                        arguments.iter().find_map(|argument| match argument {
+                            ResolvedGenericArgument::Type(ty) => Some(ty),
+                            ResolvedGenericArgument::Lifetime(_)
+                            | ResolvedGenericArgument::Unsupported(_) => None,
+                        })
+                    }
+                    SemanticTarget::TypeAlias(alias) if aliases.insert(alias.index()) => resolved
+                        .type_aliases
+                        .get(alias.index())
+                        .filter(|candidate| candidate.id == *alias)
+                        .and_then(|alias| alias.target.as_ref()),
+                    _ => None,
+                },
+                ResolvedTypeKind::Group(inner)
+                | ResolvedTypeKind::Parenthesized(inner)
+                | ResolvedTypeKind::Reference(inner) => Some(inner),
+                _ => None,
+            };
+        }
+        Self::Single
+    }
+}
+
+/// Identifies what a set of fixed-token attributes is written on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum AffixTarget {
+    /// A struct or a variant without fields.
+    Fieldless,
+    /// A struct or a variant with fields.
+    Body,
+    /// One field.
+    Field(FieldRepetition),
+}
+
+/// Reports one misuse of a fixed-token attribute before it is tied to a source file.
+struct AffixError {
+    /// Selects the stable diagnostic class.
+    kind: SourceModelDiagnosticKind,
+    /// Locates each attribute or token involved.
+    spans: Vec<Span>,
+    /// Says what to write instead.
+    message: String,
+}
+
+impl AffixError {
+    /// Builds a misuse report at one place.
+    fn at(kind: SourceModelDiagnosticKind, span: Span, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            spans: vec![span],
+            message: message.into(),
+        }
+    }
+}
+
+/// Holds the fixed tokens of one target in source order, split by what they belong to.
+#[derive(Default)]
+struct Affixes {
+    /// Tokens beside the target, before it.
+    outer_before: Vec<TokenSequenceEntry>,
+    /// Tokens attached to a field's value, before it.
+    before: Vec<TokenSequenceEntry>,
+    /// Tokens attached to a field's value, after it.
+    after: Vec<TokenSequenceEntry>,
+    /// Tokens beside the target, after it.
+    outer_after: Vec<TokenSequenceEntry>,
+}
+
+impl Affixes {
+    /// Reads every fixed-token attribute of one target and checks that each can be there.
+    fn collect(metas: &[Meta], target: AffixTarget) -> Result<Self, AffixError> {
+        let mut affixes = Self::default();
+        let mut seen: Vec<(FixedAttribute, Span)> = Vec::new();
+        for meta in metas {
+            let Some(attribute) = FixedAttribute::of(meta) else {
+                continue;
+            };
+            let span = meta.span();
+            let name = path_text(meta.path());
+            if let Some((_, first)) = seen.iter().find(|(earlier, _)| *earlier == attribute) {
+                return Err(AffixError {
+                    kind: SourceModelDiagnosticKind::MultipleTokenSequences,
+                    spans: vec![*first, span],
+                    message: format!("write one #[{name}(...)] that lists all of its tokens"),
+                });
+            }
+            seen.push((attribute, span));
+            Self::check_target(attribute, &name, span, target)?;
+            let syntax = match meta {
+                Meta::List(list) => {
+                    AffixSyntax::parse
+                        .parse2(list.tokens.clone())
+                        .map_err(|error| {
+                            AffixError::at(
+                                SourceModelDiagnosticKind::EmptyTokenSequence,
+                                error.span(),
+                                error.to_string(),
+                            )
+                        })?
+                }
+                Meta::Path(_) | Meta::NameValue(_) => AffixSyntax::default(),
+            };
+            if syntax.is_empty() {
+                return Err(AffixError::at(
+                    SourceModelDiagnosticKind::EmptyTokenSequence,
+                    span,
+                    format!("#[{name}(...)] must name at least one token"),
+                ));
+            }
+            affixes.add(attribute, syntax, target)?;
+        }
+        Ok(affixes)
+    }
+
+    /// Rejects an attribute that has no meaning on its target.
+    fn check_target(
+        attribute: FixedAttribute,
+        name: &str,
+        span: Span,
+        target: AffixTarget,
+    ) -> Result<(), AffixError> {
+        use FixedAttribute::{Prefix, PrefixEach, Suffix, SuffixEach, Token};
+        match (attribute, target) {
+            (Token, AffixTarget::Fieldless)
+            | (Prefix | Suffix, AffixTarget::Body | AffixTarget::Field(_))
+            | (
+                PrefixEach | SuffixEach,
+                AffixTarget::Field(FieldRepetition::List | FieldRepetition::OptionalList),
+            ) => Ok(()),
+            (Token, AffixTarget::Body | AffixTarget::Field(_)) => Err(AffixError::at(
+                SourceModelDiagnosticKind::InvalidTokenPlacement,
+                span,
+                "#[token(...)] belongs on a struct or variant without fields; use \
+                 #[prefix(...)] or #[suffix(...)] here",
+            )),
+            (Prefix | Suffix, AffixTarget::Fieldless) => Err(AffixError::at(
+                SourceModelDiagnosticKind::AffixWithoutValue,
+                span,
+                format!(
+                    "#[{name}(...)] needs a field; use #[token(...)] where there are no fields"
+                ),
+            )),
+            (PrefixEach | SuffixEach, _) => Err(AffixError::at(
+                SourceModelDiagnosticKind::AmbiguousListAffix,
+                span,
+                format!(
+                    "#[{name}(...)] belongs on a list field; use #[{}(...)] here",
+                    name.trim_end_matches("_each"),
+                ),
+            )),
+        }
+    }
+
+    /// Files the tokens of one checked attribute under what they belong to.
+    fn add(
+        &mut self,
+        attribute: FixedAttribute,
+        syntax: AffixSyntax,
+        target: AffixTarget,
+    ) -> Result<(), AffixError> {
+        use FixedAttribute::{Prefix, PrefixEach, Suffix, SuffixEach, Token};
+        let is_prefix = matches!(attribute, Token | Prefix | PrefixEach);
+        let AffixSyntax {
+            leading,
+            always,
+            trailing,
+        } = syntax;
+        let (attached, always) = match always {
+            None => (leading, Vec::new()),
+            Some(always) => {
+                if !matches!(
+                    (attribute, target),
+                    (Prefix | Suffix, AffixTarget::Field(_))
+                ) {
+                    return Err(AffixError::at(
+                        SourceModelDiagnosticKind::EmptyTokenSequence,
+                        always.span,
+                        "always(...) belongs in the #[prefix(...)] or #[suffix(...)] of a field",
+                    ));
+                }
+                let (outside, attached) = if is_prefix {
+                    (leading, trailing)
+                } else {
+                    (trailing, leading)
+                };
+                if !outside.is_empty() {
+                    return Err(AffixError::at(
+                        SourceModelDiagnosticKind::EmptyTokenSequence,
+                        always.span,
+                        if is_prefix {
+                            "always(...) must come first in #[prefix(...)]"
+                        } else {
+                            "always(...) must come last in #[suffix(...)]"
+                        },
+                    ));
+                }
+                (attached, always.tokens)
+            }
+        };
+        if matches!(attribute, Prefix | Suffix)
+            && target == AffixTarget::Field(FieldRepetition::OptionalList)
+            && let Some(entry) = attached.first()
+        {
+            let name = if is_prefix { "prefix" } else { "suffix" };
+            return Err(AffixError::at(
+                SourceModelDiagnosticKind::AmbiguousListAffix,
+                entry.span(),
+                format!(
+                    "a token around an optional list must say when it is there: write \
+                     #[{name}_each(...)] for a token at each item, or \
+                     #[{name}(always(...))] for one that is there even without the list; for one \
+                     token that is there only with the list, put the list in a struct with \
+                     #[{name}(...)] and make that struct optional"
+                ),
+            ));
+        }
+        let beside = match target {
+            AffixTarget::Fieldless | AffixTarget::Body => true,
+            AffixTarget::Field(FieldRepetition::Single) => false,
+            AffixTarget::Field(FieldRepetition::List | FieldRepetition::OptionalList) => {
+                !matches!(attribute, PrefixEach | SuffixEach)
+            }
+        };
+        if is_prefix {
+            self.outer_before.extend(always);
+            if beside {
+                self.outer_before.extend(attached);
+            } else {
+                self.before.extend(attached);
+            }
+        } else {
+            if beside {
+                self.outer_after.extend(attached);
+            } else {
+                self.after.extend(attached);
+            }
+            self.outer_after.extend(always);
+        }
+        Ok(())
     }
 }
 
@@ -8773,23 +8972,6 @@ fn resolved_type_is_repeated(resolved: &ResolvedSourceGrammar, ty: &ResolvedType
         | ResolvedTypeKind::Tuple(_)
         | ResolvedTypeKind::Unsupported => Some(false),
     }
-}
-
-/// Derives whether one resolved field's own type repeats its element, by identity lookup against
-/// every Node's flattened field list.
-///
-/// Used where a `SourceModelBuilder`'s cached field-position index is not in scope (field-level
-/// `#[tok(...)]` lowering runs before that index is consulted elsewhere).
-fn field_type_is_repeated(
-    resolved: &ResolvedSourceGrammar,
-    field: ResolvedFieldId,
-) -> Option<bool> {
-    let resolved_field = resolved
-        .nodes
-        .iter()
-        .flat_map(|node| node.fields.iter())
-        .find(|candidate| candidate.id == field)?;
-    resolved_type_is_repeated(resolved, &resolved_field.ty)
 }
 
 /// Derives the source site from the retained source model and its correlations.
@@ -10206,14 +10388,6 @@ enum TokenSequenceEntry {
     Definition(LitStr),
     /// Identifies the reference authored-source form.
     Reference(syn::Ident),
-    /// Identifies the this authored-source form.
-    This {
-        /// Locates the authored `this` or `this_each` anchor.
-        span: Span,
-        /// Distinguishes the explicit `this_each` spelling, which confirms the per-element
-        /// reading on a repeated field, from plain `this`.
-        explicit_each: bool,
-    },
     /// Identifies one erased, atomic optional fixed-token group.
     Optional {
         /// Supplies the non-empty unnested fixed-token sequence.
@@ -10221,6 +10395,153 @@ enum TokenSequenceEntry {
         /// Locates the authored `optional` entry.
         span: Span,
     },
+}
+
+impl TokenSequenceEntry {
+    /// Locates the entry for a diagnostic.
+    fn span(&self) -> Span {
+        match self {
+            Self::Definition(spelling) => spelling.span(),
+            Self::Reference(ident) => ident.span(),
+            Self::Optional { span, .. } => *span,
+        }
+    }
+}
+
+/// Holds the space-separated tokens of one `#[token]`, `#[prefix]` or `#[suffix]` attribute.
+#[derive(Default)]
+struct AffixSyntax {
+    /// The tokens before `always(...)`, or all of them when there is no `always(...)`.
+    leading: Vec<TokenSequenceEntry>,
+    /// The tokens that are there even when the field's optional value is absent.
+    always: Option<AlwaysSyntax>,
+    /// The tokens after `always(...)`.
+    trailing: Vec<TokenSequenceEntry>,
+}
+
+/// Holds one authored `always(...)` group.
+struct AlwaysSyntax {
+    /// The non-empty tokens of the group.
+    tokens: Vec<TokenSequenceEntry>,
+    /// Locates the word `always`.
+    span: Span,
+}
+
+impl AffixSyntax {
+    /// Reports whether the attribute names no token.
+    fn is_empty(&self) -> bool {
+        self.leading.is_empty() && self.always.is_none() && self.trailing.is_empty()
+    }
+
+    /// Returns every authored token in source order, including the ones inside a group.
+    fn into_tokens(self) -> impl Iterator<Item = TokenSequenceEntry> {
+        self.leading
+            .into_iter()
+            .chain(self.always.into_iter().flat_map(|always| always.tokens))
+            .chain(self.trailing)
+            .flat_map(|entry| match entry {
+                TokenSequenceEntry::Optional { tokens, .. } => tokens,
+                token => vec![token],
+            })
+    }
+}
+
+impl Parse for AffixSyntax {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        let mut syntax = Self::default();
+        while !input.is_empty() {
+            if peek_group(input, "always") {
+                let word = syn::Ident::parse_any(input)?;
+                if syntax.always.is_some() {
+                    return Err(syn::Error::new(
+                        word.span(),
+                        "write one always(...) that lists all of its tokens",
+                    ));
+                }
+                let content;
+                syn::parenthesized!(content in input);
+                let mut tokens = Vec::new();
+                while !content.is_empty() {
+                    tokens.push(parse_affix_entry(&content)?);
+                }
+                if tokens.is_empty() {
+                    return Err(syn::Error::new(
+                        word.span(),
+                        "always(...) must name at least one token",
+                    ));
+                }
+                syntax.always = Some(AlwaysSyntax {
+                    tokens,
+                    span: word.span(),
+                });
+                continue;
+            }
+            let entry = parse_affix_entry(input)?;
+            if syntax.always.is_some() {
+                syntax.trailing.push(entry);
+            } else {
+                syntax.leading.push(entry);
+            }
+        }
+        Ok(syntax)
+    }
+}
+
+/// Reports whether the next tokens are `word(`, which tells a group from a token of that name.
+fn peek_group(input: ParseStream<'_>, word: &str) -> bool {
+    input
+        .cursor()
+        .ident()
+        .is_some_and(|(ident, rest)| ident == word && rest.group(Delimiter::Parenthesis).is_some())
+}
+
+/// Parses one token, or one `optional(...)` group, of a space-separated token list.
+fn parse_affix_entry(input: ParseStream<'_>) -> syn::Result<TokenSequenceEntry> {
+    if input.peek(Token![,]) {
+        return Err(input.error("separate the tokens with spaces, not commas"));
+    }
+    if peek_group(input, "optional") {
+        let word = syn::Ident::parse_any(input)?;
+        let content;
+        syn::parenthesized!(content in input);
+        let mut tokens = Vec::new();
+        while !content.is_empty() {
+            if peek_group(&content, "optional") {
+                return Err(content.error("optional(...) can't contain another optional(...)"));
+            }
+            tokens.push(parse_affix_entry(&content)?);
+        }
+        if tokens.is_empty() {
+            return Err(syn::Error::new(
+                word.span(),
+                "optional(...) must name at least one token",
+            ));
+        }
+        return Ok(TokenSequenceEntry::Optional {
+            tokens,
+            span: word.span(),
+        });
+    }
+    if input.peek(LitStr) {
+        return Ok(TokenSequenceEntry::Definition(input.parse()?));
+    }
+    let ident = syn::Ident::parse_any(input)?;
+    if ident == "this" || ident == "this_each" {
+        return Err(syn::Error::new(
+            ident.span(),
+            format!(
+                "`{ident}` isn't used here: #[prefix(...)] holds the tokens before the value and \
+                 #[suffix(...)] holds the tokens after it"
+            ),
+        ));
+    }
+    if input.peek(syn::token::Paren) {
+        return Err(syn::Error::new(
+            ident.span(),
+            format!("`{ident}(...)` isn't supported here"),
+        ));
+    }
+    Ok(TokenSequenceEntry::Reference(ident))
 }
 
 /// Classifies the fixed token syntax forms retained in the source model.
@@ -10428,12 +10749,11 @@ impl Parse for TokenSequence {
                             "optional(...) must contain a non-empty fixed-token sequence",
                         ));
                     }
-                    if nested.0.iter().any(|entry| {
-                        matches!(
-                            entry,
-                            TokenSequenceEntry::This { .. } | TokenSequenceEntry::Optional { .. }
-                        )
-                    }) {
+                    if nested
+                        .0
+                        .iter()
+                        .any(|entry| matches!(entry, TokenSequenceEntry::Optional { .. }))
+                    {
                         return Err(syn::Error::new(
                             ident.span(),
                             "optional(...) accepts only an unnested fixed-token sequence",
@@ -10443,16 +10763,11 @@ impl Parse for TokenSequence {
                         tokens: nested.0,
                         span: ident.span(),
                     });
-                } else if ident == "this" {
-                    entries.push(TokenSequenceEntry::This {
-                        span: ident.span(),
-                        explicit_each: false,
-                    });
-                } else if ident == "this_each" {
-                    entries.push(TokenSequenceEntry::This {
-                        span: ident.span(),
-                        explicit_each: true,
-                    });
+                } else if ident == "this" || ident == "this_each" {
+                    return Err(syn::Error::new(
+                        ident.span(),
+                        "a fixed-token sequence names tokens only",
+                    ));
                 } else {
                     entries.push(TokenSequenceEntry::Reference(ident));
                 }
@@ -10835,7 +11150,8 @@ mod tests {
 
 recursa::ast_node! {
 
-    #[tok("(", this, ")")]
+    #[prefix("(")]
+    #[suffix(")")]
     struct Root {
         value: Present,
     }
@@ -10843,7 +11159,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("PRESENT")]
+    #[token("PRESENT")]
     struct Present;
 }
 "#,
@@ -10900,14 +11216,15 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct Root {
-        #[tok("?", this, "!")]
+        #[prefix("?")]
+        #[suffix("!")]
         value: Option<Present>,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok("PRESENT")]
+    #[token("PRESENT")]
     struct Present;
 }
 "#,
@@ -10952,83 +11269,152 @@ recursa::ast_node! {
         );
     }
 
+    /// Lowers a root with one field, and returns the elements before the field, the element counts
+    /// of the field's attachment, and the elements after the field.
+    fn affix_shape(attributes: &str, ty: &str) -> (usize, Option<(usize, usize)>, usize) {
+        let report = model(&format!(
+            "recursa::grammar! {{ module = crate }}\nrecursa::ast_node! {{\n    struct Root {{\n        \
+             {attributes}\n        value: {ty},\n    }}\n}}\nrecursa::ast_node! {{\n    struct Leaf;\n}}\n"
+        ));
+        assert!(
+            report.diagnostics.is_empty(),
+            "{attributes} {ty}: {:?}",
+            report.diagnostics
+        );
+        let model = completed(report);
+        let elements = model.nodes[0].elements();
+        let field = elements
+            .iter()
+            .position(|element| element.kind() == GrammarElementKind::SemanticField)
+            .expect("the root keeps its field");
+        (
+            field,
+            elements[field]
+                .attachment()
+                .map(|attachment| (attachment.before.len(), attachment.after.len())),
+            elements.len() - field - 1,
+        )
+    }
+
     #[test]
-    fn field_level_this_on_a_repeated_field_requires_this_each_to_confirm_per_element_reading() {
-        // Plain `this` on a repeated field (`Vec`/`Vec1`/`Option`-wrapped) is ambiguous between
-        // wrapping each element and wrapping the whole list once; RCA3152 refuses to guess.
-        let ambiguous = model(
-            r#"recursa::grammar! { module = crate }
+    fn list_affixes_say_which_items_their_tokens_belong_to() {
+        // A plain affix is around the whole list, and an `_each` affix is around every item.
+        let around_list = r#"#[prefix("(")] #[suffix(")")] #[sep(",")]"#;
+        let around_items = r#"#[prefix_each("(")] #[suffix_each(")")] #[sep(",")]"#;
+        for list in ["one_or_many!(Leaf)", "zero_or_many!(Leaf)"] {
+            assert_eq!(affix_shape(around_list, list), (1, None, 1));
+            assert_eq!(affix_shape(around_items, list), (0, Some((1, 1)), 0));
+        }
+        assert_eq!(
+            affix_shape(
+                r#"#[prefix("[")] #[prefix_each("(")] #[suffix_each(")")] #[suffix("]")] #[sep(",")]"#,
+                "one_or_many!(Leaf)",
+            ),
+            (1, Some((1, 1)), 1),
+        );
+        assert_eq!(
+            affix_shape(around_items, "Option<one_or_many!(Leaf)>"),
+            (0, Some((1, 1)), 0),
+        );
+        assert_eq!(
+            affix_shape(
+                r#"#[prefix(always("(")) ] #[sep(",")]"#,
+                "Option<one_or_many!(Leaf)>",
+            ),
+            (1, None, 0),
+        );
 
-recursa::ast_node! {
-
-    struct Root {
-        #[tok("(", this, ")")]
-        #[sep(",")]
-        values: one_or_many!(Leaf),
+        // A plain affix on an optional list could be there with the list or always, and an `_each`
+        // affix needs a list.
+        for (attribute, ty) in [
+            (r#"#[prefix("(")]"#, "Option<one_or_many!(Leaf)>"),
+            (r#"#[suffix(")")]"#, "Option<one_or_many!(Leaf)>"),
+            (r#"#[prefix_each("(")]"#, "Leaf"),
+            (r#"#[suffix_each(")")]"#, "Option<Leaf>"),
+        ] {
+            let report = model(&format!(
+                "recursa::grammar! {{ module = crate }}\nrecursa::ast_node! {{\n    struct Root {{\n        \
+                 {attribute}\n        value: {ty},\n    }}\n}}\nrecursa::ast_node! {{\n    struct Leaf;\n}}\n"
+            ));
+            assert!(report.source_modeled.is_none(), "{attribute} {ty}");
+            assert_code(
+                &report,
+                SourceModelDiagnosticKind::AmbiguousListAffix,
+                "RCA3152",
+            );
+        }
     }
-}
 
-recursa::ast_node! {
-
-    struct Leaf;
-}
-"#,
+    #[test]
+    fn always_keeps_a_token_beside_an_optional_value() {
+        // Without `always`, the token belongs to the value and goes away with it.
+        assert_eq!(
+            affix_shape(r#"#[prefix(":")] #[suffix("!" "?")]"#, "Option<Leaf>"),
+            (0, Some((1, 2)), 0),
         );
-        assert!(ambiguous.source_modeled.is_none());
-        assert_code(
-            &ambiguous,
-            SourceModelDiagnosticKind::ElementWiseAttachmentOnRepeatedField,
-            "RCA3152",
+        assert_eq!(
+            affix_shape(
+                r#"#[prefix(always(":" "=") "(")] #[suffix(")" always(";"))]"#,
+                "Option<Leaf>",
+            ),
+            (2, Some((1, 1)), 1),
         );
-
-        // `this_each` says explicitly that the author means the per-element reading, so the
-        // long-standing element-wise attachment (locked since 9172444) still lowers cleanly.
-        let report = model(
-            r#"recursa::grammar! { module = crate }
-
-recursa::ast_node! {
-
-    struct Root {
-        #[tok("(", this_each, ")")]
-        #[sep(",")]
-        values: one_or_many!(Leaf),
+        assert_eq!(
+            affix_shape(r#"#[prefix(always(":" optional("=")))]"#, "Leaf"),
+            (2, None, 0),
+        );
     }
-}
 
-recursa::ast_node! {
-
-    struct Leaf;
-}
-"#,
-        );
-        assert!(report.diagnostics.is_empty(), "{:?}", report.diagnostics);
-        let confirmed = completed(report);
-        let attachment = confirmed.nodes[0].elements()[0]
-            .attachment()
-            .expect("this_each is retained as a field attachment");
-        assert_eq!(attachment.before.len(), 1);
-        assert_eq!(attachment.after.len(), 1);
-
-        // A non-repeated field (here `Option<Leaf>`) is never ambiguous, so plain `this` is
-        // unaffected by the new diagnostic.
-        let scalar = model(
-            r#"recursa::grammar! { module = crate }
-
-recursa::ast_node! {
-
-    struct Root {
-        #[tok("(", this, ")")]
-        value: Option<Leaf>,
-    }
-}
-
-recursa::ast_node! {
-
-    struct Leaf;
-}
-"#,
-        );
-        assert!(scalar.diagnostics.is_empty(), "{:?}", scalar.diagnostics);
+    #[test]
+    fn malformed_affixes_say_what_to_write() {
+        for (attribute, message) in [
+            (r#"#[prefix("a", "b")]"#, "separate the tokens with spaces"),
+            (
+                r#"#[prefix(optional("a", "b"))]"#,
+                "separate the tokens with spaces",
+            ),
+            (r#"#[prefix("a" this)]"#, "`this` isn't used here"),
+            (
+                r#"#[prefix("a" always("b"))]"#,
+                "always(...) must come first",
+            ),
+            (
+                r#"#[suffix(always("a") "b")]"#,
+                "always(...) must come last",
+            ),
+            (
+                r#"#[prefix(always("a") always("b"))]"#,
+                "write one always(...)",
+            ),
+            (
+                "#[prefix(always())]",
+                "always(...) must name at least one token",
+            ),
+            (
+                "#[prefix(optional())]",
+                "optional(...) must name at least one token",
+            ),
+            ("#[prefix()]", "#[prefix(...)] must name at least one token"),
+            ("#[suffix]", "#[suffix(...)] must name at least one token"),
+        ] {
+            let report = model(&format!(
+                "recursa::grammar! {{ module = crate }}\nrecursa::ast_node! {{\n    struct Root {{\n        \
+                 {attribute}\n        value: Leaf,\n    }}\n}}\nrecursa::ast_node! {{\n    struct Leaf;\n}}\n"
+            ));
+            assert_code(
+                &report,
+                SourceModelDiagnosticKind::EmptyTokenSequence,
+                "RCA3103",
+            );
+            assert!(
+                report
+                    .diagnostics
+                    .iter()
+                    .any(|diagnostic| diagnostic.message.contains(message)),
+                "{attribute}: {:?}",
+                report.diagnostics,
+            );
+        }
     }
 
     #[test]
@@ -11347,9 +11733,10 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     enum Choice {
-        #[tok("(", this, ")")]
+        #[prefix("(")]
+        #[suffix(")")]
         Wrapped(Leaf),
-        #[tok("NULL")]
+        #[token("NULL")]
         Null,
     }
 }
@@ -11391,7 +11778,7 @@ recursa::ast_node! {
     }
 
     #[test]
-    fn rejects_duplicate_this_anchors_removed_pratt_roles_and_legacy_fixed_syntax() {
+    fn rejects_duplicate_affixes_removed_pratt_roles_and_legacy_fixed_syntax() {
         let report = model(
             r#"recursa::grammar! { module = crate }
 
@@ -11400,10 +11787,11 @@ recursa::ast_node! {
     #[pratt]
     enum Expr {
         #[parse(prefix, bp = 10)]
-        #[tok("!", this)]
+        #[prefix("!")]
         Not(boxed!(Expr)),
 
-        #[tok("(", this, this, ")")]
+        #[prefix("(")]
+        #[prefix("[")]
         Group(boxed!(Expr)),
     }
 }
@@ -11423,12 +11811,12 @@ recursa::ast_node! {
             .map(|diagnostic| diagnostic.kind)
             .collect::<Vec<_>>();
         assert!(kinds.contains(&SourceModelDiagnosticKind::RemovedPrattSurface));
-        assert!(kinds.contains(&SourceModelDiagnosticKind::MultipleThisAnchors));
+        assert!(kinds.contains(&SourceModelDiagnosticKind::MultipleTokenSequences));
         assert!(kinds.contains(&SourceModelDiagnosticKind::UnsupportedFixedSyntax));
         assert_code(
             &report,
-            SourceModelDiagnosticKind::MultipleThisAnchors,
-            "RCA3104",
+            SourceModelDiagnosticKind::MultipleTokenSequences,
+            "RCA3102",
         );
         assert_code(
             &report,
@@ -11563,7 +11951,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(IF, this)]
+    #[prefix(IF)]
     struct Root {
         value: First,
     }
@@ -11571,13 +11959,13 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF")]
+    #[token("IF")]
     struct First;
 }
 
 recursa::ast_node! {
 
-    #[tok("IF")]
+    #[token("IF")]
     struct Second;
 }
 "#,
@@ -11688,7 +12076,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("LATE")]
+    #[token("LATE")]
     struct Later;
 }
 "#,
@@ -11738,7 +12126,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF")]
+    #[token("IF")]
     struct IfPresence;
 }
 "#,
@@ -12663,7 +13051,7 @@ recursa::ast_node! {
         assert_eq!(model.lookahead_filters[1].name, "NULLS_LA");
         assert_eq!(model.lookahead_filters[1].token, by_name("NULLS"));
         assert_eq!(model.lookahead_filters[1].triggers, [by_name("FIRST")]);
-        // A merged kind is not a token definition: `#[tok(NOT_LA)]` stays unresolved.
+        // A merged kind is not a token definition: `#[token(NOT_LA)]` stays unresolved.
         assert!(
             model
                 .token_definitions
@@ -12675,9 +13063,9 @@ recursa::ast_node! {
     #[test]
     fn a_removed_flat_attribute_has_a_structured_migration_diagnostic() {
         for declarations in [
-            "#[flat(pool)]\n    #[tok(\"a\")]\n    pub struct Root;",
-            "pub enum Root {\n        #[flat(pool)]\n        #[tok(\"a\")]\n        A,\n    }",
-            "pub struct Root {\n        #[flat(pool)]\n        pub value: Leaf,\n    }\n}\nrecursa::ast_node! {\n    #[tok(\"a\")]\n    pub struct Leaf;",
+            "#[flat(pool)]\n    #[token(\"a\")]\n    pub struct Root;",
+            "pub enum Root {\n        #[flat(pool)]\n        #[token(\"a\")]\n        A,\n    }",
+            "pub struct Root {\n        #[flat(pool)]\n        pub value: Leaf,\n    }\n}\nrecursa::ast_node! {\n    #[token(\"a\")]\n    pub struct Leaf;",
         ] {
             let source = format!(
                 "recursa::grammar! {{ module = crate }}\nrecursa::ast_node! {{\n    {declarations}\n}}\n"
@@ -12802,7 +13190,7 @@ recursa::tokens! {
 }
 recursa::ast_node! {
 
-    #[tok(NOT, BETWEEN, IN)]
+    #[token(NOT BETWEEN IN)]
     struct Root;
 }
 "#,
@@ -12937,7 +13325,7 @@ recursa::ast_node! {
 
     #[parse(prec = ESCAPE_ONLY)]
     struct Scope {
-        #[tok(LOCAL)]
+        #[prefix(always(LOCAL))]
         name: Name,
     }
 }
@@ -12946,8 +13334,8 @@ recursa::ast_node! {
     enum Expr {
         Name(Name),
         #[parse(prec = UMINUS)]
-        Sub(#[tok(LPAREN, SELECT, this, RPAREN)] Name),
-        Add(boxed!(Expr), #[tok(PLUS, this)] boxed!(Expr)),
+        Sub(#[prefix(LPAREN SELECT)] #[suffix(RPAREN)] Name),
+        Add(boxed!(Expr), #[prefix(PLUS)] boxed!(Expr)),
     }
 }
 recursa::ast_node! {
@@ -13327,8 +13715,8 @@ recursa::ast_node! {
 
     pub enum Expr {
         Name(Name),
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 recursa::ast_node! {
@@ -13375,7 +13763,7 @@ recursa::ast_node! {
 
     pub enum Expr {
         Name(Name),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 "#;
@@ -13517,9 +13905,9 @@ recursa::ast_node! {
 
     #[reject(pair(Plus, Star), message = "no", cite = "here")]
     pub enum Op {
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
     }
 }
@@ -13536,9 +13924,9 @@ recursa::ast_node! {
 
     #[reject(pair(Plus, Star), code = "42601")]
     pub enum Op {
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
     }
 }
@@ -13556,7 +13944,7 @@ recursa::ast_node! {
 
     #[reject(pair(Plus, Star), message = "no", cite = "here")]
     pub struct Op {
-        #[tok(PLUS, this)]
+        #[prefix(PLUS)]
         pub name: Name,
     }
 }
@@ -13574,9 +13962,9 @@ recursa::ast_node! {
 
     #[reject(pair(Plus, Missing), message = "no", cite = "here")]
     pub enum Op {
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
     }
 }
@@ -13594,9 +13982,9 @@ recursa::ast_node! {
 
     #[reject(pair(Plus, Plus), message = "no", cite = "here")]
     pub enum Op {
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
     }
 }
@@ -13616,9 +14004,9 @@ recursa::ast_node! {
     #[reject(pair(Plus, Star), message = "one", cite = "here")]
     #[reject(pair(Star, Plus), message = "two", cite = "here")]
     pub enum Op {
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
     }
 }
@@ -13638,10 +14026,10 @@ recursa::ast_node! {
 
     #[reject(pair(Plus, Star), message = "no", cite = "here")]
     pub enum Op {
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
         #[config(since = v2)]
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
     }
 }
@@ -13660,9 +14048,9 @@ recursa::ast_node! {
 
     pub enum Op {
         #[reject(pair(Plus, Star), message = "no", cite = "here")]
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
     }
 }
@@ -13700,10 +14088,10 @@ recursa::ast_node! {
 
     {attributes}
     pub enum Opt {{
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
         #[config(since = v2)]
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
         Named(Name),
     }}
@@ -13746,7 +14134,7 @@ recursa::ast_node! {
 
     #[classify(Named.text, fold = crate::fold, text("star", Star))]
     pub struct Op {
-        #[tok(PLUS, this)]
+        #[prefix(PLUS)]
         pub name: Name,
     }
 }
@@ -13819,7 +14207,7 @@ recursa::ast_node! {
 
     pub enum Opt {
         #[classify(Named.text, fold = crate::fold, text("star", Plus))]
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
         Named(Name),
     }
@@ -13839,7 +14227,7 @@ recursa::ast_node! {
 
     {attributes}
     pub struct Precision {{
-        #[tok(PLUS, this)]
+        #[prefix(PLUS)]
         pub name: Name,
     }}
 }}
@@ -13918,7 +14306,7 @@ recursa::ast_node! {
 
     {attributes}
     pub struct Wrapped {{
-        #[tok(PLUS, this)]
+        #[prefix(PLUS)]
         pub name: Name,
     }}
 }}
@@ -13930,10 +14318,10 @@ recursa::ast_node! {
                 r#"recursa::ast_node! {{
 
     pub enum Opt {{
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
         {attributes}
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
     }}
 }}
@@ -13983,7 +14371,7 @@ recursa::ast_node! {
 
     #[classify(via = name)]
     pub enum Opt {
-        #[tok(PLUS)]
+        #[token(PLUS)]
         Plus,
         Named(Name),
     }
@@ -14137,7 +14525,7 @@ recursa::tokens! {
         let admitted = model(&format!(
             r#"{PRELUDE}recursa::ast_node! {{
 
-    #[tok(NOT_LA, LIKE)]
+    #[token(NOT_LA LIKE)]
     struct Root;
 }}
 "#
@@ -14168,7 +14556,7 @@ recursa::tokens! {
         let unknown = model(&format!(
             r#"{PRELUDE}recursa::ast_node! {{
 
-    #[tok(WITH_LA)]
+    #[token(WITH_LA)]
     struct Root;
 }}
 "#
@@ -14200,7 +14588,7 @@ recursa::tokens! {
 }}
 recursa::ast_node! {{
 
-    #[tok(LIKE)]
+    #[token(LIKE)]
     struct Item;
 }}
 "#
@@ -14590,7 +14978,7 @@ recursa::ast_node! {
         );
     }
 
-    /// A grammar with Pretty, a field-level `#[tok(..., this)]` attachment and a
+    /// A grammar with Pretty, a field-level `#[prefix(...)]` attachment and a
     /// precedence-only name `ENDING`, whose level is the `precedence` block body `levels`.
     fn precedence_only_level_grammar(levels: &str) -> String {
         format!(
@@ -14613,14 +15001,14 @@ recursa::ast_node! {{
     #[parse(prec = ENDING)]
     struct Lit {{
         name: Name,
-        #[tok(DOT, this)]
+        #[prefix(DOT)]
         suffix: Option<Name>,
     }}
 }}
 recursa::ast_node! {{
     enum Expr {{
         Lit(Lit),
-        Add(boxed!(Expr), #[tok(PLUS, this)] boxed!(Expr)),
+        Add(boxed!(Expr), #[prefix(PLUS)] boxed!(Expr)),
     }}
 }}
 "#
@@ -14698,7 +15086,7 @@ recursa::ast_node! {{
 
 recursa::ast_node! {
 
-    #[tok("BEGIN")]
+    #[prefix("BEGIN")]
     struct Root {
         value: Leaf,
     }
@@ -14732,8 +15120,8 @@ recursa::ast_node! {
                 r#"recursa::grammar! { module = crate }
 recursa::ast_node! {
 
-    #[tok("A")]
-    #[tok("B")]
+    #[prefix("A")]
+    #[prefix("B")]
     struct Root {
         value: Leaf,
     }
@@ -14749,7 +15137,7 @@ recursa::ast_node! {
                 r#"recursa::grammar! { module = crate }
 recursa::ast_node! {
 
-    #[tok()]
+    #[prefix()]
     struct Root {
         value: Leaf,
     }
@@ -14765,18 +15153,18 @@ recursa::ast_node! {
                 r#"recursa::grammar! { module = crate }
 recursa::ast_node! {
 
-    #[tok(this)]
+    #[prefix("A")]
     struct Root;
 }
 "#,
-                SourceModelDiagnosticKind::EmptyThisAnchor,
+                SourceModelDiagnosticKind::AffixWithoutValue,
                 "RCA3105",
             ),
             (
                 r#"recursa::grammar! { module = crate }
 recursa::ast_node! {
 
-    #[tok("BAD")]
+    #[token("BAD")]
     enum Root {
         Variant,
     }
@@ -14789,7 +15177,7 @@ recursa::ast_node! {
                 r#"recursa::grammar! { module = crate }
 recursa::ast_node! {
 
-    #[tok(MISSING)]
+    #[token(MISSING)]
     struct Root;
 }
 "#,
@@ -14801,13 +15189,13 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     enum Root {
-        #[tok(this, this)]
+        #[tok("(", this, ")")]
         Group(boxed!(Self)),
     }
 }
 "#,
-                SourceModelDiagnosticKind::MultipleThisAnchors,
-                "RCA3104",
+                SourceModelDiagnosticKind::UnsupportedFixedSyntax,
+                "RCA3113",
             ),
             (
                 r#"recursa::grammar! { module = crate }
@@ -14870,7 +15258,7 @@ recursa::ast_node! {
         assert_eq!(
             emitted_codes,
             [
-                "RCA3102", "RCA3103", "RCA3105", "RCA3114", "RCA3106", "RCA3104", "RCA3113",
+                "RCA3102", "RCA3103", "RCA3105", "RCA3114", "RCA3106", "RCA3113", "RCA3113",
                 "RCA3140", "RCA3112",
             ],
         );
@@ -14993,13 +15381,13 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF")]
+    #[token("IF")]
     struct IfToken;
 }
 
 recursa::ast_node! {
 
-    #[tok("ELSE")]
+    #[token("ELSE")]
     struct ElseToken;
 }
 "#,
@@ -15104,7 +15492,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(COLON, COLON)]
+    #[token(COLON COLON)]
     struct Root;
 }
 "#,
@@ -15123,14 +15511,14 @@ recursa::ast_node! {
             r#"recursa::grammar! { module = crate, derives(Pretty) }
 recursa::tokens! { punctuation { LPAREN => "(", RPAREN => ")", WHOLE => "()" } }
 recursa::ast_node! {
-    #[tok(LPAREN, RPAREN)]
+    #[token(LPAREN RPAREN)]
     struct Root;
 }
 "#,
             r#"recursa::grammar! { module = crate, derives(Pretty) }
 recursa::tokens! { punctuation { COLON => ":" } }
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Tail;
 }
 recursa::ast_node! {
@@ -15147,7 +15535,7 @@ recursa::tokens! { punctuation { COLON => ":" } }
 recursa::ast_node! {
 
     struct Root {
-        #[tok(this, COLON)]
+        #[suffix(COLON)]
         #[lex(pattern = r"[A-Za-z:]+")]
         value: RootText,
     }
@@ -15159,11 +15547,11 @@ recursa::ast_node! {
     struct Child;
 }
 recursa::ast_node! {
-    #[tok(RPAREN)]
+    #[token(RPAREN)]
     struct Tail;
 }
 recursa::ast_node! {
-    struct Root(#[tok(this, LPAREN)] Child, Tail);
+    struct Root(#[suffix(LPAREN)] Child, Tail);
 }
 "#,
         ] {
@@ -15656,7 +16044,7 @@ recursa::tokens! {
     lexer_tokens { FIRST => r"\+-", SECOND => r"\+(?:-)" }
 }
 recursa::ast_node! {
-    #[tok(PLUS, MINUS)]
+    #[token(PLUS MINUS)]
     struct Root;
 }
 "#,
@@ -15686,7 +16074,7 @@ recursa::ast_node! {
     }
 }
 recursa::ast_node! {
-    #[tok(PLUS, MINUS)]
+    #[token(PLUS MINUS)]
     struct Root;
 }
 "#,
@@ -15715,7 +16103,7 @@ recursa::ast_node! {
     }
 }
 recursa::ast_node! {
-    #[tok(SUFFIX)]
+    #[token(SUFFIX)]
     struct Suffix;
 }
 recursa::ast_node! {
@@ -15749,7 +16137,7 @@ recursa::ast_node! {
     }
 }
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Suffix;
 }
 recursa::ast_node! {
@@ -15782,7 +16170,7 @@ recursa::tokens! {
     lexer_tokens { UPPER_MERGED => r"WORD:" }
 }
 recursa::ast_node! {
-    #[tok(WORD, COLON)]
+    #[token(WORD COLON)]
     struct Root;
 }
 "#,
@@ -15802,7 +16190,7 @@ recursa::ast_node! {
 }
 recursa::ast_node! {
 
-    struct Root(#[tok(WORD, COLON, this)] Empty);
+    struct Root(#[prefix(WORD COLON)] Empty);
 }
 "#,
         ] {
@@ -15892,7 +16280,7 @@ recursa::ast_node! {
             r#"recursa::grammar! { module = crate, derives(Pretty) }
 recursa::tokens! { punctuation { SUFFIX => "x-" } }
 recursa::ast_node! {
-    #[tok(SUFFIX)]
+    #[token(SUFFIX)]
     struct Suffix;
 }
 recursa::ast_node! {
@@ -15907,7 +16295,7 @@ recursa::ast_node! {
             r#"recursa::grammar! { module = crate, derives(Pretty) }
 recursa::tokens! { punctuation { PREFIX => "-x", spacing = tight } }
 recursa::ast_node! {
-    #[tok(PREFIX)]
+    #[token(PREFIX)]
     struct Prefix;
 }
 recursa::ast_node! {
@@ -15943,7 +16331,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(BASE, COMBINING_ACUTE)]
+    #[token(BASE COMBINING_ACUTE)]
     struct Root;
 }
 "#,
@@ -15970,7 +16358,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(COLON, COLON)]
+    #[token(COLON COLON)]
     struct Root;
 }
 "#,
@@ -15993,13 +16381,13 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Child;
 }
 
 recursa::ast_node! {
 
-    #[tok(this, COLON)]
+    #[suffix(COLON)]
     struct Root(Child);
 }
 "#,
@@ -16023,11 +16411,11 @@ recursa::tokens! {
     ignore = r"\s+"
 }
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Leaf;
 }
 recursa::ast_node! {
-    #[tok(RPAREN)]
+    #[token(RPAREN)]
     struct Tail;
 }
 "#,
@@ -16086,7 +16474,7 @@ recursa::ast_node! {
     struct Leaf;
 }
 recursa::ast_node! {
-    #[tok(LPAREN, RPAREN)]
+    #[token(LPAREN RPAREN)]
     struct Breakable;
 }
 "#,
@@ -16142,7 +16530,7 @@ recursa::ast_node! {
     }
 }
 recursa::ast_node! {
-    #[tok(LPAREN, RPAREN)]
+    #[token(LPAREN RPAREN)]
     struct Breakable;
 }
 recursa::ast_node! {
@@ -16171,12 +16559,12 @@ recursa::tokens! {
     punctuation { COLON => ":", spacing = tight, DOUBLE_COLON => "::" }
 }
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Child;
 }
 recursa::ast_node! {
     struct Root {
-        #[tok(COLON, this)]
+        #[prefix(COLON)]
         child: Child,
     }
 }
@@ -16189,11 +16577,11 @@ recursa::ast_node! {
     struct Child;
 }
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Tail;
 }
 recursa::ast_node! {
-    struct Root(#[tok(this, COLON)] Child, Tail);
+    struct Root(#[suffix(COLON)] Child, Tail);
 }
 "#,
         ] {
@@ -16214,7 +16602,7 @@ recursa::tokens! { punctuation { COLON => ":", spacing = tight } }
 recursa::ast_node! {
 
     struct Root {
-        #[tok(this, COLON)]
+        #[suffix(COLON)]
         #[lex(pattern = r"[A-Za-z:]+")]
         text: RootText,
     }
@@ -16239,7 +16627,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(this, COLON)]
+    #[suffix(COLON)]
     struct Root {
         #[lex(pattern = r"[A-Za-z:]+")]
         text: RootText,
@@ -16271,9 +16659,9 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct Root {
-        #[tok(this, COLON)]
+        #[suffix(COLON)]
         first: Dynamic,
-        #[tok(this, COLON)]
+        #[suffix(COLON)]
         second: Dynamic,
     }
 }
@@ -16303,12 +16691,12 @@ recursa::tokens! {
 }
 recursa::ast_node! {
 
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Left;
 }
 recursa::ast_node! {
 
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Right;
 }
 recursa::ast_node! {
@@ -16320,13 +16708,13 @@ recursa::ast_node! {
 }
 recursa::ast_node! {
 
-    struct Root(#[tok(this, COLON)] Choice);
+    struct Root(#[suffix(COLON)] Choice);
 }
 "#;
         let report = model(source);
         let definition_sites = source
-            .match_indices("#[tok(COLON)]")
-            .map(|(offset, _)| offset as u32 + 6)
+            .match_indices("#[token(COLON)]")
+            .map(|(offset, _)| offset as u32 + 8)
             .collect::<Vec<_>>();
         assert_eq!(definition_sites.len(), 2);
         let primary_sites = report
@@ -16347,7 +16735,7 @@ recursa::tokens! {
     punctuation { COLON => ":", spacing = tight, DOUBLE_COLON => "::" }
 }
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Leaf;
 }
 recursa::ast_node! {
@@ -16359,7 +16747,7 @@ recursa::ast_node! {
 }
 recursa::ast_node! {
 
-    struct Root(#[tok(this, COLON)] Recursive);
+    struct Root(#[suffix(COLON)] Recursive);
 }
 "#,
         );
@@ -16400,7 +16788,7 @@ recursa::ast_node! {
 }
 recursa::ast_node! {
 
-    #[tok(MINUS)]
+    #[token(MINUS)]
     struct Minus;
 }
 recursa::ast_node! {
@@ -16436,7 +16824,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(this, COMBINING_ACUTE)]
+    #[suffix(COMBINING_ACUTE)]
     struct Root {
         #[lex(pattern = r"\p{XID_Start}\p{XID_Continue}*")]
         text: RootText,
@@ -16462,7 +16850,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Root;
 }
 "#,
@@ -16491,7 +16879,7 @@ recursa::ast_node! {
     }
 }
 recursa::ast_node! {
-    #[tok(TAIL)]
+    #[token(TAIL)]
     struct Tail;
 }
 recursa::ast_node! {
@@ -16611,7 +16999,7 @@ recursa::tokens! { ignore = r"[ \t\r\n]+", keywords { A => "a", B => "b" } }
 recursa::ast_node! {
 
     #[cfg_attr(feature = "pretty-layout", pretty(group = inconsistent))]
-    #[tok(A, B)]
+    #[token(A B)]
     struct Root;
 }
 "#,
@@ -16631,7 +17019,7 @@ recursa::ast_node! {
 
     #[pretty(group = consistent)]
     enum Single {
-        #[tok(ONLY)]
+        #[token(ONLY)]
         Only,
     }
 }
@@ -16662,7 +17050,7 @@ recursa::ast_node! {
 }
 recursa::ast_node! {
 
-    #[tok(COLON, this)]
+    #[prefix(COLON)]
     struct Root {
         #[pretty(break_before = hard)]
         value: Empty,
@@ -16744,7 +17132,7 @@ recursa::ast_node! {
             r#"recursa::grammar! { module = crate, derives(Pretty) }
 recursa::tokens! { punctuation { DOT => "." } }
 recursa::ast_node! {
-    #[tok(DOT)]
+    #[token(DOT)]
     struct Marker;
 }
 recursa::ast_node! {
@@ -16795,7 +17183,7 @@ recursa::tokens! {
 recursa::ast_node! {
 
     #[pretty(group = consistent)]
-    #[tok(LEFT, RIGHT)]
+    #[token(LEFT RIGHT)]
     struct AllTight;
 }
 recursa::ast_node! {
@@ -16827,11 +17215,11 @@ recursa::tokens! {
     }
 }
 recursa::ast_node! {
-    #[tok(BEFORE)]
+    #[token(BEFORE)]
     struct EndsBefore;
 }
 recursa::ast_node! {
-    #[tok(AFTER)]
+    #[token(AFTER)]
     struct StartsAfter;
 }
 recursa::ast_node! {

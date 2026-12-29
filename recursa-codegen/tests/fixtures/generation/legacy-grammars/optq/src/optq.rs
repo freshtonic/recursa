@@ -17,7 +17,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(DEBUG)]
+    #[token(DEBUG)]
     pub struct Debug;
 }
 
@@ -34,7 +34,7 @@ recursa::ast_node! {
 
     pub struct PrintStmt {
         pub debug: Option<Debug>,
-        #[tok(PRINT)]
+        #[prefix(always(PRINT))]
         #[lex(pattern = r"[a-zA-Z_][a-zA-Z0-9_]*")]
         pub rest: Rest,
     }
@@ -44,7 +44,7 @@ recursa::ast_node! {
 
     pub struct ReadStmt {
         pub debug: Option<Debug>,
-        #[tok(READ)]
+        #[prefix(always(READ))]
         pub rest: Rest,
     }
 }
@@ -53,7 +53,7 @@ recursa::ast_node! {
 
     pub struct SetStmt {
         pub debug: Option<Debug>,
-        #[tok(SET)]
+        #[prefix(always(SET))]
         pub rest: Rest,
     }
 }

@@ -255,6 +255,11 @@ fn configure_emitted_attributes(attrs: &mut Vec<Attribute>, cfg: &CargoCfgSnapsh
                     "lex"
                         | "node"
                         | "tok"
+                        | "token"
+                        | "prefix"
+                        | "suffix"
+                        | "prefix_each"
+                        | "suffix_each"
                         | "presence"
                         | "sep"
                         | "parse"
@@ -517,7 +522,7 @@ fn add_grouping_variant(item: &mut Item) -> syn::Result<()> {
     let name = syn::Ident::new(name, group.span());
     item.variants.push(syn::parse_quote_spanned!(group.span()=>
         #[omit(Arbitrary)]
-        #name(#[tok(#open, this, #close)] boxed!(Self))
+        #name(#[prefix(#open)] #[suffix(#close)] boxed!(Self))
     ));
     Ok(())
 }
@@ -1439,7 +1444,7 @@ mod tests {
     fn emitted_items_select_cfg_attr_and_remove_nested_grammar_attributes() {
         let expansion = expand_declarations(
             &items(
-                "recursa::ast_node! { #[cfg_attr(unix, derive(Clone))] struct Root { #[cfg_attr(unix, tok(OPEN))] active: Leaf, #[cfg(windows)] inactive: Leaf } }",
+                "recursa::ast_node! { #[cfg_attr(unix, derive(Clone))] struct Root { #[cfg_attr(unix, prefix(always(OPEN)))] active: Leaf, #[cfg(windows)] inactive: Leaf } }",
             ),
             "recursa",
             false,
@@ -1453,7 +1458,7 @@ mod tests {
             .to_string();
         assert!(emitted.contains("derive (Clone)"), "{emitted}");
         assert!(emitted.contains("active : Leaf"), "{emitted}");
-        assert!(!emitted.contains("tok"), "{emitted}");
+        assert!(!emitted.contains("prefix"), "{emitted}");
         assert!(!emitted.contains("inactive"), "{emitted}");
     }
 

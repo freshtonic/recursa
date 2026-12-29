@@ -271,7 +271,7 @@ static DIAGNOSTIC_CODE_REGISTRY: &[DiagnosticCodeSpec] = &[
     diagnostic_spec!("RCA3101", Lowering, Error),
     diagnostic_spec!("RCA3102", Lowering, Error),
     diagnostic_spec!("RCA3103", Lowering, Error),
-    diagnostic_spec!("RCA3104", Lowering, Error),
+    retired_diagnostic_spec!("RCA3104", Lowering, Error),
     diagnostic_spec!("RCA3105", Lowering, Error),
     diagnostic_spec!("RCA3106", Lowering, Error),
     diagnostic_spec!("RCA3107", Lowering, Error),

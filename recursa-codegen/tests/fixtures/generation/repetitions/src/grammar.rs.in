@@ -69,13 +69,13 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DOT)]
+    #[token(DOT)]
     pub struct Marker;
 }
 
 recursa::ast_node! {
 
-    #[tok(DOT)]
+    #[token(DOT)]
     pub struct PunctuationItem;
 }
 
@@ -83,14 +83,14 @@ recursa::ast_node! {
 
     pub struct AttachmentAround {
         pub before: Marker,
-        #[tok(AROUND_MARK, this)]
+        #[prefix(AROUND_MARK)]
         pub value: PunctuationItem,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(CAPTURE, this)]
+    #[prefix(CAPTURE)]
     pub struct InheritedCapture {
         pub value: boxed!(Item),
     }
@@ -98,7 +98,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(NODE_OFF, this)]
+    #[prefix(NODE_OFF)]
     pub struct NodeOff {
         pub value: boxed!(Item),
     }
@@ -106,7 +106,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(NODE_OPTIONAL, this)]
+    #[prefix(NODE_OPTIONAL)]
     pub struct NodeOptional {
         pub value: boxed!(Item),
     }
@@ -114,7 +114,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(NODE_MANDATORY, this)]
+    #[prefix(NODE_MANDATORY)]
     pub struct NodeMandatory {
         pub value: boxed!(Item),
     }
@@ -122,7 +122,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(FIELD_MANDATORY, this)]
+    #[prefix(FIELD_MANDATORY)]
     pub struct FieldMandatory {
         pub value: boxed!(Item),
     }
@@ -130,7 +130,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(FIELD_OFF, this)]
+    #[prefix(FIELD_OFF)]
     pub struct FieldOff {
         pub value: boxed!(Item),
     }
@@ -138,7 +138,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(FIELD_OPTIONAL, this)]
+    #[prefix(FIELD_OPTIONAL)]
     pub struct FieldOptional {
         pub value: boxed!(Item),
     }
@@ -147,16 +147,16 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum VariantCapture {
-        #[tok(VARIANT_OFF, this)]
+        #[prefix(VARIANT_OFF)]
         Off { value: boxed!(Item) },
-        #[tok(VARIANT_MANDATORY, this)]
+        #[prefix(VARIANT_MANDATORY)]
         Mandatory { value: boxed!(Item) },
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(PARENT_OFF, this)]
+    #[prefix(PARENT_OFF)]
     pub struct ParentOff {
         pub child: boxed!(NodeMandatory),
     }
@@ -164,7 +164,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(PARENT_FIELD_OFF, this)]
+    #[prefix(PARENT_FIELD_OFF)]
     pub struct ParentFieldOff {
         pub child: boxed!(NodeMandatory),
     }
@@ -172,7 +172,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DESCENDANT, this)]
+    #[prefix(DESCENDANT)]
     pub struct DescendantMandatory {
         pub value: boxed!(Item),
     }
@@ -180,7 +180,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DESCENDANTS, this)]
+    #[prefix(DESCENDANTS)]
     pub struct RepeatedDescendants {
         #[sep(COMMA)]
         pub values: zero_or_many!(boxed!(DescendantMandatory)),
@@ -190,16 +190,16 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum MixedCapture {
-        #[tok(MIX_OFF)]
+        #[token(MIX_OFF)]
         Off,
-        #[tok(MIX_ON)]
+        #[token(MIX_ON)]
         On,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(MIXED, this)]
+    #[prefix(MIXED)]
     pub struct MixedMany {
         #[sep(COMMA)]
         pub values: zero_or_many!(MixedCapture),
@@ -234,7 +234,7 @@ pub mod duplicate_enum {
     recursa::ast_node! {
 
         pub enum Duplicate {
-            #[tok(MIX_OFF)]
+            #[token(MIX_OFF)]
             Off,
         }
     }
@@ -243,7 +243,7 @@ pub mod duplicate_enum {
 pub mod duplicate_struct {
     recursa::ast_node! {
 
-        #[tok(MIX_ON)]
+        #[token(MIX_ON)]
         pub struct Duplicate;
     }
 }
@@ -257,7 +257,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(MARKS, this)]
+    #[prefix(MARKS)]
     pub struct LeadingPretty {
         #[sep(COMMA, trailing)]
         #[pretty(separator = leading, trailing_separator = always)]
@@ -267,7 +267,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(MARKS, this)]
+    #[prefix(MARKS)]
     pub struct TrailingPretty {
         #[sep(COMMA, trailing)]
         #[pretty(separator = trailing, trailing_separator = never)]
@@ -279,7 +279,8 @@ recursa::ast_node! {
 
     pub struct AttachmentPretty {
         pub before: Marker,
-        #[tok(ATTACH_OPEN, TIGHT_OPEN, BOXED, this, DOT, TIGHT_CLOSE, ATTACH_CLOSE)]
+        #[prefix(ATTACH_OPEN TIGHT_OPEN BOXED)]
+        #[suffix(DOT TIGHT_CLOSE ATTACH_CLOSE)]
         #[pretty(group = inconsistent, indent, break_before = hard, break_after = hard)]
         pub value: boxed!(Item),
         pub after: Marker,
@@ -290,7 +291,8 @@ recursa::ast_node! {
 
     pub struct HintAttachedOptional {
         pub before: Marker,
-        #[tok(ATTACH_OPEN, TIGHT_OPEN, BOXED, this, DOT, TIGHT_CLOSE, ATTACH_CLOSE)]
+        #[prefix(ATTACH_OPEN TIGHT_OPEN BOXED)]
+        #[suffix(DOT TIGHT_CLOSE ATTACH_CLOSE)]
         #[pretty(break_before = hard, break_after = hard)]
         pub value: Option<boxed!(Item)>,
         pub after: Marker,
@@ -301,7 +303,8 @@ recursa::ast_node! {
 
     pub struct HintAttachedMany {
         pub before: Marker,
-        #[tok(ATTACH_OPEN, TIGHT_OPEN, MANY, this_each, DOT, TIGHT_CLOSE, ATTACH_CLOSE)]
+        #[prefix_each(ATTACH_OPEN TIGHT_OPEN MANY)]
+        #[suffix_each(DOT TIGHT_CLOSE ATTACH_CLOSE)]
         #[pretty(break_before = hard, break_after = hard)]
         pub values: zero_or_many!(boxed!(Item)),
         pub after: Marker,
@@ -312,7 +315,8 @@ recursa::ast_node! {
 
     pub struct AttachedMaybeMany {
         pub before: Marker,
-        #[tok(ATTACH_OPEN, TIGHT_OPEN, MAYBE, this_each, DOT, TIGHT_CLOSE, ATTACH_CLOSE)]
+        #[prefix_each(ATTACH_OPEN TIGHT_OPEN MAYBE)]
+        #[suffix_each(DOT TIGHT_CLOSE ATTACH_CLOSE)]
         #[pretty(break_before = hard, break_after = hard)]
         pub values: Option<boxed!(one_or_many!(boxed!(Item)))>,
         pub after: Marker,
@@ -321,9 +325,10 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(MARKS, this)]
+    #[prefix(MARKS)]
     pub struct AttachedLeadingPretty {
-        #[tok(LBRACKET, this_each, RBRACKET)]
+        #[prefix_each(LBRACKET)]
+        #[suffix_each(RBRACKET)]
         #[sep(COMMA, trailing)]
         #[pretty(separator = leading, trailing_separator = always)]
         pub values: zero_or_many!(boxed!(Item)),
@@ -332,9 +337,10 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(MARKS, this)]
+    #[prefix(MARKS)]
     pub struct AttachedTrailingPretty {
-        #[tok(LBRACKET, this_each, RBRACKET)]
+        #[prefix_each(LBRACKET)]
+        #[suffix_each(RBRACKET)]
         #[sep(COMMA, trailing)]
         #[pretty(separator = trailing, trailing_separator = never)]
         pub values: zero_or_many!(boxed!(Item)),
@@ -344,7 +350,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct AttachedProgram {
-        #[tok(LBRACKET, this_each, RBRACKET)]
+        #[prefix_each(LBRACKET)]
+        #[suffix_each(RBRACKET)]
         #[sep(SEMICOLON)]
         pub values: zero_or_many!(MixedCapture),
     }
@@ -352,7 +359,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(NODE_HINT, this)]
+    #[prefix(NODE_HINT)]
     #[pretty(group = inconsistent)]
     pub struct NodeGroupPretty {
         pub first: boxed!(Item),
@@ -363,7 +370,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum VariantGroupPretty {
-        #[tok(ENUM_HINT, this)]
+        #[prefix(ENUM_HINT)]
         #[pretty(group = inconsistent)]
         Value(boxed!(Item), boxed!(Item)),
     }
@@ -371,7 +378,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(CONSISTENT_HINT, this)]
+    #[prefix(CONSISTENT_HINT)]
     #[pretty(group = consistent, indent)]
     pub struct ConsistentIndentPretty {
         pub first: boxed!(Item),
@@ -382,7 +389,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(INCONSISTENT_HINT, this)]
+    #[prefix(INCONSISTENT_HINT)]
     #[pretty(group = inconsistent, indent)]
     pub struct InconsistentIndentPretty {
         pub first: boxed!(Item),
@@ -403,7 +410,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(BOXED, this)]
+    #[prefix(BOXED)]
     pub struct Boxed {
         pub value: boxed!(Item),
     }
@@ -411,7 +418,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(OPTIONAL, this)]
+    #[prefix(OPTIONAL)]
     pub struct Optional {
         pub value: Option<boxed!(Item)>,
     }
@@ -419,7 +426,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(MANY, this)]
+    #[prefix(MANY)]
     pub struct Many {
         #[sep(COMMA, trailing)]
         pub values: zero_or_many!(boxed!(Item)),
@@ -428,7 +435,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(MAYBE, this)]
+    #[prefix(MAYBE)]
     pub struct MaybeMany {
         #[sep(COMMA, trailing)]
         pub values: Option<boxed!(one_or_many!(boxed!(Item)))>,
@@ -437,7 +444,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(MARKS, this)]
+    #[prefix(MARKS)]
     pub struct NonEmptyMarkers {
         #[sep(COMMA)]
         pub values: boxed!(one_or_many!(boxed!(Marker))),
@@ -447,19 +454,19 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum Choice {
-        #[tok(CHOICE, this)]
+        #[prefix(CHOICE)]
         Items {
             #[sep(COMMA)]
             items: one_or_many!(boxed!(Item)),
         },
-        #[tok(EMPTY)]
+        #[token(EMPTY)]
         Empty,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(STRICT, this)]
+    #[prefix(STRICT)]
     pub struct Strict {
         #[sep(COMMA)]
         pub values: one_or_many!(boxed!(Item)),
@@ -468,18 +475,20 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(ATTACHED_OPTIONAL, this)]
+    #[prefix(ATTACHED_OPTIONAL)]
     pub struct AttachedOptional {
-        #[tok(LPAREN, this, RPAREN)]
+        #[prefix(LPAREN)]
+        #[suffix(RPAREN)]
         pub value: Option<boxed!(Item)>,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(ATTACHED_MANY, this)]
+    #[prefix(ATTACHED_MANY)]
     pub struct AttachedMany {
-        #[tok(LBRACKET, this_each, RBRACKET)]
+        #[prefix_each(LBRACKET)]
+        #[suffix_each(RBRACKET)]
         #[sep(COMMA, trailing)]
         pub values: zero_or_many!(boxed!(Item)),
     }
@@ -487,9 +496,10 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(ATTACHED_NONEMPTY, this)]
+    #[prefix(ATTACHED_NONEMPTY)]
     pub struct AttachedNonEmpty {
-        #[tok(LBRACE, this_each, RBRACE)]
+        #[prefix_each(LBRACE)]
+        #[suffix_each(RBRACE)]
         #[sep(COMMA, trailing)]
         pub values: Option<one_or_many!(boxed!(Item))>,
     }

@@ -75,7 +75,7 @@ One attribute covers every element that takes a `cfg` today:
 It is accepted on an `ast_node!` struct, enum, field or variant, and on a `tokens!` keyword,
 matcher, literal, lexer token, lookahead entry or precedence name. `#[config_attr(BOUNDS,
 META, ...)]` gates attributes instead of the element, the way `cfg_attr` does, which is how a
-scoped LR resolution or an alternative `#[tok(...)]` is gated.
+scoped LR resolution or an alternative `#[prefix(...)]` is gated.
 
 `since` both removes and records. `before` only removes: inside a build where the element
 still exists, an upper bound demands nothing, and a build that is newer than the bound does

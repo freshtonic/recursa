@@ -345,8 +345,8 @@ const PRODUCER_EVIDENCE: &[ProducerEvidence] = &[
     },
     ProducerEvidence {
         codes: &[
-            "RCA3101", "RCA3102", "RCA3103", "RCA3104", "RCA3105", "RCA3106", "RCA3112", "RCA3113",
-            "RCA3114", "RCA3140",
+            "RCA3101", "RCA3102", "RCA3103", "RCA3105", "RCA3106", "RCA3112", "RCA3113", "RCA3114",
+            "RCA3140",
         ],
         producer_source: "src/source_analysis.rs",
         test_source: "src/source_model.rs",
@@ -471,8 +471,8 @@ const PRODUCER_EVIDENCE: &[ProducerEvidence] = &[
         codes: &["RCA3152"],
         producer_source: "src/source_analysis.rs",
         test_source: "src/source_model.rs",
-        test_name: "field_level_this_on_a_repeated_field_requires_this_each_to_confirm_per_element_reading",
-        command: "cargo test -p recursa-codegen source_model::tests::field_level_this_on_a_repeated_field_requires_this_each_to_confirm_per_element_reading --locked",
+        test_name: "list_affixes_say_which_items_their_tokens_belong_to",
+        command: "cargo test -p recursa-codegen source_model::tests::list_affixes_say_which_items_their_tokens_belong_to --locked",
     },
     ProducerEvidence {
         codes: &["RCA3153"],
@@ -854,8 +854,8 @@ fn diagnostic_code_registry_is_unique_and_stage_partitioned() {
             .collect::<Vec<_>>(),
         [
             "RCA0001", "RCA0002", "RCA0100", "RCA0200", "RCA0201", "RCA0202", "RCA0203", "RCA0300",
-            "RCA0301", "RCA0302", "RCA0303", "RCA0402", "RCA0404", "RCA3115", "RCA3117", "RCA3130",
-            "RCA3142", "RCA3143", "RCA3209", "RCA3212",
+            "RCA0301", "RCA0302", "RCA0303", "RCA0402", "RCA0404", "RCA3104", "RCA3115", "RCA3117",
+            "RCA3130", "RCA3142", "RCA3143", "RCA3209", "RCA3212",
         ],
         "retired diagnostic assignments remain reserved and cannot be reused",
     );

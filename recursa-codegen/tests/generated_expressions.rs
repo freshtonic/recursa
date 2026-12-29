@@ -276,7 +276,7 @@ fn expression_variants_render_as_the_rules_the_author_wrote() {
     let diagram = diagram_svg(&expression.1);
 
     for expected in [
-        // The author wrote `#[tok(MINUS, this)] boxed!(Self)`; the rule is `- Expr`.
+        // The author wrote `#[prefix(MINUS)] boxed!(Self)`; the rule is `- Expr`.
         vec!["Negate", "-", "Expr"],
         vec!["Factorial", "Expr", "!"],
         vec!["Power", "Expr", "^", "Expr"],
@@ -441,7 +441,7 @@ fn a_group_attribute_replaces_the_parenthesized_variant() {
     let grammar = read("src/grammar.rs");
     let grammar = replaced(
         &grammar,
-        "        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),\n",
+        "        Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),\n",
         "",
     );
     let grammar = replaced(&grammar, "        Parenthesized,\n", "");
@@ -466,7 +466,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub struct Strict {
-        #[tok(USING, this)]
+        #[prefix(USING)]
         pub value: boxed!(DExpr),
     }
 }

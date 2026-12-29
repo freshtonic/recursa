@@ -59,21 +59,21 @@ recursa::ast_node! {
     pub enum Expr {
         Integer(Integer),
         Name(Name),
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+        Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
 
         #[parse(prec = UMINUS)]
-        Negate(#[tok(MINUS, this)] boxed!(Self)),
+        Negate(#[prefix(MINUS)] boxed!(Self)),
 
-        Factorial(#[tok(this, BANG)] boxed!(Self)),
+        Factorial(#[suffix(BANG)] boxed!(Self)),
 
-        Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
+        Power(boxed!(Self), #[prefix(CARET)] boxed!(Self)),
 
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
 
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
 
-        Subtract(boxed!(Self), #[tok(MINUS, this)] boxed!(Self)),
+        Subtract(boxed!(Self), #[prefix(MINUS)] boxed!(Self)),
 
-        Equals(boxed!(Self), #[tok(EQ, this)] boxed!(Self)),
+        Equals(boxed!(Self), #[prefix(EQ)] boxed!(Self)),
     }
 }

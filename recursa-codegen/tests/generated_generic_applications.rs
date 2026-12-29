@@ -25,8 +25,8 @@ fn a_generic_node_can_be_parsed_through_multiple_closed_applications() {
     for (first, second) in [
         ("Integer(Atom<Integer>),", "Name(Atom<Name>),"),
         (
-            "Direct(#[tok(LPAREN, this, RPAREN)] Wrap<Name>),",
-            "Repeated(#[tok(LBRACKET, this, RBRACKET)] Wrap<zero_or_many!(Name)>),",
+            "Direct(#[prefix(LPAREN)] #[suffix(RPAREN)] Wrap<Name>),",
+            "Repeated(#[prefix(LBRACKET)] #[suffix(RBRACKET)] Wrap<zero_or_many!(Name)>),",
         ),
     ] {
         let first = lines.iter().position(|line| line.trim() == first).unwrap();

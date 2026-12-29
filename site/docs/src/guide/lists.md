@@ -31,22 +31,21 @@ Without any, you get `None`, so you never have to handle an empty list there:
 
 ## Tokens on a list field
 
-Suppose a light is declared like this:
+`#[prefix]` and `#[suffix]` go once around the whole list. To put tokens around every item, use
+`#[prefix_each]` and `#[suffix_each]`:
 
-```rust,ignore
-pub struct Light {
-    #[tok(WITH, this)]
-    #[sep(COMMA)]
-    pub modes: one_or_many!(Mode),
-}
-```
+| You write | It matches |
+|---|---|
+| `#[prefix(WITH)]` | `with steady, dimmed` |
+| `#[prefix_each(WITH)]` | `with steady, with dimmed` |
 
-It isn't clear whether that should match `with steady, dimmed` or `with steady, with dimmed`, so
-Recursa reports `RCA3152` and asks you to choose:
+A list can have both kinds.
 
-- For one `with` before the whole list, put the list in its own struct and put
-  `#[tok(WITH, this)]` on that struct. The lighting grammar does this with `Modes`.
-- For a `with` before every item, write `this_each` instead of `this`.
+On an `Option<one_or_many!(T)>`, Recursa can't tell whether a `#[prefix(WITH)]` should be there
+without the list, so it reports `RCA3152`. If `with` and the list always come together, put the list in
+its own struct with `#[prefix(WITH)]`, and make a field of that type optional. The lighting grammar
+does this with `Modes`. If `with` must be there even without the list, write
+`#[prefix(always(WITH))]`.
 
 ## Types that contain themselves
 
@@ -54,7 +53,7 @@ As in any Rust type, a value that contains its own type needs a box. Write `boxe
 would normally write `Box`:
 
 ```rust,ignore
-Negative(#[tok(MINUS, this)] boxed!(Self)),
+Negative(#[prefix(MINUS)] boxed!(Self)),
 ```
 
 Recursa doesn't add boxes automatically.

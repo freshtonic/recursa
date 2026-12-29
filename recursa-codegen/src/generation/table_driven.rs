@@ -1663,7 +1663,7 @@ fn render_simple_reduce(
 /// Finds the classified field of a struct with declared text rules in one reduce: the
 /// right-hand-side symbols of the field's own value, as a start and a length.
 ///
-/// A site also holds the fixed tokens its `#[tok(...)]` group writes around the field, and a
+/// A site also holds the fixed tokens its `#[prefix]` and `#[suffix]` write around the field, and a
 /// `gram.y` action positions its error at the value it reads (`parser_errposition(@2)`), so the
 /// extent is the one value-carrying symbol of the site.
 pub(super) fn struct_check_site(
@@ -1938,7 +1938,7 @@ mod tests {
 mod nested {
     recursa::ast_node! {
 
-        #[tok("root")]
+        #[token("root")]
         struct Private;
     }
 }
@@ -1989,7 +1989,7 @@ mod nested {
 
 recursa::ast_node! {
 
-    #[tok("leaf")]
+    #[token("leaf")]
     struct Leaf;
 }
 

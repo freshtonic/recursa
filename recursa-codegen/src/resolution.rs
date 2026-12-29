@@ -6049,7 +6049,7 @@ mod consumer {
     recursa::ast_node! {
 
         struct Root {
-            #[tok(Ident)]
+            #[prefix(always(Ident))]
             value: Name,
         }
     }
@@ -6105,7 +6105,7 @@ recursa::ast_node! {
 }
 recursa::ast_node! {
     struct Root {
-        #[tok(SELECT)]
+        #[prefix(always(SELECT))]
         value: SELECT,
     }
 }

@@ -2259,7 +2259,7 @@ pub(super) fn render_declared_enum_pretty(
                             PrettyDeclaredOperandBehavior::Recursive { minimum, next, .. } => {
                                 let minimum_behavior = minimum;
                                 // A recursive operand is `Box<Self>`, or the attached optional
-                                // `#[tok(X, this)] Option<Box<Self>>`, whose absence renders
+                                // `#[prefix(X)] Option<Box<Self>>`, whose absence renders
                                 // nothing, attachment included.
                                 let optional = matches!(
                                     container.as_ref(),
@@ -2326,7 +2326,7 @@ pub(super) fn render_declared_enum_pretty(
                                 let rendered = if let Some(attachment) = attachment {
                                     // An attached operator token has no fixed neighbor in the
                                     // enclosing document group the way a standalone
-                                    // `#[tok(TOKEN)]` element does, so it carries no automatic
+                                    // `#[prefix(always(TOKEN))]` element does, so it carries no automatic
                                     // separating space. A token with a rule sibling on its
                                     // attached side (an infix or the far side of a postfix
                                     // token with more syntax following) needs one synthesized;

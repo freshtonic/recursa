@@ -50,7 +50,8 @@ recursa::tokens! {
 }
 
 recursa::ast_node! {
-    #[tok(LBRACKET, this, RBRACKET)]
+    #[prefix(LBRACKET)]
+    #[suffix(RBRACKET)]
     struct Array {
         #[sep(COMMA)]
         values: Option<one_or_many!(Value)>,

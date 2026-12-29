@@ -2,7 +2,7 @@
 
 This matrix is the normative milestone acceptance contract for the M3 build analyzer. Every row has a stable ID, traces to its originating decision, names executable evidence, and is required to remain green. `Green` means the named evidence passes on the checked-in source and reviewed expectations; it is not a waiver or an intent marker.
 
-The six representative source fixtures are Rust 2024 inputs transformed from `recursa-spike` revision `b410d2f123cd7510a8a40e9e5b971936a2fd8463`. Their comments identify the exact description and grammar source files. Fixed-token wrappers become positional `#[tok(...)]` syntax or presence nodes, regex-backed token types retain matched text, and contextual keywords become concrete kinds admitted by parser targets. No M4 publication or loader behavior is accepted here.
+The six representative source fixtures are Rust 2024 inputs transformed from `recursa-spike` revision `b410d2f123cd7510a8a40e9e5b971936a2fd8463`. Their comments identify the exact description and grammar source files. Fixed-token wrappers become `#[prefix]`, `#[suffix]` and `#[token]` syntax or presence nodes, regex-backed token types retain matched text, and contextual keywords become concrete kinds admitted by parser targets. No M4 publication or loader behavior is accepted here.
 
 ## Matrix
 

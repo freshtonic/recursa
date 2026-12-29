@@ -34,9 +34,9 @@ recursa::tokens! {
 recursa::ast_node! {
     /// `SELECT * FROM <source> [WHERE <filter>, ...]`.
     pub struct Query {
-        #[tok(SELECT, STAR, FROM, this)]
+        #[prefix(SELECT STAR FROM)]
         pub source: TableRef,
-        #[tok(WHERE, this)]
+        #[prefix(WHERE)]
         pub filter: Option<FilterList>,
     }
 }
@@ -55,7 +55,8 @@ recursa::ast_node! {
     /// The alias is optional from `v2`; before it the grammar required one, so a missing
     /// alias is what needs `v2`.
     pub struct Subquery {
-        #[tok(LPAREN, this, RPAREN)]
+        #[prefix(LPAREN)]
+        #[suffix(RPAREN)]
         pub query: boxed!(Query),
         #[config(
             since = v2,
@@ -75,10 +76,10 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `AS <name>`, and from `v3` also `AS <name>, <name>...`.
     pub struct Alias {
-        #[tok(AS, this)]
+        #[prefix(AS)]
         pub name: TableName,
         #[config(since = v3)]
-        #[tok(COMMA, this)]
+        #[prefix(COMMA)]
         pub columns: Option<ColumnList>,
     }
 }
@@ -123,7 +124,7 @@ recursa::ast_node! {
     /// `NEARBY <name>`, added in `v3`.
     #[config(since = v3)]
     pub struct NearbyFilter {
-        #[tok(NEARBY, this)]
+        #[prefix(NEARBY)]
         pub name: TableName,
     }
 }

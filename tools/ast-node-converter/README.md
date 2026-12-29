@@ -10,6 +10,22 @@ Run its focused tests with:
 cargo test --offline --manifest-path tools/ast-node-converter/Cargo.toml
 ```
 
+## Replace `tok`
+
+Recursa 0.3.0 replaced `#[tok(...)]` with `#[token]`, `#[prefix]` and `#[suffix]`. Rewrite a grammar
+with `--tok`:
+
+```sh
+cargo run --quiet --manifest-path tools/ast-node-converter/Cargo.toml -- --tok PATH...
+```
+
+A directory gives its `.rs` and `.rs.in` files. Name any other file, such as Markdown, by its path. The
+rewrite keeps the meaning of each attribute, so `#[tok(A)]` on a field becomes
+`#[prefix(always(A))]`. Where the field isn't an `Option`, `#[prefix(A)]` accepts the same input, and
+you can shorten it if you don't use the token's span accessor and don't have a `#[pretty]` hint there.
+
+## Convert `Node` derives
+
 Convert one or more Rust files or directory trees in place with:
 
 ```sh

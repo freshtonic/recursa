@@ -89,40 +89,40 @@ recursa::ast_node! {
         Name(Name),
         /// `a_expr: NULL_P`: a keyword atom, whose token is an element of the rule rather than
         /// syntax attached to an operand.
-        #[tok(NULL)]
+        #[token(NULL)]
         Null,
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+        Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
         /// `a_expr: '-' a_expr %prec UMINUS`.
         #[parse(prec = UMINUS)]
-        Negate(#[tok(MINUS, this)] boxed!(Self)),
-        Factorial(#[tok(this, BANG)] boxed!(Self)),
+        Negate(#[prefix(MINUS)] boxed!(Self)),
+        Factorial(#[suffix(BANG)] boxed!(Self)),
         /// A prefix `@`, whose spelling joins a second one into `@@`.
-        Abs(#[tok(AT, this)] boxed!(Self)),
+        Abs(#[prefix(AT)] boxed!(Self)),
         /// A prefix `@@`.
-        Center(#[tok(ATAT, this)] boxed!(Self)),
-        Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
-        Subtract(boxed!(Self), #[tok(MINUS, this)] boxed!(Self)),
-        And(boxed!(Self), #[tok(AND, this)] boxed!(Self)),
-        Equals(boxed!(Self), #[tok(EQ, this)] boxed!(Self)),
+        Center(#[prefix(ATAT)] boxed!(Self)),
+        Power(boxed!(Self), #[prefix(CARET)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
+        Subtract(boxed!(Self), #[prefix(MINUS)] boxed!(Self)),
+        And(boxed!(Self), #[prefix(AND)] boxed!(Self)),
+        Equals(boxed!(Self), #[prefix(EQ)] boxed!(Self)),
         /// `a_expr: a_expr LIKE a_expr`.
-        Like(boxed!(Self), #[tok(LIKE, this)] boxed!(Self)),
+        Like(boxed!(Self), #[prefix(LIKE)] boxed!(Self)),
         /// `a_expr: a_expr LIKE a_expr ESCAPE a_expr %prec LIKE`: the escape keyword is one
         /// level above `LIKE`, so it is shifted out of the completed comparison.
         #[parse(prec = LIKE)]
         LikeEscape(
             boxed!(Self),
-            #[tok(LIKE, this)] boxed!(Self),
-            #[tok(ESCAPE, this)] Name,
+            #[prefix(LIKE)] boxed!(Self),
+            #[prefix(ESCAPE)] Name,
         ),
         /// `a_expr: a_expr BETWEEN b_expr AND a_expr %prec BETWEEN`: the override is what keeps
         /// the rule at `BETWEEN`'s level instead of taking `AND`'s, its last declared terminal.
         #[parse(prec = BETWEEN)]
         Between(
             boxed!(Self),
-            #[tok(BETWEEN, this)] boxed!(BExpr),
-            #[tok(AND, this)] boxed!(Self),
+            #[prefix(BETWEEN)] boxed!(BExpr),
+            #[prefix(AND)] boxed!(Self),
         ),
         /// `a_expr: a_expr subquery_Op sub_type select_with_parens %prec Op`: the rule takes
         /// `PLUS`'s level, while the token after its operand is `*` or `=`.
@@ -136,7 +136,8 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub struct QuantSuffix {
         pub op: QuantOp,
-        #[tok(ANY, LPAREN, this, RPAREN)]
+        #[prefix(ANY LPAREN)]
+        #[suffix(RPAREN)]
         pub name: Name,
     }
 }
@@ -145,9 +146,9 @@ recursa::ast_node! {
     /// The operator of a quantified comparison: a token whose level differs from the rule's.
     #[derive(Debug, Clone)]
     pub enum QuantOp {
-        #[tok(STAR)]
+        #[token(STAR)]
         Star,
-        #[tok(EQ)]
+        #[token(EQ)]
         Eq,
     }
 }
@@ -175,9 +176,9 @@ recursa::ast_node! {
     /// is the first token of a child Node.
     #[derive(Debug, Clone)]
     pub struct Search {
-        #[tok(SEARCH, LPAREN, this)]
+        #[prefix(SEARCH LPAREN)]
         pub source: boxed!(Expr),
-        #[tok(this, RPAREN)]
+        #[suffix(RPAREN)]
         pub tail: SearchTail,
     }
 }
@@ -186,8 +187,8 @@ recursa::ast_node! {
     /// The clause after the source of a `Search`.
     #[derive(Debug, Clone)]
     pub enum SearchTail {
-        Escape(#[tok(ESCAPE, this)] Name),
-        Using(#[tok(USING, this)] Name),
+        Escape(#[prefix(ESCAPE)] Name),
+        Using(#[prefix(USING)] Name),
     }
 }
 
@@ -195,9 +196,10 @@ recursa::ast_node! {
     /// `find(source escape name)`: the token after the source is a fixed token.
     #[derive(Debug, Clone)]
     pub struct Find {
-        #[tok(FIND, LPAREN, this)]
+        #[prefix(FIND LPAREN)]
         pub source: boxed!(Expr),
-        #[tok(ESCAPE, this, RPAREN)]
+        #[prefix(ESCAPE)]
+        #[suffix(RPAREN)]
         pub name: Name,
     }
 }

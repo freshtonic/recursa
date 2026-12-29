@@ -155,7 +155,7 @@ PostgreSQL 16 and later, every radix fold to the same text.
 The struct is refused when it is reduced, which is the one place that holds its field. The rule is
 planned as a text rule over a single variant, tag 0, so the runtime walk is the one above with one
 item. The error span is the extent of the field's own value, without the fixed tokens its
-`#[tok(...)]` group writes around it, as `parser_errposition(@2)` gives. The value and arena
+`#[prefix]` and `#[suffix]` write around it, as `parser_errposition(@2)` gives. The value and arena
 reduces each check the struct they have just built, so both agree. A struct takes text rules
 only: `pair(...)` and `once(...)` read a repetition, and on a struct they are `RCA3145`.
 
@@ -177,13 +177,13 @@ pub struct EscapedName {
 
 #[classify(via = escape_char)]
 pub struct EscapeClause {
-    #[tok(ESCAPE, this)]
+    #[prefix(ESCAPE)]
     pub escape_char: StringLit,
 }
 
 #[classify(via = name.text)]
 pub struct WrappedName {
-    #[tok(OPTION, this)]
+    #[prefix(OPTION)]
     pub name: ColumnName,
 }
 ```
@@ -265,7 +265,7 @@ On a struct it is `RCA3145`.
 
 ```rust,ignore
 #[validate(crate::validation::overlaps)]
-Overlaps(boxed!(Row), #[tok(OVERLAPS, this)] boxed!(Row)),
+Overlaps(boxed!(Row), #[prefix(OVERLAPS)] boxed!(Row)),
 ```
 
 A validation hook names a consumer function, on a Node or on one variant of an enum. The value and

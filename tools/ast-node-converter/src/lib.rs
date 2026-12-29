@@ -1,5 +1,9 @@
 //! Loss-minimizing migration from retired `Node` derives to `ast_node!` declarations.
 
+mod affixes;
+
+pub use affixes::{AffixReport, convert_affixes};
+
 use proc_macro2::{LineColumn, Span};
 use quote::ToTokens;
 use std::io::Write;

@@ -34,11 +34,12 @@ recursa::tokens! {
 recursa::ast_node! {
 
     pub enum Entry {
-        #[tok(PUT, this)]
+        #[prefix(PUT)]
         Put(Name),
-        #[tok(COPY, this)]
+        #[prefix(COPY)]
         CopyFromStdin(Name),
-        #[tok(PUT, LPAREN, this, RPAREN)]
+        #[prefix(PUT LPAREN)]
+        #[suffix(RPAREN)]
         Nested(Pair),
         Tagged(TagTriple),
     }
@@ -68,7 +69,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct StructEntry {
-        #[tok(PUT, this)]
+        #[prefix(PUT)]
         pub name: Name,
     }
 }
@@ -76,7 +77,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct Pair {
-        #[tok(this, SEMI)]
+        #[suffix(SEMI)]
         pub first: Name,
         pub second: Name,
     }

@@ -61,7 +61,7 @@ about the token stays the same, including its text and position.
 - Where a rule names `FORMAT` and then something that can start with `JSON`, Recursa uses
   `FORMAT_LA` automatically.
 - If `FORMAT` is the last token of a rule and `JSON` can follow the rule, accept both forms:
-  write one variant with `#[tok(FORMAT)]` and one with `#[tok(FORMAT_LA)]`.
+  write one variant with `#[token(FORMAT)]` and one with `#[token(FORMAT_LA)]`.
 - A `precedence` level can use the new name.
 - `#[sep(…)]` can't.
 

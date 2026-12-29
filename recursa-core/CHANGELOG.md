@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/freshtonic/recursa/compare/recursa-core-v0.2.5...recursa-core-v0.3.0) - 2026-12-29
+
+### Other
+
+- release v0.3.0
+
 ## [0.2.4](https://github.com/freshtonic/recursa/compare/recursa-core-v0.2.3...recursa-core-v0.2.4) - 2026-12-25
 
 ### Added

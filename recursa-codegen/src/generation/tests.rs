@@ -192,9 +192,9 @@ recursa::ast_node! {
 recursa::ast_node! {
     pub enum Expr {
         Integer(Integer),
-        Negate(#[tok(MINUS, this)] boxed!(Self)),
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Negate(#[prefix(MINUS)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 "#;

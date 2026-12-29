@@ -30,10 +30,10 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct SelectStmt {
-        #[tok(SELECT)]
+        #[prefix(SELECT)]
         #[sep(COMMA)]
         pub cols: one_or_many!(Col),
-        #[tok(FROM)]
+        #[prefix(always(FROM))]
         #[lex(pattern = r"[a-zA-Z_][a-zA-Z0-9_]*", admits(AS))]
         pub table: TableName,
     }
@@ -51,7 +51,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct AsAlias {
-        #[tok(AS)]
+        #[prefix(always(AS))]
         #[lex(pattern = r"[a-zA-Z_][a-zA-Z0-9_]*")]
         pub alias: Alias,
     }

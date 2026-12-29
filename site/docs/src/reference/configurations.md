@@ -44,7 +44,7 @@ into a `Configuration`.
 
 It is an error to use it in a grammar without `configurations(…)`.
 
-Use `#[config_attr]` when only an attribute changes between versions, such as a `#[tok(…)]` or a
+Use `#[config_attr]` when only an attribute changes between versions, such as a `#[prefix(…)]` or a
 [`lr_conflict`](conflicts.md#choose-the-winner):
 
 ```rust,ignore

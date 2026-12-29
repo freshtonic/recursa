@@ -229,7 +229,7 @@ recursa::tokens! { keywords { SELECT => "SELECT" } }
 
 recursa::ast_node! {
 
-    #[tok(SELECT)]
+    #[token(SELECT)]
     struct Root;
 }
 "#,
@@ -307,7 +307,7 @@ recursa::tokens! { keywords { SELECT => "select" } }
 
 recursa::ast_node! {
 
-    #[tok(SELECT)]
+    #[token(SELECT)]
     struct Root;
 }
 "#,
@@ -446,7 +446,7 @@ recursa::ast_node! {
 recursa::tokens! { keywords { OR => "or" } }
 recursa::ast_node! {
 
-    #[tok(OR)]
+    #[token(OR)]
     struct Flag;
 }
 recursa::ast_node! {
@@ -464,7 +464,7 @@ recursa::ast_node! {
 recursa::tokens! { keywords { OR => "or", REPLACE => "replace" } }
 recursa::ast_node! {
 
-    #[tok(optional())]
+    #[token(optional())]
     struct Root;
 }
 "#,
@@ -475,7 +475,7 @@ recursa::ast_node! {
 recursa::tokens! { keywords { OR => "or", REPLACE => "replace" } }
 recursa::ast_node! {
 
-    #[tok(optional(OR, optional(REPLACE)))]
+    #[token(optional(OR optional(REPLACE)))]
     struct Root;
 }
 "#,
@@ -486,7 +486,7 @@ recursa::ast_node! {
 recursa::tokens! { keywords { OR => "or" } }
 recursa::ast_node! {
 
-    #[tok(optional(OR, this))]
+    #[token(optional(OR this))]
     struct Root;
 }
 "#,
@@ -608,9 +608,9 @@ recursa::tokens! { keywords { SELECT => "select" } }
 recursa::ast_node! {
 
     enum Root {
-        #[tok(SELECT)]
+        #[token(SELECT)]
         Left,
-        #[tok(SELECT)]
+        #[token(SELECT)]
         Right,
     }
 }

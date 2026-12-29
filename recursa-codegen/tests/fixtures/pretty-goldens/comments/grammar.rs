@@ -45,7 +45,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug)]
-    #[tok(SELECT, this)]
+    #[prefix(SELECT)]
     pub struct Select {
         #[sep(COMMA)]
         pub targets: one_or_many!(Target),
@@ -67,7 +67,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// A nested, delimited Node.
     #[derive(Debug)]
-    #[tok(LPAREN, this, RPAREN)]
+    #[prefix(LPAREN)]
+    #[suffix(RPAREN)]
     pub struct Args {
         #[sep(COMMA)]
         pub values: zero_or_many!(Path),
@@ -93,7 +94,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug)]
-    #[tok(FROM, this)]
+    #[prefix(FROM)]
     pub struct FromClause {
         pub table: Path,
     }
@@ -101,10 +102,10 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug)]
-    #[tok(WHERE, this)]
+    #[prefix(WHERE)]
     pub struct WhereClause {
         pub left: Path,
-        #[tok(EQ)]
+        #[prefix(always(EQ))]
         pub right: Path,
     }
 }

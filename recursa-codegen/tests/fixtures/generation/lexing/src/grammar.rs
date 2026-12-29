@@ -78,7 +78,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(SELECT, this)]
+    #[prefix(SELECT)]
     pub struct Selection {
         #[lex(pattern = r"[A-JL-Za-jl-z]+", admits(SELECT, NULL))]
         pub name: WordText,
@@ -101,7 +101,7 @@ recursa::ast_node! {
 
     pub enum WindowOrRows {
         Window(WindowName),
-        #[tok(ROWS)]
+        #[token(ROWS)]
         Rows,
     }
 }
@@ -110,7 +110,7 @@ recursa::ast_node! {
 
     pub enum VariableOrNull {
         Variable(VariableName),
-        #[tok(NULL)]
+        #[token(NULL)]
         Null,
     }
 }
@@ -119,7 +119,7 @@ recursa::ast_node! {
 
     pub enum BareOrOther {
         Bare(BareName),
-        #[tok(OTHER)]
+        #[token(OTHER)]
         Other,
     }
 }
@@ -127,9 +127,9 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum FiveTokenChoice {
-        #[tok(SELECT, NULL, TRUE, FALSE, WINDOW)]
+        #[token(SELECT NULL TRUE FALSE WINDOW)]
         Window,
-        #[tok(SELECT, NULL, TRUE, FALSE, OTHER)]
+        #[token(SELECT NULL TRUE FALSE OTHER)]
         Other,
     }
 }

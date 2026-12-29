@@ -39,7 +39,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(CREATE, TABLE, this)]
+    #[prefix(CREATE TABLE)]
     pub struct CreateTable {
         #[lex(pattern = r"[a-zA-Z_][a-zA-Z0-9_]*")]
         pub rest: Rest,
@@ -48,7 +48,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(CREATE, VIEW, this)]
+    #[prefix(CREATE VIEW)]
     pub struct CreateView {
         pub rest: Rest,
     }
@@ -56,7 +56,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(CREATE, INDEX, this)]
+    #[prefix(CREATE INDEX)]
     pub struct CreateIndex {
         pub rest: Rest,
     }
@@ -64,7 +64,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(CREATE, SCHEMA, this)]
+    #[prefix(CREATE SCHEMA)]
     pub struct CreateSchema {
         pub rest: Rest,
     }
@@ -72,7 +72,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(CREATE, FUNCTION, this)]
+    #[prefix(CREATE FUNCTION)]
     pub struct CreateFunction {
         pub rest: Rest,
     }
@@ -80,7 +80,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(CREATE, PROCEDURE, this)]
+    #[prefix(CREATE PROCEDURE)]
     pub struct CreateProcedure {
         pub rest: Rest,
     }
@@ -88,7 +88,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DROP, TABLE, this)]
+    #[prefix(DROP TABLE)]
     pub struct DropTable {
         pub rest: Rest,
     }
@@ -96,7 +96,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DROP, VIEW, this)]
+    #[prefix(DROP VIEW)]
     pub struct DropView {
         pub rest: Rest,
     }
@@ -104,7 +104,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DROP, INDEX, this)]
+    #[prefix(DROP INDEX)]
     pub struct DropIndex {
         pub rest: Rest,
     }
@@ -112,7 +112,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DROP, SCHEMA, this)]
+    #[prefix(DROP SCHEMA)]
     pub struct DropSchema {
         pub rest: Rest,
     }
@@ -120,7 +120,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DROP, FUNCTION, this)]
+    #[prefix(DROP FUNCTION)]
     pub struct DropFunction {
         pub rest: Rest,
     }
@@ -128,7 +128,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(DROP, PROCEDURE, this)]
+    #[prefix(DROP PROCEDURE)]
     pub struct DropProcedure {
         pub rest: Rest,
     }

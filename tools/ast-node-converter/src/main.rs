@@ -10,6 +10,10 @@ fn main() {
     let embedded = take_flag(&mut args, "--rust-strings");
     let format = take_flag(&mut args, "--format");
     let markdown = take_flag(&mut args, "--markdown");
+    if take_flag(&mut args, "--tok") {
+        convert_tok_attributes(args);
+        return;
+    }
     if stdin {
         let mut source = String::new();
         io::stdin().read_to_string(&mut source).unwrap();
@@ -36,7 +40,7 @@ fn main() {
     }
     if args.is_empty() {
         eprintln!(
-            "usage: ast-node-converter [--stdin] [--rust-strings] [--markdown] [--format] PATH..."
+            "usage: ast-node-converter [--stdin] [--rust-strings] [--markdown] [--format] [--tok] PATH..."
         );
         std::process::exit(2);
     }
@@ -93,6 +97,47 @@ fn main() {
         eprintln!("unsupported: {site}");
     }
     if !total.unsupported.is_empty() {
+        std::process::exit(1);
+    }
+}
+
+/// Rewrites `#[tok(...)]` in place in every given file, and in the Rust files of every directory.
+fn convert_tok_attributes(args: Vec<std::ffi::OsString>) {
+    let mut files = Vec::new();
+    for arg in args {
+        let path = PathBuf::from(arg);
+        if path.is_dir() {
+            collect(&path, &mut files);
+        } else {
+            files.push(path);
+        }
+    }
+    files.sort();
+    files.dedup();
+    let mut converted = 0;
+    let mut unsupported = Vec::new();
+    for path in files {
+        let source = fs::read_to_string(&path).unwrap();
+        let (output, report) = recursa_ast_node_converter::convert_affixes(&source);
+        if output != source {
+            fs::write(&path, output).unwrap();
+        }
+        converted += report.converted;
+        unsupported.extend(
+            report
+                .unsupported
+                .into_iter()
+                .map(|site| format!("{}: {site}", path.display())),
+        );
+    }
+    eprintln!(
+        "converted {converted} `tok` attributes; {} unsupported",
+        unsupported.len()
+    );
+    for site in &unsupported {
+        eprintln!("unsupported: {site}");
+    }
+    if !unsupported.is_empty() {
         std::process::exit(1);
     }
 }

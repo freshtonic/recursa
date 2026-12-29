@@ -6,22 +6,26 @@ These attributes go on nodes, enum variants and fields inside `ast_node!`.
 
 | Attribute | Meaning |
 |---|---|
-| `#[tok(A, this, B)]` | The value must have token `A` before it and `B` after it |
-| `#[tok(A, this_each)]` | On a list, puts the tokens around every item |
-| `#[tok(this, optional(A))]` | Accepts a token and discards it |
+| `#[token(A)]` | On a struct or variant without fields, the tokens that it matches |
+| `#[prefix(A)]` | The value must have token `A` before it |
+| `#[suffix(A)]` | The value must have token `A` after it |
+| `#[prefix(always(A))]` | On an `Option` field, `A` must be there even without the value |
+| `#[suffix(optional(A))]` | Accepts a token and discards it |
+| `#[prefix_each(A)]`, `#[suffix_each(A)]` | On a list, puts the token before or after every item |
 | `#[presence(A)]` | On a `bool` field, records whether the token was there |
 | `#[sep(A)]` | On a list, sets the token between items |
 | `#[sep(A, trailing)]` | Also allows the token after the last item |
 | `#[lex(pattern = "…")]` | Declares a token by its pattern. Can also have `priority = N` and `admits(…)` |
 | `#[lex(matcher)]` | Uses the [matcher](matchers.md) with the same name as the field's type |
 
-`this` stands for the value. On a struct or a variant, that is all of its fields. On a
-field, it is that field.
+Each of `#[token]`, `#[prefix]`, `#[suffix]` and the `_each` attributes can list several tokens, with
+spaces between them, as in `#[prefix(ORDER BY)]`. On a struct or a variant, the tokens go around all of
+its fields. On a field, they go around that field.
 
 `optional(…)` and `#[presence(…)]` can list several tokens. The input must have all of them
-or none of them.
+or none of them. `optional(…)` separates them with spaces, and `#[presence(…)]` with commas.
 
-### `tok` and `sep`
+### `prefix`, `suffix` and `sep`
 
 ```rust,ignore
 {{#include ../../../../examples/lighting/src/grammar.rs:light}}
@@ -31,8 +35,18 @@ or none of them.
 {{#include ../../../../examples/lighting/trees.txt:light}}
 ```
 
-With `#[tok(WITH, this_each)]` on the list, the input would be `with steady, with dimmed`. With
+With `#[prefix_each(WITH)]` on the list, the input would be `with steady, with dimmed`. With
 `#[sep(COMMA, trailing)]`, both `steady, dimmed` and `steady, dimmed,` are accepted.
+
+### `always`
+
+On an `Option` field, a token in `#[prefix]` or `#[suffix]` is there only when the value is. A token in
+`always(…)` is there in either case. One attribute can have both kinds: `always(…)` comes first in a
+`#[prefix]` and last in a `#[suffix]`, because its tokens are the furthest from the value.
+
+A token in `always(…)` isn't part of the field, so a [`#[pretty]` hint](pretty-layout.md#hints) on the
+field doesn't cover it, and the node's [view](../guide/parsed-values.md) has a method for its position. On a
+field that is always there, that is the only difference that `always(…)` makes.
 
 ### `optional` and `presence`
 

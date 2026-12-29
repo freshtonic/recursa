@@ -34,6 +34,14 @@ way of storing the tree. We replaced them with declarations such as `one_or_many
 how many values there are and leave the storage to a setting. It was a breaking change with no
 transition period, because pgtk was the only project using Recursa at the time.
 
+## Tokens go on the side that they're on
+
+Until version 0.3.0, one attribute held all the tokens around a value, with `this` in place of the value:
+`#[tok(LET, this, SEMICOLON)]`. You had to find `this` to know which tokens came first, and leaving it
+out changed what the attribute meant on an optional field. We replaced it with `#[prefix(LET)]` and
+`#[suffix(SEMICOLON)]`. A token that must be there without the optional value now says so, with
+[`always(…)`](../reference/attributes.md#always).
+
 ## No partial results
 
 An earlier version could show a partial tree for invalid input in the Explorer. In a large

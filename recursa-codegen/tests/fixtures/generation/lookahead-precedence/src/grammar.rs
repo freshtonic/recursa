@@ -47,7 +47,8 @@ recursa::tokens! {
 recursa::ast_node! {
     /// `rows extent ;`, gram.y's `window_clause` cut down to its frame.
     #[derive(Debug, Clone)]
-    #[tok(ROWS, this, SEMI)]
+    #[prefix(ROWS)]
+    #[suffix(SEMI)]
     pub struct Frame {
         pub extent: Extent,
     }
@@ -58,9 +59,9 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub enum Extent {
         Between {
-            #[tok(BETWEEN)]
+            #[prefix(always(BETWEEN))]
             low: Bound,
-            #[tok(AND)]
+            #[prefix(always(AND))]
             high: Bound,
         },
         Single(Bound),
@@ -70,7 +71,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// gram.y's `frame_bound`: an offset expression and `PRECEDING`.
     #[derive(Debug, Clone)]
-    #[tok(this, PRECEDING)]
+    #[suffix(PRECEDING)]
     pub struct Bound {
         pub offset: Expr,
     }
@@ -84,11 +85,11 @@ recursa::ast_node! {
     pub enum Expr {
         Column(Ident),
         /// The enclosing atom Pretty needs to repair a precedence it cannot express.
-        Paren(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+        Paren(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
         #[parse(prec = NOT)]
-        Not(#[tok(NOT, this)] boxed!(Self)),
-        NotLike(boxed!(Self), #[tok(NOT, LIKE, this)] boxed!(Self)),
-        Like(boxed!(Self), #[tok(LIKE, this)] boxed!(Self)),
+        Not(#[prefix(NOT)] boxed!(Self)),
+        NotLike(boxed!(Self), #[prefix(NOT LIKE)] boxed!(Self)),
+        Like(boxed!(Self), #[prefix(LIKE)] boxed!(Self)),
     }
 }
 

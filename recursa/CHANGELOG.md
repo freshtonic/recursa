@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/freshtonic/recursa/compare/recursa-v0.2.5...recursa-v0.3.0) - 2026-12-29
+
+### Added
+
+- [**breaking**] replace `#[tok(...)]` with `#[prefix(...)]`, `#[suffix(...)]` and `#[token(...)]`
+
+  | Before | After |
+  |---|---|
+  | `#[tok(A, B, this, C)]` | `#[prefix(A B)]` and `#[suffix(C)]` |
+  | `#[tok(A)]` on a struct or variant without fields | `#[token(A)]` |
+  | `#[tok(A)]` on a struct or variant with fields, or on a list | `#[prefix(A)]` |
+  | `#[tok(A)]` on an `Option` field | `#[prefix(always(A))]` |
+  | `#[tok(A)]` on any other field | `#[prefix(A)]`, or `#[prefix(always(A))]` to keep the token's span method |
+  | `#[tok(A, this_each, B)]` | `#[prefix_each(A)]` and `#[suffix_each(B)]` |
+  | `optional(A, B)` | `optional(A B)` |
+
+  The [converter](https://github.com/freshtonic/recursa/tree/main/tools/ast-node-converter) rewrites a
+  grammar with `--tok`.
+
 ## [0.2.5](https://github.com/freshtonic/recursa/compare/recursa-v0.2.4...recursa-v0.2.5) - 2026-12-26
 
 ### Other

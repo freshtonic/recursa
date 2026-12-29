@@ -8,7 +8,7 @@ pub(super) fn validated_generation_is_not_revalidated_during_rendering() {
 
 recursa::ast_node! {
 
-    #[tok("root")]
+    #[token("root")]
     struct Root;
 }
 "#,
@@ -939,8 +939,8 @@ recursa::ast_node! {
     pub enum Expr<T> {
         Foreign(foreign::Expr),
         Generic(T),
-        Group(#[tok(OPEN, this, CLOSE)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Group(#[prefix(OPEN)] #[suffix(CLOSE)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 recursa::ast_node! {
@@ -1122,7 +1122,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     enum ParenthesizedOpen {
-        #[tok(OPEN)]
+        #[token(OPEN)]
         Value,
     }
 }
@@ -1137,9 +1137,9 @@ pub(super) fn pretty_grouping_accepts_a_merged_kind_twin_as_fixed_syntax() {
 recursa::ast_node! {{
 
     enum ParenthesizedClose {{
-        #[tok(CLOSE)]
+        #[token(CLOSE)]
         Plain,
-        #[tok(CLOSE_SELECT_LA)]
+        #[token(CLOSE_SELECT_LA)]
         Merged,
     }}
 }}
@@ -1158,7 +1158,7 @@ recursa::ast_node! {{
     enum Expr {{
         Integer(Integer),
         Parenthesized(ParenthesizedExpr),
-        Union(boxed!(Self), #[tok(UNION, this)] boxed!(Self)),
+        Union(boxed!(Self), #[prefix(UNION)] boxed!(Self)),
     }}
 }}
 "#
@@ -1175,7 +1175,8 @@ pub(super) fn pretty_grouping_accepts_agreeing_delegated_enclosure_atoms() {
 recursa::ast_node! {{
 
     struct PlainParens {{
-        #[tok(OPEN, this, CLOSE)]
+        #[prefix(OPEN)]
+        #[suffix(CLOSE)]
         inner: boxed!(Expr),
     }}
 }}
@@ -1183,7 +1184,8 @@ recursa::ast_node! {{
 recursa::ast_node! {{
 
     struct MergedParens {{
-        #[tok(OPEN, this, CLOSE_SELECT_LA)]
+        #[prefix(OPEN)]
+        #[suffix(CLOSE_SELECT_LA)]
         inner: boxed!(Expr),
     }}
 }}
@@ -1194,7 +1196,7 @@ recursa::ast_node! {{
         Integer(Integer),
         Plain(PlainParens),
         Merged(MergedParens),
-        Union(boxed!(Self), #[tok(UNION, this)] boxed!(Self)),
+        Union(boxed!(Self), #[prefix(UNION)] boxed!(Self)),
     }}
 }}
 "#
@@ -1211,7 +1213,8 @@ pub(super) fn pretty_grouping_refuses_disagreeing_delegated_enclosure_atoms() {
 recursa::ast_node! {{
 
     struct RoundParens {{
-        #[tok(OPEN, this, CLOSE)]
+        #[prefix(OPEN)]
+        #[suffix(CLOSE)]
         inner: boxed!(Expr),
     }}
 }}
@@ -1219,7 +1222,8 @@ recursa::ast_node! {{
 recursa::ast_node! {{
 
     struct SquareParens {{
-        #[tok(LBRACKET, this, RBRACKET)]
+        #[prefix(LBRACKET)]
+        #[suffix(RBRACKET)]
         inner: boxed!(Expr),
     }}
 }}
@@ -1230,7 +1234,7 @@ recursa::ast_node! {{
         Integer(Integer),
         Round(RoundParens),
         Square(SquareParens),
-        Union(boxed!(Self), #[tok(UNION, this)] boxed!(Self)),
+        Union(boxed!(Self), #[prefix(UNION)] boxed!(Self)),
     }}
 }}
 "#
@@ -1247,9 +1251,9 @@ pub(super) fn pretty_grouping_refuses_a_close_whose_arms_render_different_syntax
 recursa::ast_node! {{
 
     enum ParenthesizedClose {{
-        #[tok(CLOSE)]
+        #[token(CLOSE)]
         Round,
-        #[tok(RBRACKET)]
+        #[token(RBRACKET)]
         Square,
     }}
 }}
@@ -1268,7 +1272,7 @@ recursa::ast_node! {{
     enum Expr {{
         Integer(Integer),
         Parenthesized(ParenthesizedExpr),
-        Union(boxed!(Self), #[tok(UNION, this)] boxed!(Self)),
+        Union(boxed!(Self), #[prefix(UNION)] boxed!(Self)),
     }}
 }}
 "#
@@ -1328,7 +1332,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     enum ParenthesizedSuffix {
-        #[tok(DOT, STAR)]
+        #[token(DOT STAR)]
         Star,
     }
 }
@@ -1336,7 +1340,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     enum ParenthesizedOpen {
-        #[tok(OPEN)]
+        #[token(OPEN)]
         Value,
     }
 }
@@ -1344,14 +1348,14 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     enum ParenthesizedClose {
-        #[tok(CLOSE)]
+        #[token(CLOSE)]
         Value,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(QUERY)]
+    #[prefix(QUERY)]
     struct Query {
         value: boxed!(Expr),
     }
@@ -1378,7 +1382,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct QuantifiedExpr {
-        #[tok(ANY, OPEN, this, CLOSE)]
+        #[prefix(ANY OPEN)]
+        #[suffix(CLOSE)]
         content: ParenthesizedContent,
     }
 }
@@ -1389,7 +1394,7 @@ recursa::ast_node! {
         Integer(Integer),
         Quantified(QuantifiedExpr),
         Parenthesized(ParenthesizedExpr),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 "#,
@@ -1448,7 +1453,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(SELECT)]
+    #[prefix(SELECT)]
     struct Simple {
         #[sep(COMMA)]
         targets: one_or_many!(Expr),
@@ -1458,7 +1463,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct Paren {
-        #[tok(LBRACKET, this, RBRACKET)]
+        #[prefix(LBRACKET)]
+        #[suffix(RBRACKET)]
         query: boxed!(Q),
     }
 }
@@ -1482,7 +1488,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct P {
-        #[tok(OPEN, this, CLOSE)]
+        #[prefix(OPEN)]
+        #[suffix(CLOSE)]
         content: C,
     }
 }
@@ -1492,7 +1499,7 @@ recursa::ast_node! {
     enum Expr {
         Integer(Integer),
         Parenthesized(P),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 "#,
@@ -1556,7 +1563,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct QParen {
-        #[tok(LBRACKET, this, RBRACKET)]
+        #[prefix(LBRACKET)]
+        #[suffix(RBRACKET)]
         query: boxed!(Q),
     }
 }
@@ -1571,7 +1579,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(KW, this)]
+    #[prefix(KW)]
     struct S {
         query: boxed!(Q),
     }
@@ -1588,7 +1596,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct P {
-        #[tok(OPEN, this, CLOSE)]
+        #[prefix(OPEN)]
+        #[suffix(CLOSE)]
         content: C,
     }
 }
@@ -1598,7 +1607,7 @@ recursa::ast_node! {
     enum Expr {
         Integer(Integer),
         Parenthesized(P),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 "#,
@@ -1895,8 +1904,8 @@ pub(super) fn visit_bounds_only_cover_node_type_parameters() {
         1,
     )
     .replacen(
-        "    #[tok(LPAREN, this, RPAREN)]\n    pub struct Pair",
-        "    #[omit(Visit, VisitMut)]\n    #[tok(LPAREN, this, RPAREN)]\n    pub struct Pair",
+        "    #[prefix(LPAREN)]\n    #[suffix(RPAREN)]\n    pub struct Pair",
+        "    #[omit(Visit, VisitMut)]\n    #[prefix(LPAREN)] #[suffix(RPAREN)]\n    pub struct Pair",
         1,
     );
     let (_package, plan) = joined_expressions_fixture_from(&source);
@@ -2173,7 +2182,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct Separated<T> {
-        #[tok(LBRACKET, this_each, RBRACKET)]
+        #[prefix_each(LBRACKET)]
+        #[suffix_each(RBRACKET)]
         #[sep(AND)]
         pub values: zero_or_many!(T),
     }
@@ -2606,7 +2616,7 @@ recursa::tokens! { keywords { SELECT => "SELECT" } }
 
 recursa::ast_node! {
 
-    #[tok(SELECT)]
+    #[token(SELECT)]
     struct Select;
 }
 

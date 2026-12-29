@@ -36,7 +36,7 @@ The decision rests on three verified facts.
    It failed with four `RCA0400` conflicts when the prefix rule relied on
    `#[parse(prec = UMINUS)]`, because the override is applied to the variant's
    rule while the conflict is inside the attachment unit that
-   `#[tok(MINUS, this)]` materializes. The failure was also reported as an
+   `#[prefix(MINUS)]` materializes. The failure was also reported as an
    internal invariant failure (`RCA9105`) rather than as an authoring error.
 
 ## The precedence model
@@ -88,13 +88,13 @@ recursa::ast_node! {
     pub enum Expr {
         Integer(Integer),
         Name(Name),
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+        Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
         #[parse(prec = UMINUS)]
-        Negate(#[tok(MINUS, this)] boxed!(Self)),
-        Factorial(#[tok(this, BANG)] boxed!(Self)),
-        Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Negate(#[prefix(MINUS)] boxed!(Self)),
+        Factorial(#[suffix(BANG)] boxed!(Self)),
+        Power(boxed!(Self), #[prefix(CARET)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 ```
@@ -176,7 +176,7 @@ it needs. The default is `redundant = drop`.
 ### Attachment units inline
 
 A semantic field with attached fixed tokens and cardinality one
-(`#[tok(MINUS, this)] boxed!(Self)`, `#[tok(LPAREN, this, RPAREN)] boxed!(Self)`)
+(`#[prefix(MINUS)] boxed!(Self)`, `#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)`)
 lowers inline into its owner's rule instead of into a private attachment
 nonterminal. `Negate` lowers to `Expr -> MINUS Expr`, and `Power` to
 `Expr -> Expr CARET Expr`. The reduce action takes the field's value from its
@@ -292,7 +292,7 @@ Pretty repairs precedence by parenthesizing an operand, so a Node with an
 operator variant and a declared level must have a grouping atom: a variant with
 no self-recursive operand in an operator or edge role that encloses the Node
 between fixed syntax on both sides. The atom may reach the Node directly
-(`Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self))`) or through helper
+(`Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self))`) or through helper
 Nodes, as pg-sql's `ParenthesizedExpr` reaches `Expr` through
 `ParenthesizedOpen`, `ParenContent` and `ParenthesizedClose`. A Node with an
 operator variant and no proven atom is the build error

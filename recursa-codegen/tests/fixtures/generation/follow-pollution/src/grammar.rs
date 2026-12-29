@@ -58,7 +58,8 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(A_KW, this, C_KW)]
+    #[prefix(A_KW)]
+    #[suffix(C_KW)]
     pub struct A {
         pub x: Option<X>,
     }
@@ -66,7 +67,8 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(A_KW, this, D_KW)]
+    #[prefix(A_KW)]
+    #[suffix(D_KW)]
     pub struct A2 {
         pub y: Y,
     }
@@ -74,7 +76,8 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(B_KW, this, D_KW)]
+    #[prefix(B_KW)]
+    #[suffix(D_KW)]
     pub struct B {
         pub x: Option<X>,
     }
@@ -82,7 +85,8 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(B_KW, this, C_KW)]
+    #[prefix(B_KW)]
+    #[suffix(C_KW)]
     pub struct B2 {
         pub y: Y,
     }
@@ -121,10 +125,11 @@ recursa::ast_node! {
     /// both an `Expr` and a `SelectClause`, which is the ambiguity gram.y resolves by
     /// precedence rather than the reduce/reduce this fixture is about.
     #[derive(Debug, Clone)]
-    #[tok(LPAREN, this, RPAREN)]
+    #[prefix(LPAREN)]
+    #[suffix(RPAREN)]
     pub struct RowExpr {
         pub first: boxed!(Expr),
-        #[tok(COMMA)]
+        #[prefix(always(COMMA))]
         pub second: boxed!(Expr),
     }
 }
@@ -135,7 +140,8 @@ recursa::ast_node! {
     /// grammar share. The second production needs no arm of its own, because [`SelectClause`]
     /// admits a further `SelectWithParens`.
     #[derive(Debug, Clone)]
-    #[tok(LPAREN, this, RPAREN)]
+    #[prefix(LPAREN)]
+    #[suffix(RPAREN)]
     pub struct SelectWithParens {
         pub inner: boxed!(SelectClause),
     }
@@ -160,7 +166,7 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub struct UnionSelect {
         pub left: boxed!(SelectClause),
-        #[tok(UNION_KW)]
+        #[prefix(always(UNION_KW))]
         pub right: X,
     }
 }
@@ -186,7 +192,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(this, LPAREN, RPAREN)]
+    #[suffix(LPAREN RPAREN)]
     pub struct FuncCall {
         pub name: TypeFunctionName,
     }
@@ -204,7 +210,7 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub struct QualifiedName {
         pub first: ColId,
-        #[tok(DOT)]
+        #[prefix(always(DOT))]
         pub second: ColId,
     }
 }

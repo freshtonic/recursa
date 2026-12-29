@@ -40,18 +40,19 @@ recursa::ast_node! {
 }
 
 recursa::ast_node! {
-    #[tok(MEETING, this, SEMICOLON)]
+    #[prefix(MEETING)]
+    #[suffix(SEMICOLON)]
     pub struct Meeting {
         #[lex(pattern = r"[0-2][0-9]:[0-5][0-9]")]
         pub starts: Time,
-        #[tok(WITH, this)]
+        #[prefix(WITH)]
         pub person: Word,
         pub topics: Option<Topics>,
     }
 }
 
 recursa::ast_node! {
-    #[tok(ABOUT, this)]
+    #[prefix(ABOUT)]
     pub struct Topics {
         #[sep(COMMA)]
         pub items: one_or_many!(Word),

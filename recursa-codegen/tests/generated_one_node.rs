@@ -41,11 +41,11 @@ declare_nodes! {
     where
         T: Clone,
     {
-        #[tok(NAMED)]
+        #[prefix(NAMED)]
         Named { value: T },
-        #[tok(TUPLE)]
+        #[prefix(TUPLE)]
         Tuple(T),
-        #[tok(UNIT)]
+        #[token(UNIT)]
         Unit,
     }
 
@@ -81,7 +81,7 @@ declare_nodes! {
     #[cfg_attr(all(), cfg_attr(all(), cfg(any())))]
     pub struct DisabledByNestedCfgAttr;
 
-    #[cfg_attr(all(), cfg(any()), tok(UNIT))]
+    #[cfg_attr(all(), cfg(any()), token(UNIT))]
     pub struct DisabledByMixedCfgAttr;
 
     #[omit(Clone)]
@@ -259,18 +259,18 @@ recursa::tokens! {
 recursa::ast_node! {
     #[node(derive(Arbitrary))]
     pub enum Truth {
-        #[tok(BANG)]
+        #[token(BANG)]
         IsTrue,
-        #[tok(QUERY)]
+        #[token(QUERY)]
         IsFalse,
-        #[tok(TILDE)]
+        #[token(TILDE)]
         IsUnknown,
     }
 }
 
 recursa::ast_node! {
     #[node(derive(Arbitrary))]
-    #[tok(BANG)]
+    #[prefix(BANG)]
     pub struct Tail {
         pub truth: Option<Truth>,
     }
@@ -293,7 +293,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[node(derive(Arbitrary))]
-    #[tok(QUERY, this)]
+    #[prefix(QUERY)]
     pub struct MaybeWord {
         pub value: Option<WordText>,
     }
@@ -301,7 +301,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[node(derive(Arbitrary))]
-    #[tok(TILDE, this)]
+    #[prefix(TILDE)]
     pub struct Pile {
         pub items: zero_or_many!(boxed!(Pair)),
     }
@@ -402,7 +402,7 @@ recursa::ast_node! {
     #[derive(Debug)]
     struct Pair {
         left: Leaf,
-        #[tok(COMMA, this)]
+        #[prefix(COMMA)]
         right: Leaf,
     }
 }
@@ -928,7 +928,8 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(LPAREN, this, RPAREN)]
+    #[prefix(LPAREN)]
+    #[suffix(RPAREN)]
     pub struct TextList {
         #[sep(COMMA)]
         pub values: one_or_many!(WordText),
@@ -938,7 +939,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum Open {
-        #[tok(LPAREN)]
+        #[token(LPAREN)]
         Value,
     }
 }
@@ -946,7 +947,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum Star {
-        #[tok(STAR)]
+        #[token(STAR)]
         Value,
     }
 }
@@ -954,7 +955,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum Close {
-        #[tok(RPAREN)]
+        #[token(RPAREN)]
         Value,
     }
 }
@@ -970,7 +971,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(TAIL)]
+    #[token(TAIL)]
     pub struct Tail;
 }
 
@@ -986,7 +987,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(LIST)]
+    #[prefix(LIST)]
     pub struct OptionalTailList {
         #[sep(COMMA)]
         pub values: one_or_many!(WordWithOptionalStar),
@@ -1136,7 +1137,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(TAIL)]
+    #[token(TAIL)]
     pub struct Tail;
 }
 
@@ -1152,7 +1153,8 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(ITEM_START, this, ITEM_END)]
+    #[prefix(ITEM_START)]
+    #[suffix(ITEM_END)]
     pub struct BoundedWord {
         pub value: WordText,
     }

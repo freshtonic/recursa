@@ -20,6 +20,6 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(BANG)]
+    #[token(BANG)]
     pub struct Marker;
 }

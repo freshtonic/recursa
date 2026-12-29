@@ -88,13 +88,15 @@ recursa::ast_node! {
     /// An erased optional group, a presence with an envelope, `Box<T>` and an inlined
     /// `Option<Box<T>>`.
     #[derive(Debug, Clone)]
-    #[tok(LET, optional(ONE), this, SEMI)]
+    #[prefix(LET optional(ONE))]
+    #[suffix(SEMI)]
     pub struct Let {
-        #[tok(IF, this, EXISTS)]
+        #[prefix(IF)]
+        #[suffix(EXISTS)]
         #[presence(NOT)]
         pub unless: bool,
         pub name: Name,
-        #[tok(EQ)]
+        #[prefix(always(EQ))]
         pub value: boxed!(Value),
         pub alias: Option<boxed!(Alias)>,
     }
@@ -102,7 +104,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(AS, this)]
+    #[prefix(AS)]
     pub struct Alias {
         pub name: Name,
     }
@@ -111,7 +113,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// A bare presence and an `Option<T>` that lowers to a helper.
     #[derive(Debug, Clone)]
-    #[tok(PRINT, this, SEMI)]
+    #[prefix(PRINT)]
+    #[suffix(SEMI)]
     pub struct Print {
         #[presence(NOT)]
         pub negated: bool,
@@ -122,7 +125,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(IF, this)]
+    #[prefix(IF)]
     pub struct Guard {
         pub condition: Value,
     }
@@ -131,7 +134,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// An admitted keyword as content and an inlined `Vec<T>` with a trailing separator.
     #[derive(Debug, Clone)]
-    #[tok(this, SEMI)]
+    #[suffix(SEMI)]
     pub struct Call {
         pub callee: Callee,
         pub args: Args,
@@ -140,7 +143,8 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(LPAREN, this, RPAREN)]
+    #[prefix(LPAREN)]
+    #[suffix(RPAREN)]
     pub struct Args {
         #[sep(COMMA, trailing)]
         pub values: zero_or_many!(Value),
@@ -151,7 +155,8 @@ recursa::ast_node! {
     /// A list whose following optional tail owns the same comma. `VARIADIC` cannot begin `Value`,
     /// so the LR parser can leave that comma for the tail without backtracking.
     #[derive(Debug, Clone)]
-    #[tok(VTAIL, this, SEMI)]
+    #[prefix(VTAIL)]
+    #[suffix(SEMI)]
     pub struct FunctionTail {
         #[sep(COMMA)]
         pub values: one_or_many!(Value),
@@ -161,7 +166,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(COMMA, VARIADIC, this)]
+    #[prefix(COMMA VARIADIC)]
     pub struct TrailingVariadic {
         pub value: Value,
     }
@@ -171,18 +176,20 @@ recursa::ast_node! {
     /// A `Vec1<T>` with a separator, the gram.y `arg_class` shape and an `Option<Box<T>>` behind
     /// an attachment that lowers to a helper.
     #[derive(Debug, Clone)]
-    #[tok(FN, this, SEMI)]
+    #[prefix(FN)]
+    #[suffix(SEMI)]
     pub struct Define {
         pub name: Name,
         pub params: Params,
-        #[tok(RETURNS, this)]
+        #[prefix(RETURNS)]
         pub returns: Option<boxed!(Value)>,
     }
 }
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(LPAREN, this, RPAREN)]
+    #[prefix(LPAREN)]
+    #[suffix(RPAREN)]
     pub struct Params {
         #[sep(COMMA)]
         pub params: one_or_many!(Param),
@@ -200,9 +207,9 @@ recursa::ast_node! {
 recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub enum Mode {
-        #[tok(IN)]
+        #[token(IN)]
         In,
-        #[tok(OUT)]
+        #[token(OUT)]
         Out,
     }
 }
@@ -210,7 +217,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// An inlined presence and an inlined `Vec1<T>` with a trailing separator.
     #[derive(Debug, Clone)]
-    #[tok(WITH, this, SEMI)]
+    #[prefix(WITH)]
+    #[suffix(SEMI)]
     pub struct With {
         #[presence(RECURSIVE)]
         pub recursive: bool,
@@ -222,7 +230,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// An inlined `Vec<T>` without a separator, recursive through `Statement`.
     #[derive(Debug, Clone)]
-    #[tok(LBRACE, this, RBRACE)]
+    #[prefix(LBRACE)]
+    #[suffix(RBRACE)]
     pub struct Block {
         pub statements: zero_or_many!(Statement),
     }
@@ -231,7 +240,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// Six fixed-only choices: the two rightmost presences fall back to helpers.
     #[derive(Debug, Clone)]
-    #[tok(MODS, optional(ONE), optional(TWO), optional(THREE), this, SEMI)]
+    #[prefix(MODS optional(ONE) optional(TWO) optional(THREE))]
+    #[suffix(SEMI)]
     pub struct Modifiers {
         #[presence(FOUR)]
         pub four: bool,
@@ -246,16 +256,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// Five erased groups: the rightmost falls back to a helper.
     #[derive(Debug, Clone)]
-    #[tok(
-        ERASED,
-        optional(ONE),
-        optional(TWO),
-        optional(THREE),
-        optional(FOUR),
-        optional(FIVE),
-        this,
-        SEMI
-    )]
+    #[prefix(ERASED optional(ONE) optional(TWO) optional(THREE) optional(FOUR) optional(FIVE))]
+    #[suffix(SEMI)]
     pub struct Erased {
         pub name: Name,
     }
@@ -264,7 +266,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// Five valued optionals of unit fixed-token nodes: the rightmost falls back to a helper.
     #[derive(Debug, Clone)]
-    #[tok(OPTIONS, this, SEMI)]
+    #[prefix(OPTIONS)]
+    #[suffix(SEMI)]
     pub struct Options {
         pub a: Option<KwAs>,
         pub b: Option<KwIn>,
@@ -276,46 +279,39 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(AS)]
+    #[token(AS)]
     pub struct KwAs;
 }
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(IN)]
+    #[token(IN)]
     pub struct KwIn;
 }
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(OUT)]
+    #[token(OUT)]
     pub struct KwOut;
 }
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(ONLY)]
+    #[token(ONLY)]
     pub struct KwOnly;
 }
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(TEMP)]
+    #[token(TEMP)]
     pub struct KwTemp;
 }
 
 recursa::ast_node! {
     /// Four erased groups and a trailing separator: the trailing choice falls back to a helper.
     #[derive(Debug, Clone)]
-    #[tok(
-        TRAIL,
-        optional(ONE),
-        optional(TWO),
-        optional(THREE),
-        optional(FOUR),
-        this,
-        SEMI
-    )]
+    #[prefix(TRAIL optional(ONE) optional(TWO) optional(THREE) optional(FOUR))]
+    #[suffix(SEMI)]
     pub struct Trail {
         #[sep(COMMA, trailing)]
         pub names: one_or_many!(Name),
@@ -325,7 +321,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// An inlined `Vec<Box<T>>` with a separator.
     #[derive(Debug, Clone)]
-    #[tok(BOXES, this, SEMI)]
+    #[prefix(BOXES)]
+    #[suffix(SEMI)]
     pub struct Boxes {
         #[sep(COMMA)]
         pub values: zero_or_many!(boxed!(Value)),
@@ -335,10 +332,11 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// A `Vec<T>` and an `Option<Vec1<T>>` of unit fixed-token nodes, both helpers.
     #[derive(Debug, Clone)]
-    #[tok(MARKS, this, SEMI)]
+    #[prefix(MARKS)]
+    #[suffix(SEMI)]
     pub struct Marks {
         pub marks: zero_or_many!(Bang),
-        #[tok(COLON)]
+        #[prefix(always(COLON))]
         pub tail: Option<one_or_many!(Bang)>,
     }
 }
@@ -346,10 +344,11 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// A `Vec1<T>` without a separator and a repeated attachment with an erased group inside.
     #[derive(Debug, Clone)]
-    #[tok(FILTER, this, SEMI)]
+    #[prefix(FILTER)]
+    #[suffix(SEMI)]
     pub struct Filter {
         pub bangs: one_or_many!(Bang),
-        #[tok(COLON, optional(NOT), this_each)]
+        #[prefix_each(COLON optional(NOT))]
         pub filters: zero_or_many!(Value),
     }
 }
@@ -368,7 +367,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// An inlined `Option<Vec1<T>>` with a separator.
     #[derive(Debug, Clone)]
-    #[tok(LBRACKET, this, RBRACKET)]
+    #[prefix(LBRACKET)]
+    #[suffix(RBRACKET)]
     pub struct List {
         #[sep(COMMA)]
         pub items: Option<one_or_many!(Value)>,
@@ -379,7 +379,8 @@ recursa::ast_node! {
     /// A repeated attachment around every element of a `Vec1<T>`.
     #[derive(Debug, Clone)]
     pub struct Tuple {
-        #[tok(LPAREN, this_each, RPAREN)]
+        #[prefix_each(LPAREN)]
+        #[suffix_each(RPAREN)]
         #[sep(PIPE)]
         pub cells: one_or_many!(Value),
     }
@@ -387,7 +388,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(BANG)]
+    #[token(BANG)]
     pub struct Bang;
 }
 

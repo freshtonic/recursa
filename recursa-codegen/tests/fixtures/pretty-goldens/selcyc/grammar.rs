@@ -52,7 +52,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// gram.y's `simple_select`: a target list whose entries are expressions.
 
-    #[tok(SELECT)]
+    #[prefix(SELECT)]
     pub struct Select {
         #[sep(COMMA)]
         pub targets: one_or_many!(Expr),
@@ -63,7 +63,8 @@ recursa::ast_node! {
     /// gram.y's `select_with_parens: '(' select_with_parens ')'`, the self-cycle.
 
     pub struct QueryParens {
-        #[tok(LBRACKET, this, RBRACKET)]
+        #[prefix(LBRACKET)]
+        #[suffix(RBRACKET)]
         pub query: boxed!(Query),
     }
 }
@@ -91,7 +92,8 @@ recursa::ast_node! {
     /// The grouping atom: the only enclosure Pretty can repair precedence with.
 
     pub struct ParenExpr {
-        #[tok(LPAREN, this, RPAREN)]
+        #[prefix(LPAREN)]
+        #[suffix(RPAREN)]
         pub content: ParenContent,
     }
 }
@@ -103,8 +105,8 @@ recursa::ast_node! {
         IntLit(IntAtom),
         Paren(ParenExpr),
 
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
 
-        Mul(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
+        Mul(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
     }
 }

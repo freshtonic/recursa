@@ -22,7 +22,7 @@ recursa::tokens! {
 recursa::ast_node! {
     /// Presence of a semicolon statement; fixed syntax carries no AST text.
 
-    #[tok(SEMI)]
+    #[token(SEMI)]
     pub struct SemicolonStmt;
 }
 

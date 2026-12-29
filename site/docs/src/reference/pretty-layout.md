@@ -88,7 +88,8 @@ Put these in `#[pretty(…)]`. You can combine them.
 | `separator = leading` | List field | If the list breaks, puts each separator at the start of the next line |
 | `trailing_separator = always` | List field with `#[sep(…, trailing)]` | Prints the separator after the last item too |
 
-A hint on a field also covers the tokens that its `#[tok(…)]` adds. A hint on an optional field or a
+A hint on a field also covers the tokens that its `#[prefix]` and `#[suffix]` add, except for
+the ones in `always(…)`. A hint on an optional field or a
 list has no effect if the value is missing or the list is empty.
 
 If you combine hints on one part:

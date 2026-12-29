@@ -142,55 +142,31 @@ boxed!(Option<T>)
 
 `Option<zero_or_many!(T)>` and `one_or_many!(zero_or_many!(T))` are rejected.
 
-## Fixed-token attachment on a repeated field
+## Fixed tokens
 
-A `#[tok(...)]` sequence containing `this` inserts fixed tokens around the semantic value `this`
-anchors. Placed at struct or variant level, that semantic value is the whole declared body, so the
-fixed tokens wrap the body once, however many repeated elements it contains. Placed on a single
-field, `this` anchors only that field's own value — and when the field is itself repeated
-(`one_or_many!(T)`, `zero_or_many!(T)`, or an `Option<...>` wrapping either), the fixed tokens wrap
-**each element**, not the list as a whole.
+Fixed tokens are written on the side of the value that they stand on, separated by spaces. See
+[ADR 0018](adr/0018-name-the-side-of-a-fixed-token.md).
 
-The two readings produce different grammars from similar-looking source. Given
+| Attribute | On | Meaning |
+| --- | --- | --- |
+| `#[token(A B)]` | A struct or variant without fields | The whole syntax of the declaration |
+| `#[prefix(A B)]`, `#[suffix(C)]` | A struct or variant with fields | Once around the body |
+| `#[prefix(A B)]`, `#[suffix(C)]` | A field that isn't a list | Attached to the value, so absent with an absent `Option` |
+| `#[prefix(A B)]`, `#[suffix(C)]` | `one_or_many!(T)`, `zero_or_many!(T)` | Once around the whole list, and required even when it is empty |
+| `#[prefix_each(A)]`, `#[suffix_each(B)]` | A list, or an `Option` of one | Attached to each element |
+| `always(A B)` inside `prefix` or `suffix` | A field | Beside the field, so required when an `Option` is absent |
 
-```rust,ignore
-ast_node! {
-    #[tok(STRICT, this)]
-    struct Strict {
-        #[sep(",")]
-        values: one_or_many!(boxed!(Item)),
-    }
-}
-```
+`always(...)` is the outermost part of an affix: first in a prefix, last in a suffix. Its tokens are
+elements of the declaration in their own right. They have a span accessor on the view, and the
+field's Pretty hints don't cover them. `optional(...)` is one erased group, matched whole or not at all.
 
-a struct- or variant-level `#[tok(STRICT, this)]` parses `STRICT a, b, c` — one keyword, once,
-before the entire list. But
+A plain affix on `Option<one_or_many!(T)>` is rejected with `RCA3152`, because it doesn't say whether
+the token is required without the list. The author writes `_each`, writes `always(...)`, or moves the
+list and its tokens to a Node and makes that Node optional. `RCA3152` also covers `_each` on a field that
+isn't a list. `#[prefix]` or `#[suffix]` without a field is `RCA3105`, and `#[token]` with fields is
+`RCA3114`.
 
-```rust,ignore
-ast_node! {
-    struct AttachedMany {
-        #[tok(LBRACKET, this_each, RBRACKET)]
-        #[sep(",")]
-        values: zero_or_many!(boxed!(Item)),
-    }
-}
-```
-
-parses `[a],[b],[c]` — the brackets repeat with every element, because the attachment is on the
-field itself.
-
-Because the two readings are easy to confuse and look identical for a single-element list, a
-field-level `#[tok(...)]` that contains `this` and targets a repeated field requires the explicit
-`this_each` spelling instead of plain `this`. Plain `this` on such a field is rejected with
-`RCA3152`, naming the field and pointing at the two ways to resolve it:
-
-- Write `this_each` to confirm the per-element reading was intended.
-- Move the fixed tokens to the struct or variant (so they wrap the body, and therefore the whole
-  list, once), or introduce a dedicated wrapper Node around the repeated field, to get the
-  once-around-the-list container reading.
-
-`this` is unaffected on a field whose own type is not repeated (including `Option<T>` where `T` is
-not itself repeated); the ambiguity exists only when the field's own declared cardinality repeats.
+## Omitting configured traits
 
 The accepted omission surface is:
 

@@ -76,8 +76,8 @@ recursa::ast_node! {
     #[group(LPAREN, this, RPAREN)]
     pub enum Expr {
         Integer(Integer),
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 ```
@@ -113,7 +113,7 @@ In Lua, `(f())` keeps only the first result of the call, so the parentheses do m
 see them in the tree, use a variant instead of `#[group(…)]`:
 
 ```rust,ignore
-Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
 ```
 
 The pretty-printer then keeps every pair that was in the source. If it must add a pair to a tree

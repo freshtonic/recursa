@@ -105,7 +105,7 @@ READMEs and in the crate documentation:
 | Bold labels on every list item | "**No error recovery.** Invalid input gives…" | Prose, with the most important point first |
 | A list of reasons or explanations | Bullets that depend on each other | A paragraph. Keep lists for steps and for items that a reader scans |
 
-A contrast is useful when a reader is likely to mix up two things, such as `this` and `this_each`. The
+A contrast is useful when a reader is likely to mix up two things, such as `prefix` and `prefix_each`. The
 page of design decisions is written as "we", and says what happened and why. Take its facts from the
 records in `docs/adr`. Reference tables and the glossary can stay terse and regular.
 

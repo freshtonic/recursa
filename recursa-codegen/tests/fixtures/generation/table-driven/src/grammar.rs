@@ -40,17 +40,19 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(LET, this, SEMI)]
+    #[prefix(LET)]
+    #[suffix(SEMI)]
     pub struct Assignment {
         pub name: Name,
-        #[tok(EQ)]
+        #[prefix(always(EQ))]
         pub value: Value,
     }
 }
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(PRINT, LPAREN, this, RPAREN, SEMI)]
+    #[prefix(PRINT LPAREN)]
+    #[suffix(RPAREN SEMI)]
     pub struct Print {
         pub value: Value,
     }
@@ -63,9 +65,9 @@ recursa::ast_node! {
             name: Name,
         },
         Number(Number),
-        #[tok(TRUE)]
+        #[token(TRUE)]
         True,
-        #[tok(FALSE)]
+        #[token(FALSE)]
         False,
         Negated {
             mark: Bang,
@@ -73,7 +75,7 @@ recursa::ast_node! {
         },
         Sum {
             left: Number,
-            #[tok(PLUS)]
+            #[prefix(always(PLUS))]
             right: boxed!(Value),
         },
     }
@@ -81,7 +83,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(BANG)]
+    #[token(BANG)]
     pub struct Bang;
 }
 

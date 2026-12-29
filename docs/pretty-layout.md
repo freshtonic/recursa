@@ -65,7 +65,8 @@ can be wider than the width.
 | `separator = leading` | Repeated field | A broken separator starts the next line |
 | `trailing_separator = always` | Repeated field with `#[sep(..., trailing)]` | Write the trailing separator |
 
-A field hint covers the field and the fixed tokens attached to it (`#[tok(KW, this)]`). A hint on
+A field hint covers the field and the fixed tokens attached to it (`#[prefix(KW)]`), but not
+the ones in `always(...)`. A hint on
 an optional or a repeated field has no effect when the field is absent or empty.
 
 ### Where the breaks go
@@ -101,7 +102,7 @@ pgtk-sql renders a query with one clause on each line when the query does not fi
 ```rust,ignore
 recursa::ast_node! {
     #[pretty(group = none)]
-    #[tok(SELECT, this)]
+    #[prefix(SELECT)]
     pub struct SelectStmt {
         pub head: Option<SelectHead>,
         #[pretty(break_before = soft)]

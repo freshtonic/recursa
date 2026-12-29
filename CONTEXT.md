@@ -347,7 +347,7 @@ _Avoid_: Lookahead token, _LA alias, filtered token
 
 **Merged-kind admission**:
 A token position that names a merged kind by its declared name
-(`#[tok(WITH_LA)]`), as `gram.y` writes `opt_with: WITH | WITH_LA`. It is the
+(`#[token(WITH_LA)]`), as `gram.y` writes `opt_with: WITH | WITH_LA`. It is the
 only way a rule-final position holds a merged kind. The position keeps the
 merged token's own type, so only the terminal the automaton shifts changes.
 _Avoid_: Twin, _LA arm, admitted token
@@ -407,7 +407,7 @@ _Avoid_: Cloned helper, split nonterminal, per-site helper
 
 **Attachment unit**:
 The private sequence type materialized for one semantic field with attached
-fixed tokens (`#[tok(OPEN, this, CLOSE)]`): the fixed tokens around one
+fixed tokens (`#[prefix(OPEN)] #[suffix(CLOSE)]`): the fixed tokens around one
 occurrence of the field's element. A cardinality-one unit lowers inline into
 its owner's rule, so the owner's own reduce takes the field's value from its
 right-hand-side position; every other unit keeps a nonterminal whose reduce
@@ -416,7 +416,8 @@ _Avoid_: Surrounded node, per-element wrapper
 
 **Presence envelope**:
 The private sequence type materialized for a fixed-token presence with required
-fixed tokens before or after its optional sequence (`#[tok(IF, this, EXISTS)]
+fixed tokens before or after its optional sequence (`#[prefix(IF)]
+#[suffix(EXISTS)]
 #[presence(NOT)]`). It is a nonterminal with one alternative per presence value
 whose reduce yields the `bool`.
 _Avoid_: Presence wrapper, optional keyword node
