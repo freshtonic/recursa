@@ -5,7 +5,7 @@ the function on a node or on one variant:
 
 ```rust,ignore
 #[validate(crate::validation::overlaps)]
-Overlaps(boxed!(Row), #[tok(OVERLAPS, this)] boxed!(Row)),
+Overlaps(boxed!(Row), #[prefix(OVERLAPS)] boxed!(Row)),
 ```
 
 The parser calls the function with a reference to the node as soon as the node is complete. If

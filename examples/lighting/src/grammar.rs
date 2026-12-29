@@ -75,27 +75,29 @@ recursa::ast_node! {
 }
 
 recursa::ast_node! {
-    #[tok(LET, this, SEMICOLON)]
+    #[prefix(LET)]
+    #[suffix(SEMICOLON)]
     pub struct Let {
         pub name: Name,
-        #[tok(EQUALS, this)]
+        #[prefix(EQUALS)]
         pub value: Expr,
     }
 }
 
 // ANCHOR: light
 recursa::ast_node! {
-    #[tok(LIGHT, this, SEMICOLON)]
+    #[prefix(LIGHT)]
+    #[suffix(SEMICOLON)]
     pub struct Light {
         pub name: Name,
-        #[tok(AT, this)]
+        #[prefix(AT)]
         pub brightness: Expr,
         pub modes: Option<Modes>,
     }
 }
 
 recursa::ast_node! {
-    #[tok(WITH, this)]
+    #[prefix(WITH)]
     pub struct Modes {
         #[sep(COMMA)]
         #[pretty(group = consistent, indent, break_before = soft)]
@@ -112,11 +114,11 @@ recursa::ast_node! {
         cite = "Lighting manual, section 3",
     )]
     pub enum Mode {
-        #[tok(STEADY)]
+        #[token(STEADY)]
         Steady,
-        #[tok(FLASHING)]
+        #[token(FLASHING)]
         Flashing,
-        #[tok(DIMMED)]
+        #[token(DIMMED)]
         Dimmed,
     }
 }
@@ -124,9 +126,10 @@ recursa::ast_node! {
 
 // ANCHOR: optional
 recursa::ast_node! {
-    #[tok(ANNOUNCE, this, SEMICOLON)]
+    #[prefix(ANNOUNCE)]
+    #[suffix(SEMICOLON)]
     pub struct Announce {
-        #[tok(this, optional(PLEASE))]
+        #[suffix(optional(PLEASE))]
         pub message: Message,
         #[presence(TWICE)]
         pub twice: bool,
@@ -136,15 +139,15 @@ recursa::ast_node! {
 
 // ANCHOR: expr
 recursa::ast_node! {
-    #[group(LPAREN, this, RPAREN)]
+    #[group(prefix(LPAREN), suffix(RPAREN))]
     pub enum Expr {
         Number(Number),
         Name(Name),
         #[parse(prec = NEGATIVE)]
-        Negative(#[tok(MINUS, this)] boxed!(Self)),
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
-        Subtract(boxed!(Self), #[tok(MINUS, this)] boxed!(Self)),
+        Negative(#[prefix(MINUS)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
+        Subtract(boxed!(Self), #[prefix(MINUS)] boxed!(Self)),
     }
 }
 // ANCHOR_END: expr

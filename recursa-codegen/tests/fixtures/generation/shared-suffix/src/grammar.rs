@@ -71,7 +71,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct FuncNamePart {
-        #[tok(DOT, this)]
+        #[prefix(DOT)]
         pub name: Ident,
     }
 }
@@ -98,13 +98,13 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(LPAREN)]
+    #[token(LPAREN)]
     pub struct CallOpen;
 }
 
 recursa::ast_node! {
 
-    #[tok(RPAREN)]
+    #[token(RPAREN)]
     pub struct CallClose;
 }
 
@@ -123,7 +123,7 @@ recursa::ast_node! {
 
     pub struct NamedArg {
         pub name: Ident,
-        #[tok(ARROW, this)]
+        #[prefix(ARROW)]
         pub value: Expr,
     }
 }
@@ -133,10 +133,10 @@ recursa::ast_node! {
     pub enum Expr {
         Name(Ident),
         Number(Number),
-        #[tok(NULL)]
+        #[token(NULL)]
         Null,
 
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 
@@ -145,7 +145,7 @@ recursa::ast_node! {
     /// `f` alone is a column and `f(` opens a call, so the second token decides here too.
 
     pub enum Target {
-        Paren(#[tok(LPAREN, this, RPAREN)] boxed!(Expr)),
+        Paren(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Expr)),
         Func(boxed!(FuncCall)),
         Col(Ident),
     }

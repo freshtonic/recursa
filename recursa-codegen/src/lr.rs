@@ -428,7 +428,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     #[spanned(off)]
-    #[tok(LET, this, SEMI)]
+    #[prefix(LET)]
+    #[suffix(SEMI)]
     pub struct Let {
         #[spanned(mandatory)]
         pub name: Name,

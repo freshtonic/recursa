@@ -65,11 +65,11 @@ Write the types that you want the parser to return:
 
 In `Meeting`:
 
-- `#[tok(MEETING, this, SEMICOLON)]` puts tokens around the struct's fields, which `this` stands
-  for. The keyword and the semicolon must be in the source, but they aren't stored.
+- `#[prefix(MEETING)]` and `#[suffix(SEMICOLON)]` put a token before the struct's fields and one after
+  them. The keyword and the semicolon must be in the source, but they aren't stored.
 - `#[lex(pattern = "…")]` declares a token whose text you want to keep. `starts` holds
   the text that matched.
-- `#[tok(WITH, this)]` puts a token before one field.
+- `#[prefix(WITH)]` puts a token before one field.
 - `Option<Topics>` makes the topics optional, together with the word `about`, which belongs to
   `Topics`.
 

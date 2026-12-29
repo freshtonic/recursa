@@ -51,7 +51,8 @@ recursa::tokens! {
 recursa::ast_node! {
     /// `UNIQUE (<name>) <attr>...`, whose attribute list may be empty.
     pub struct Unique {
-        #[tok(UNIQUE, LPAREN, this, RPAREN)]
+        #[prefix(UNIQUE LPAREN)]
+        #[suffix(RPAREN)]
         pub column: ColumnName,
         pub attrs: zero_or_many!(ConstraintAttr),
     }
@@ -63,7 +64,7 @@ recursa::ast_node! {
     /// One rejection rule set therefore covers two repetition forms, because both lower to the
     /// same non-empty list of the same element type.
     pub struct Check {
-        #[tok(CHECK)]
+        #[prefix(CHECK)]
         pub attrs: one_or_many!(ConstraintAttr),
         pub column: ColumnName,
     }
@@ -98,19 +99,19 @@ recursa::ast_node! {
         )
     )]
     pub enum ConstraintAttr {
-        #[tok(NOT, DEFERRABLE)]
+        #[token(NOT DEFERRABLE)]
         NotDeferrable,
-        #[tok(DEFERRABLE)]
+        #[token(DEFERRABLE)]
         Deferrable,
-        #[tok(INITIALLY, IMMEDIATE)]
+        #[token(INITIALLY IMMEDIATE)]
         InitiallyImmediate,
-        #[tok(INITIALLY, DEFERRED)]
+        #[token(INITIALLY DEFERRED)]
         InitiallyDeferred,
         #[config(since = pg18)]
-        #[tok(ENFORCED)]
+        #[token(ENFORCED)]
         Enforced,
         #[config(since = pg18)]
-        #[tok(NOT, ENFORCED)]
+        #[token(NOT ENFORCED)]
         NotEnforced,
     }
 }
@@ -128,7 +129,7 @@ recursa::ast_node! {
     /// `COLUMN <name> <option>...`, whose option list is `xmltable_column_option_list`: options
     /// in any order, each one at most once.
     pub struct Column {
-        #[tok(COLUMN)]
+        #[prefix(always(COLUMN))]
         pub name: ColumnName,
         pub options: one_or_many!(ColumnOption),
     }
@@ -183,13 +184,13 @@ recursa::ast_node! {
     )]
     pub enum ColumnOption {
         #[config(since = pg18)]
-        #[tok(PATH, this)]
+        #[prefix(PATH)]
         Path(Value),
-        #[tok(DEFAULT, this)]
+        #[prefix(DEFAULT)]
         Default(Value),
-        #[tok(NOT, NULL)]
+        #[token(NOT NULL)]
         NotNull,
-        #[tok(NULL)]
+        #[token(NULL)]
         Null,
         Named(NamedOption),
     }
@@ -226,7 +227,7 @@ recursa::ast_node! {
     /// name's own token, as if the token stood in the option name's place.
     #[classify(via = name.text)]
     pub struct WrappedName {
-        #[tok(OPTION, this)]
+        #[prefix(OPTION)]
         pub name: ColumnName,
     }
 }
@@ -248,7 +249,7 @@ recursa::ast_node! {
     /// `UESCAPE '<c>'`: a classification reads the text of the string, one struct deeper.
     #[classify(via = value.text)]
     pub struct Escape {
-        #[tok(UESCAPE, this)]
+        #[prefix(UESCAPE)]
         pub value: Value,
     }
 }
@@ -263,7 +264,7 @@ recursa::ast_node! {
         cite = "fixture",
     )]
     pub struct Tag {
-        #[tok(TAG, this)]
+        #[prefix(TAG)]
         pub label: WrappedName,
     }
 }
@@ -280,7 +281,7 @@ recursa::ast_node! {
     /// `SIZED <name> [WIDTH (<digits>)]`: a Node that holds a struct with text rules in an
     /// optional field, as `FLOAT_P opt_float` holds its precision.
     pub struct Sizing {
-        #[tok(SIZED)]
+        #[prefix(always(SIZED))]
         pub name: ColumnName,
         pub width: Option<Width>,
     }
@@ -303,7 +304,8 @@ recursa::ast_node! {
         cite = "gram.y REL_17_11 14485, opt_float",
     )]
     pub struct Width {
-        #[tok(WIDTH, LPAREN, this, RPAREN)]
+        #[prefix(WIDTH LPAREN)]
+        #[suffix(RPAREN)]
         #[lex(pattern = r"[0-9]+")]
         pub digits: Digits,
     }
@@ -313,7 +315,7 @@ recursa::ast_node! {
     /// `FRAME <bound>`, whose bound a `gram.y` action checks, as `frame_extent` refuses a frame
     /// that starts at `UNBOUNDED FOLLOWING`.
     pub struct Frame {
-        #[tok(FRAME)]
+        #[prefix(always(FRAME))]
         pub bound: Bound,
     }
 }
@@ -329,12 +331,13 @@ recursa::ast_node! {
         cite = "gram.y REL_17_11 16335, frame_extent",
     )]
     pub enum Bound {
-        #[tok(FIRST)]
+        #[token(FIRST)]
         First,
-        #[tok(LAST)]
+        #[token(LAST)]
         Last,
         #[validate(crate::at_most_two)]
-        #[tok(MANY, LPAREN, this, RPAREN)]
+        #[prefix(MANY LPAREN)]
+        #[suffix(RPAREN)]
         Many(one_or_many!(ColumnName)),
     }
 }
@@ -343,7 +346,8 @@ recursa::ast_node! {
     /// `PAIR (<name>...)`: a validation hook of the struct refuses a list that is not two names,
     /// as the `row OVERLAPS row` action refuses a row that is not two values.
     #[validate(crate::two_names)]
-    #[tok(PAIR, LPAREN, this, RPAREN)]
+    #[prefix(PAIR LPAREN)]
+    #[suffix(RPAREN)]
     pub struct Pair {
         pub names: one_or_many!(ColumnName),
     }

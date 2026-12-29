@@ -13,7 +13,8 @@ but they don't become fields. This array holds only its values:
 
 ```rust,ignore
 recursa::ast_node! {
-    #[tok(LBRACKET, this, RBRACKET)]
+    #[prefix(LBRACKET)]
+    #[suffix(RBRACKET)]
     pub struct Array {
         #[sep(COMMA)]
         pub values: zero_or_many!(Value),

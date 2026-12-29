@@ -2387,7 +2387,7 @@ mod tests {
 
 recursa::ast_node! {
 
-    #[tok("select", "éclair", "e\u{301}clair", "->")]
+    #[token("select" "éclair" "e\u{301}clair" "->")]
     struct Root;
 }
 "#,
@@ -2423,7 +2423,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("select", "SeLeCt", "é", "É", "e\u{301}")]
+    #[token("select" "SeLeCt" "é" "É" "e\u{301}")]
     struct Root;
 }
 "#,
@@ -2468,7 +2468,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(lower, LOWER)]
+    #[token(lower LOWER)]
     struct Root;
 }
 "#,
@@ -2502,7 +2502,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(NOT, BETWEEN, PLUS)]
+    #[token(NOT BETWEEN PLUS)]
     struct Root;
 }
 "#,
@@ -2559,7 +2559,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         name: Word,
     }
@@ -2674,7 +2674,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("!", "!=")]
+    #[token("!" "!=")]
     struct Fixed;
 }
 
@@ -2724,7 +2724,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("A", "IF")]
+    #[prefix("A" "IF")]
     struct Root {
         #[lex(pattern = "A")]
         upper: Upper,
@@ -2790,7 +2790,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"IF")]
         word: Word,
@@ -2907,7 +2907,7 @@ recursa::tokens! { ignore = r"IF" }
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"IF")]
         word: Word,
@@ -2934,7 +2934,7 @@ recursa::tokens! { ignore = r"I[FJ]" }
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"I[FJ]")]
         word: Word,
@@ -2959,7 +2959,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"IF|A")]
         first: First,
@@ -2991,7 +2991,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("A", this)]
+    #[prefix("A")]
     struct Root {
         #[lex(pattern = r"[A-Z]+")]
         broad: Broad,
@@ -3017,7 +3017,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"IF[A-Z]*")]
         broad: Broad,
@@ -3046,7 +3046,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("a-b", this)]
+    #[prefix("a-b")]
     struct Root {
         #[lex(pattern = r"A-B|X")]
         first: First,
@@ -3064,7 +3064,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("ÉA", this)]
+    #[prefix("ÉA")]
     struct Root {
         #[lex(pattern = r"Éa|éA|X")]
         first: First,
@@ -3094,7 +3094,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"IF|A", priority = 7)]
         first: First,
@@ -3109,7 +3109,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"I[FJ]|A", priority = 7)]
         first: First,
@@ -3359,7 +3359,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"[A-Za-z]+", priority = 1)]
         word: Word,
@@ -3415,7 +3415,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("if", "IF", "else", this)]
+    #[prefix("if" "IF" "else")]
     struct Root {
         #[lex(pattern = r"[A-Za-z]+")]
         word: Word,
@@ -3444,7 +3444,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF", "ELSE", this)]
+    #[prefix("IF" "ELSE")]
     struct Root {
         #[lex(pattern = r"(")]
         invalid: Invalid,
@@ -3665,7 +3665,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("IF", this)]
+    #[prefix("IF")]
     struct Root {
         #[lex(pattern = r"[A-Z]+")]
         broad: Broad,
@@ -3759,7 +3759,7 @@ mod second;
                 "shared.rs",
                 r#"recursa::ast_node! {
 
-    #[tok("IF")]
+    #[token("IF")]
     pub struct Shared;
 }
 "#,
@@ -3784,7 +3784,7 @@ mod second;
 
 recursa::ast_node! {
 
-    #[tok("SELECT", "FROM", "AS", ",")]
+    #[token("SELECT" "FROM" "AS" ",")]
     struct Fixed;
 }
 
@@ -3827,7 +3827,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(",", "AS", "FROM", "SELECT")]
+    #[token("," "AS" "FROM" "SELECT")]
     struct Fixed;
 }
 "#,
@@ -4147,7 +4147,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(SELECT)]
+    #[token(SELECT)]
     struct Root;
 }
 "#,

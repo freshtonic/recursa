@@ -36,7 +36,7 @@ The decision rests on three verified facts.
    It failed with four `RCA0400` conflicts when the prefix rule relied on
    `#[parse(prec = UMINUS)]`, because the override is applied to the variant's
    rule while the conflict is inside the attachment unit that
-   `#[tok(MINUS, this)]` materializes. The failure was also reported as an
+   `#[prefix(MINUS)]` materializes. The failure was also reported as an
    internal invariant failure (`RCA9105`) rather than as an authoring error.
 
 ## The precedence model
@@ -88,13 +88,13 @@ recursa::ast_node! {
     pub enum Expr {
         Integer(Integer),
         Name(Name),
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+        Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
         #[parse(prec = UMINUS)]
-        Negate(#[tok(MINUS, this)] boxed!(Self)),
-        Factorial(#[tok(this, BANG)] boxed!(Self)),
-        Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Negate(#[prefix(MINUS)] boxed!(Self)),
+        Factorial(#[suffix(BANG)] boxed!(Self)),
+        Power(boxed!(Self), #[prefix(CARET)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 ```
@@ -155,7 +155,7 @@ restriction. It is an error when the base has no grouping.
 
 ### Groupings
 
-`#[group(OPEN, this, CLOSE)]` on an enum Node adds the rule `Expr -> OPEN Expr CLOSE`, whose value
+`#[group(prefix(OPEN), suffix(CLOSE))]` on an enum Node adds the rule `Expr -> OPEN Expr CLOSE`, whose value
 is the value between the tokens ([ADR 0017](adr/0017-groupings-without-a-variant.md)). Analysis
 sees an ordinary enclosure variant with a reserved name, the last one of the enum, so the enclosure
 proof, conflicts, diagrams and restrictions follow the paths that an authored variant takes. The
@@ -167,7 +167,7 @@ tokens, so the span of an enclosing occurrence includes them and the span of the
 Pretty writes a pair only where the rules below need it. When the source had one there, the pair
 keeps its source, so the comments inside it stay inside.
 
-`#[group(OPEN, this, CLOSE, redundant = keep)]` also writes a pair around each value that the parse
+`#[group(prefix(OPEN), suffix(CLOSE), redundant = keep)]` also writes a pair around each value that the parse
 recorded one on. Several pairs around one value become one. The option changes only the generated
 Pretty code: the reserved name of the variant carries it, and the language, the tables and the tree
 stay the same. A value that no source grouped, such as one built in code, gets only the pairs that
@@ -176,7 +176,7 @@ it needs. The default is `redundant = drop`.
 ### Attachment units inline
 
 A semantic field with attached fixed tokens and cardinality one
-(`#[tok(MINUS, this)] boxed!(Self)`, `#[tok(LPAREN, this, RPAREN)] boxed!(Self)`)
+(`#[prefix(MINUS)] boxed!(Self)`, `#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)`)
 lowers inline into its owner's rule instead of into a private attachment
 nonterminal. `Negate` lowers to `Expr -> MINUS Expr`, and `Power` to
 `Expr -> Expr CARET Expr`. The reduce action takes the field's value from its
@@ -292,12 +292,12 @@ Pretty repairs precedence by parenthesizing an operand, so a Node with an
 operator variant and a declared level must have a grouping atom: a variant with
 no self-recursive operand in an operator or edge role that encloses the Node
 between fixed syntax on both sides. The atom may reach the Node directly
-(`Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self))`) or through helper
+(`Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self))`) or through helper
 Nodes, as pg-sql's `ParenthesizedExpr` reaches `Expr` through
 `ParenthesizedOpen`, `ParenContent` and `ParenthesizedClose`. A Node with an
 operator variant and no proven atom is the build error
 "Pretty cannot repair precedence for Node `N` because its grammar has no atom
-that encloses Self between fixed tokens; add `#[group(OPEN, this, CLOSE)]` to the enum"
+that encloses Self between fixed tokens; add `#[group(prefix(OPEN), suffix(CLOSE))]` to the enum"
 (`RCA9105`).
 
 **What counts as fixed syntax.** A helper Node on the path is fixed syntax when

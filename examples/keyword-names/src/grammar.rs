@@ -41,10 +41,11 @@ recursa::ast_node! {
 // ANCHOR_END: name
 
 recursa::ast_node! {
-    #[tok(LIGHT, this)]
+    #[prefix(LIGHT)]
     pub struct Light {
         pub name: Name,
-        #[tok(AT, this, optional(PLEASE))]
+        #[prefix(AT)]
+        #[suffix(optional(PLEASE))]
         pub brightness: Number,
         #[presence(TWICE)]
         pub twice: bool,

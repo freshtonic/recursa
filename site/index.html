@@ -85,18 +85,18 @@ cargo add --build recursa-codegen</code></pre>
 <h2>A grammar for arithmetic</h2>
 <p>Recursa reads this enum and generates a parser for expressions such as <code style="white-space:nowrap">-a! + 2 * (3 + b)</code>. It also drew the railroad diagram.</p>
 <div class="two"><pre><code>recursa::ast_node! {
-  #[group(LPAREN, this, RPAREN)]
+  #[group(prefix(LPAREN), suffix(RPAREN))]
   pub enum Expr {
     Integer(Integer),
     Name(Name),
 
     #[parse(prec = UMINUS)]
-    Negate(#[tok(MINUS, this)] boxed!(Self)),
-    Factorial(#[tok(this, BANG)] boxed!(Self)),
+    Negate(#[prefix(MINUS)] boxed!(Self)),
+    Factorial(#[suffix(BANG)] boxed!(Self)),
 
-    Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
-    Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-    Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+    Power(boxed!(Self), #[prefix(CARET)] boxed!(Self)),
+    Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+    Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
   }
 }</code></pre>
 <div class="real"><!-- include: railroad-expr.svg --></div></div>

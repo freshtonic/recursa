@@ -82,7 +82,7 @@ token in `unreserved_keyword`, `col_name_keyword`, `type_func_name_keyword`,
 
 A rule-final token therefore keeps the source token unless the grammar names the
 merged kind at that site. **A token position names a merged kind by its declared
-name**, `#[tok(WITH_LA)]` or `#[tok(NOT_LA, LIKE, this)]`, the way `gram.y`
+name**, `#[token(WITH_LA)]` or `#[prefix(NOT_LA LIKE)]`, the way `gram.y`
 writes `opt_with: WITH | WITH_LA`, `any_with: WITH | WITH_LA`,
 `utility_option_name: ... | FORMAT_LA` and `opt_nulls_order: NULLS_LA FIRST_P`.
 Such a position carries the merged terminal and nothing else; the substitution

@@ -44,7 +44,7 @@ recursa::ast_node! {
     /// Required opening delimiter of a parenthesized query.
     #[derive(Debug, Clone)]
     pub enum QueryOpen {
-        #[tok(LPAREN)]
+        #[token(LPAREN)]
         Value,
     }
 }
@@ -54,9 +54,9 @@ recursa::ast_node! {
     /// arm per close kind the feed can produce here, both rendering `)`.
     #[derive(Debug, Clone)]
     pub enum QueryClose {
-        #[tok(RPAREN)]
+        #[token(RPAREN)]
         Plain,
-        #[tok(RPAREN_SELECT_LA)]
+        #[token(RPAREN_SELECT_LA)]
         Merged,
     }
 }
@@ -87,16 +87,16 @@ recursa::ast_node! {
     pub enum Query {
         Name(Name),
         Parenthesized(ParenthesizedQuery),
-        Union(boxed!(Self), #[tok(UNION, this)] boxed!(Self)),
-        Except(boxed!(Self), #[tok(EXCEPT, this)] boxed!(Self)),
-        Intersect(boxed!(Self), #[tok(INTERSECT, this)] boxed!(Self)),
+        Union(boxed!(Self), #[prefix(UNION)] boxed!(Self)),
+        Except(boxed!(Self), #[prefix(EXCEPT)] boxed!(Self)),
+        Intersect(boxed!(Self), #[prefix(INTERSECT)] boxed!(Self)),
     }
 }
 
 recursa::ast_node! {
     /// `query ;`, the root of the language.
     #[derive(Debug, Clone)]
-    #[tok(this, SEMI)]
+    #[suffix(SEMI)]
     pub struct Statement {
         pub query: Query,
     }

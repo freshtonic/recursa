@@ -64,7 +64,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(IS, this)]
+    #[prefix(IS)]
     pub struct KeywordName {
         pub value: Name,
     }
@@ -80,7 +80,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct AttachedWrap<T> {
-        #[tok(LBRACE, this, RBRACE)]
+        #[prefix(LBRACE)]
+        #[suffix(RBRACE)]
         pub value: T,
     }
 }
@@ -95,7 +96,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct Separated<T> {
-        #[tok(LBRACKET, this_each, RBRACKET)]
+        #[prefix_each(LBRACKET)]
+        #[suffix_each(RBRACKET)]
         #[sep(AND)]
         pub values: zero_or_many!(T),
     }
@@ -104,8 +106,8 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub enum Mixed {
-        Direct(#[tok(LPAREN, this, RPAREN)] Wrap<Name>),
-        Repeated(#[tok(LBRACKET, this, RBRACKET)] Wrap<zero_or_many!(Name)>),
+        Direct(#[prefix(LPAREN)] #[suffix(RPAREN)] Wrap<Name>),
+        Repeated(#[prefix(LBRACKET)] #[suffix(RBRACKET)] Wrap<zero_or_many!(Name)>),
     }
 }
 
@@ -114,7 +116,8 @@ pub type Maybe<T> = Option<T>;
 recursa::ast_node! {
 
     pub struct OptionalOnly<T> {
-        #[tok(LPAREN, this, RPAREN)]
+        #[prefix(LPAREN)]
+        #[suffix(RPAREN)]
         pub value: Option<boxed!(T)>,
     }
 }
@@ -122,14 +125,16 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct Aliased<T> {
-        #[tok(LBRACKET, this, RBRACKET)]
+        #[prefix(LBRACKET)]
+        #[suffix(RBRACKET)]
         pub value: Maybe<boxed!(T)>,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(LBRACE, this, RBRACE)]
+    #[prefix(LBRACE)]
+    #[suffix(RBRACE)]
     pub struct Chain<T> {
         pub value: T,
         pub tail: Option<boxed!(Self)>,
@@ -138,20 +143,22 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(LPAREN, this, RPAREN)]
+    #[prefix(LPAREN)]
+    #[suffix(RPAREN)]
     pub struct Pair {
         pub left: Integer,
-        #[tok(COMMA, this)]
+        #[prefix(COMMA)]
         pub right: Name,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(LBRACE, this, RBRACE)]
+    #[prefix(LBRACE)]
+    #[suffix(RBRACE)]
     pub struct LifetimeNode<T> {
         pub value: T,
-        #[tok(COMMA, this)]
+        #[prefix(COMMA)]
         pub marker: Name,
     }
 }
@@ -165,7 +172,8 @@ mod aliases {
 recursa::ast_node! {
 
     pub struct AliasLifetimeRoot<T> {
-        #[tok(LPAREN, this, RPAREN)]
+        #[prefix(LPAREN)]
+        #[suffix(RPAREN)]
         pub value: Option<boxed!(aliases::Marked<T>)>,
     }
 }
@@ -200,17 +208,17 @@ recursa::ast_node! {
     pub enum Expr {
         Integer(Atom<Integer>),
         Name(Atom<Name>),
-        Paren(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+        Paren(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
 
         #[parse(prec = UMINUS)]
-        Neg(#[tok(MINUS, this)] boxed!(Self)),
+        Neg(#[prefix(MINUS)] boxed!(Self)),
 
-        Sub(boxed!(Self), #[tok(MINUS, this)] boxed!(Self)),
+        Sub(boxed!(Self), #[prefix(MINUS)] boxed!(Self)),
 
         #[parse(prec = NOTEXISTS)]
-        NotExists(#[tok(NOT, EXISTS, this)] boxed!(Self)),
+        NotExists(#[prefix(NOT EXISTS)] boxed!(Self)),
 
         #[parse(prec = IS)]
-        IsNot(boxed!(Self), #[tok(IS, NOT, this)] boxed!(Self)),
+        IsNot(boxed!(Self), #[prefix(IS NOT)] boxed!(Self)),
     }
 }

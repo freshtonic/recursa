@@ -20,7 +20,7 @@ use crate::source_syntax::{
     CargoCfgSnapshot, ClassifySyntax, RejectRuleSyntax, configured_attribute_metas, span_range,
 };
 
-/// Name of the variant that analysis adds to an enum with `#[group(OPEN, this, CLOSE)]`.
+/// Name of the variant that analysis adds to an enum with `#[group(prefix(OPEN), suffix(CLOSE))]`.
 ///
 /// Analysis sees the grouping as an ordinary enclosure variant, so token resolution, conflict
 /// reports, restrictions, diagrams and the enclosure proof need no second path for it. The
@@ -255,6 +255,11 @@ fn configure_emitted_attributes(attrs: &mut Vec<Attribute>, cfg: &CargoCfgSnapsh
                     "lex"
                         | "node"
                         | "tok"
+                        | "token"
+                        | "prefix"
+                        | "suffix"
+                        | "prefix_each"
+                        | "suffix_each"
                         | "presence"
                         | "sep"
                         | "parse"
@@ -466,7 +471,7 @@ fn parse_declaration_items(
     Ok(declarations)
 }
 
-/// Replaces `#[group(OPEN, this, CLOSE)]` on an enum by its [`GROUPING_VARIANT`].
+/// Replaces `#[group(prefix(OPEN), suffix(CLOSE))]` on an enum by its [`GROUPING_VARIANT`].
 ///
 /// A restricted expression keeps the attribute: it configures a type, which a restriction is not,
 /// and source-model lowering reports it with the other such attributes.
@@ -517,7 +522,7 @@ fn add_grouping_variant(item: &mut Item) -> syn::Result<()> {
     let name = syn::Ident::new(name, group.span());
     item.variants.push(syn::parse_quote_spanned!(group.span()=>
         #[omit(Arbitrary)]
-        #name(#[tok(#open, this, #close)] boxed!(Self))
+        #name(#[prefix(#open)] #[suffix(#close)] boxed!(Self))
     ));
     Ok(())
 }
@@ -535,7 +540,7 @@ fn remove_grouping_variant(item: &mut Item) {
     }
 }
 
-/// The arguments of `#[group(OPEN, this, CLOSE)]`, with the option `redundant` after them.
+/// The arguments of `#[group(prefix(OPEN), suffix(CLOSE))]`, with the option `redundant` after them.
 struct GroupArguments {
     /// The fixed token before the value.
     open: syn::Ident,
@@ -547,51 +552,78 @@ struct GroupArguments {
 
 impl syn::parse::Parse for GroupArguments {
     fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
-        let tokens = |input: syn::parse::ParseStream<'_>| {
-            let open = input.parse()?;
-            input.parse::<syn::Token![,]>()?;
-            let this: syn::Ident = input.parse()?;
-            if this != "this" {
-                return Err(syn::Error::new(this.span(), "expected `this`"));
+        let start = input.span();
+        let mut open = None;
+        let mut close = None;
+        let mut redundant = None;
+        while !input.is_empty() {
+            let name = syn::Ident::parse_any(input)?;
+            let word = name.to_string();
+            let repeated = match word.as_str() {
+                "prefix" | "suffix" if input.peek(syn::token::Paren) => {
+                    let content;
+                    syn::parenthesized!(content in input);
+                    let token = syn::Ident::parse_any(&content)
+                        .ok()
+                        .filter(|_| content.is_empty())
+                        .ok_or_else(|| {
+                            syn::Error::new(
+                                name.span(),
+                                format!("`{word}(...)` of #[group(...)] names one fixed token"),
+                            )
+                        })?;
+                    let side = if word == "prefix" {
+                        &mut open
+                    } else {
+                        &mut close
+                    };
+                    side.replace(token).is_some()
+                }
+                "redundant" => {
+                    let value = input
+                        .parse::<syn::Token![=]>()
+                        .and_then(|_| input.parse::<syn::Ident>());
+                    let keep = match value.map(|value| value.to_string()).as_deref() {
+                        Ok("keep") => true,
+                        Ok("drop") => false,
+                        _ => {
+                            return Err(syn::Error::new(
+                                name.span(),
+                                "write `redundant = keep` or `redundant = drop`",
+                            ));
+                        }
+                    };
+                    redundant.replace(keep).is_some()
+                }
+                _ => {
+                    return Err(syn::Error::new(
+                        name.span(),
+                        "write #[group(prefix(OPEN), suffix(CLOSE))], with `redundant = keep` \
+                         after them to keep redundant pairs; #[group(OPEN, this, CLOSE)] has been \
+                         removed",
+                    ));
+                }
+            };
+            if repeated {
+                return Err(syn::Error::new(
+                    name.span(),
+                    format!("#[group(...)] accepts `{word}` once"),
+                ));
             }
-            input.parse::<syn::Token![,]>()?;
-            Ok((open, input.parse()?))
+            if !input.is_empty() {
+                input.parse::<syn::Token![,]>()?;
+            }
+        }
+        let (Some(open), Some(close)) = (open, close) else {
+            return Err(syn::Error::new(
+                start,
+                "#[group(prefix(OPEN), suffix(CLOSE))] needs a token on each side",
+            ));
         };
-        let (open, close) = tokens(input).map_err(|error: syn::Error| {
-            syn::Error::new(
-                error.span(),
-                "#[group(OPEN, this, CLOSE)] names one fixed token on each side of `this`",
-            )
-        })?;
-        let option = |input: syn::parse::ParseStream<'_>| {
-            if input.is_empty() {
-                return Ok(false);
-            }
-            input.parse::<syn::Token![,]>()?;
-            if input.is_empty() {
-                return Ok(false);
-            }
-            let name: syn::Ident = input.parse()?;
-            input.parse::<syn::Token![=]>()?;
-            let value: syn::Ident = input.parse()?;
-            input.parse::<Option<syn::Token![,]>>()?;
-            match (name.to_string().as_str(), value.to_string().as_str()) {
-                ("redundant", "keep") if input.is_empty() => Ok(true),
-                ("redundant", "drop") if input.is_empty() => Ok(false),
-                _ => Err(syn::Error::new(name.span(), "unknown option")),
-            }
-        };
-        let keep_redundant = option(input).map_err(|error| {
-            syn::Error::new(
-                error.span(),
-                "the option of #[group(OPEN, this, CLOSE, ...)] is `redundant = keep` or \
-                 `redundant = drop`",
-            )
-        })?;
         Ok(Self {
             open,
             close,
-            keep_redundant,
+            keep_redundant: redundant.unwrap_or(false),
         })
     }
 }
@@ -1118,8 +1150,9 @@ mod tests {
                 &CargoCfgSnapshot::default(),
             )
         };
-        let expansion =
-            expand("recursa::ast_node! { #[group(OPEN, this, CLOSE)] enum Expr { Name(Name), } }");
+        let expansion = expand(
+            "recursa::ast_node! { #[group(prefix(OPEN), suffix(CLOSE))] enum Expr { Name(Name), } }",
+        );
         assert!(expansion.errors.is_empty());
         let syn::Item::Enum(analyzed) = &expansion.items[0] else {
             panic!("an enum stays an enum");
@@ -1132,7 +1165,7 @@ mod tests {
             ("redundant = keep,", super::KEPT_GROUPING_VARIANT),
         ] {
             let expansion = expand(&format!(
-                "recursa::ast_node! {{ #[group(OPEN, this, CLOSE, {option})] enum A {{ B }} }}"
+                "recursa::ast_node! {{ #[group(prefix(OPEN), suffix(CLOSE), {option})] enum A {{ B }} }}"
             ));
             assert!(expansion.errors.is_empty(), "{option}");
             let syn::Item::Enum(analyzed) = &expansion.items[0] else {
@@ -1153,25 +1186,40 @@ mod tests {
         assert!(!emitted.contains(super::GROUPING_VARIANT), "{emitted}");
 
         for (source, message) in [
-            ("#[group(OPEN, this, CLOSE)] struct A;", "an enum Node"),
             (
-                "#[group(OPEN, CLOSE)] enum A { B }",
-                "on each side of `this`",
+                "#[group(prefix(OPEN), suffix(CLOSE))] struct A;",
+                "an enum Node",
             ),
             (
-                "#[group(OPEN, this, CLOSE, redundant = maybe)] enum A { B }",
+                "#[group(OPEN, this, CLOSE)] enum A { B }",
+                "write #[group(prefix(OPEN), suffix(CLOSE))]",
+            ),
+            (
+                "#[group(prefix(OPEN))] enum A { B }",
+                "a token on each side",
+            ),
+            (
+                "#[group(prefix(OPEN OPEN), suffix(CLOSE))] enum A { B }",
+                "names one fixed token",
+            ),
+            (
+                "#[group(prefix(OPEN), prefix(OPEN), suffix(CLOSE))] enum A { B }",
+                "`prefix` once",
+            ),
+            (
+                "#[group(prefix(OPEN), suffix(CLOSE), redundant = maybe)] enum A { B }",
                 "`redundant = keep`",
             ),
             (
-                "#[group(OPEN, this, CLOSE, redundant = keep, redundant = drop)] enum A { B }",
+                "#[group(prefix(OPEN), suffix(CLOSE), redundant = keep, redundant = drop)] enum A { B }",
+                "`redundant` once",
+            ),
+            (
+                "#[group(prefix(OPEN), suffix(CLOSE), keep)] enum A { B }",
                 "`redundant = keep`",
             ),
             (
-                "#[group(OPEN, this, CLOSE, keep)] enum A { B }",
-                "`redundant = keep`",
-            ),
-            (
-                "#[group(A, this, B)] #[group(C, this, D)] enum A { B }",
+                "#[group(prefix(A), suffix(B))] #[group(prefix(C), suffix(D))] enum A { B }",
                 "at most one",
             ),
         ] {
@@ -1439,7 +1487,7 @@ mod tests {
     fn emitted_items_select_cfg_attr_and_remove_nested_grammar_attributes() {
         let expansion = expand_declarations(
             &items(
-                "recursa::ast_node! { #[cfg_attr(unix, derive(Clone))] struct Root { #[cfg_attr(unix, tok(OPEN))] active: Leaf, #[cfg(windows)] inactive: Leaf } }",
+                "recursa::ast_node! { #[cfg_attr(unix, derive(Clone))] struct Root { #[cfg_attr(unix, prefix(always(OPEN)))] active: Leaf, #[cfg(windows)] inactive: Leaf } }",
             ),
             "recursa",
             false,
@@ -1453,7 +1501,7 @@ mod tests {
             .to_string();
         assert!(emitted.contains("derive (Clone)"), "{emitted}");
         assert!(emitted.contains("active : Leaf"), "{emitted}");
-        assert!(!emitted.contains("tok"), "{emitted}");
+        assert!(!emitted.contains("prefix"), "{emitted}");
         assert!(!emitted.contains("inactive"), "{emitted}");
     }
 

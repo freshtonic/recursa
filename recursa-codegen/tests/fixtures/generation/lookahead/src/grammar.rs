@@ -46,7 +46,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(this, SEMI)]
+    #[suffix(SEMI)]
     pub struct Rule {
         pub cond: Cond,
     }
@@ -67,7 +67,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(NOT)]
+    #[token(NOT)]
     pub struct NotMark;
 }
 
@@ -91,19 +91,19 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub struct NotBetween {
         pub subject: Subject,
-        #[tok(NOT, BETWEEN)]
+        #[prefix(always(NOT BETWEEN))]
         pub low: Number,
-        #[tok(AND)]
+        #[prefix(always(AND))]
         pub high: Number,
     }
 }
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(this, RPAREN)]
+    #[suffix(RPAREN)]
     pub struct NotIn {
         pub subject: Subject,
-        #[tok(NOT, IN, LPAREN)]
+        #[prefix(always(NOT IN LPAREN))]
         pub member: Number,
     }
 }
@@ -112,7 +112,7 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub struct NotLike {
         pub subject: Subject,
-        #[tok(NOT, LIKE)]
+        #[prefix(always(NOT LIKE))]
         pub pattern: Name,
     }
 }
@@ -121,9 +121,9 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub struct Between {
         pub subject: Subject,
-        #[tok(BETWEEN)]
+        #[prefix(always(BETWEEN))]
         pub low: Number,
-        #[tok(AND)]
+        #[prefix(always(AND))]
         pub high: Number,
     }
 }
@@ -133,7 +133,7 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub struct AndNot {
         pub operand: Operand,
-        #[tok(NOT)]
+        #[prefix(always(NOT))]
         pub inner: boxed!(Cond),
     }
 }
@@ -157,7 +157,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `expr ;`, the root of the expression language.
     #[derive(Debug, Clone)]
-    #[tok(this, SEMI)]
+    #[suffix(SEMI)]
     pub struct ExprRule {
         pub expr: Expr,
     }
@@ -171,36 +171,37 @@ recursa::ast_node! {
     pub enum Expr {
         Ident(Ident),
         Number(Number),
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+        Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
 
         /// `NOT expr`, pg-sql's `Expr::Not`: the operand can begin with `like` or `between` as a
         /// name, so the lowering twins the rule with `NOT_LA`. The override keeps both twins at
         /// `NOT`'s level, as `gram.y`'s `a_expr: NOT a_expr | NOT_LA a_expr` does.
         #[parse(prec = NOT)]
-        Not(#[tok(NOT, this)] boxed!(Self)),
+        Not(#[prefix(NOT)] boxed!(Self)),
 
-        NotLike(boxed!(Self), #[tok(NOT, LIKE, this)] boxed!(Self)),
+        NotLike(boxed!(Self), #[prefix(NOT LIKE)] boxed!(Self)),
 
         #[parse(prec = BETWEEN)]
         NotBetween(
             boxed!(Self),
-            #[tok(NOT, BETWEEN, this)] boxed!(Self),
-            #[tok(AND, this)] boxed!(Self),
+            #[prefix(NOT BETWEEN)] boxed!(Self),
+            #[prefix(AND)] boxed!(Self),
         ),
 
         #[parse(prec = IN)]
         NotIn(
             boxed!(Self),
-            #[tok(NOT, IN, LPAREN, this, RPAREN)] boxed!(Self),
+            #[prefix(NOT IN LPAREN)]
+            #[suffix(RPAREN)] boxed!(Self),
         ),
 
-        Like(boxed!(Self), #[tok(LIKE, this)] boxed!(Self)),
+        Like(boxed!(Self), #[prefix(LIKE)] boxed!(Self)),
 
         #[parse(prec = BETWEEN)]
         Between(
             boxed!(Self),
-            #[tok(BETWEEN, this)] boxed!(Self),
-            #[tok(AND, this)] boxed!(Self),
+            #[prefix(BETWEEN)] boxed!(Self),
+            #[prefix(AND)] boxed!(Self),
         ),
     }
 }
@@ -225,9 +226,9 @@ recursa::ast_node! {
     /// spelled `like` or `between`.
     #[derive(Debug, Clone)]
     pub enum AnyNot {
-        #[tok(NOT)]
+        #[token(NOT)]
         Plain,
-        #[tok(NOT_LA)]
+        #[token(NOT_LA)]
         Merged,
     }
 }
@@ -235,7 +236,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `any_not name`: the admission in use, `gram.y`'s `any_with cte_list`.
     #[derive(Debug, Clone)]
-    #[tok(this, SEMI)]
+    #[suffix(SEMI)]
     pub struct Marked {
         pub mark: AnyNot,
         pub name: Ident,

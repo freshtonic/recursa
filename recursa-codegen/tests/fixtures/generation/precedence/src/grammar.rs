@@ -78,7 +78,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(this, SEMI)]
+    #[suffix(SEMI)]
     pub struct Stmt {
         pub body: Body,
     }
@@ -98,7 +98,7 @@ recursa::ast_node! {
     /// `SET SESSION CHARACTERISTICS` or `SET [LOCAL | SESSION] name = expr`.
     #[derive(Debug, Clone)]
     pub enum SetStmt {
-        #[tok(SET, SESSION, CHARACTERISTICS)]
+        #[token(SET SESSION CHARACTERISTICS)]
         Characteristics,
         Assign(SetAssign),
     }
@@ -106,11 +106,11 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(SET, this)]
+    #[prefix(SET)]
     pub struct SetAssign {
         pub scope: Option<SetScope>,
         pub name: Name,
-        #[tok(EQ)]
+        #[prefix(always(EQ))]
         pub value: Expr,
     }
 }
@@ -118,9 +118,9 @@ recursa::ast_node! {
 recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub enum SetScope {
-        #[tok(LOCAL)]
+        #[token(LOCAL)]
         Local,
-        #[tok(SESSION)]
+        #[token(SESSION)]
         Session,
     }
 }
@@ -128,7 +128,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `SELECT expr [label]`: a target with an optional bare label.
     #[derive(Debug, Clone)]
-    #[tok(SELECT, this)]
+    #[prefix(SELECT)]
     pub struct SelectStmt {
         pub target: Expr,
         pub label: Option<BareLabel>,
@@ -142,25 +142,25 @@ recursa::ast_node! {
     pub enum Expr {
         Column(Name),
         Number(Number),
-        Paren(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+        Paren(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
         /// `c_expr: select_with_parens %prec UMINUS`: the rule has no terminal of its own.
         #[parse(prec = UMINUS)]
         Sub(SubSelect),
         /// `c_expr: select_with_parens indirection`.
-        SubField(SubSelect, #[tok(DOT, this)] Name),
+        SubField(SubSelect, #[prefix(DOT)] Name),
         /// `a_expr: '-' a_expr %prec UMINUS`: the override lifts the prefix form above the
         /// level `MINUS` gives the rule as a binary operator.
         #[parse(prec = UMINUS)]
-        Negate(#[tok(MINUS, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
-        Subtract(boxed!(Self), #[tok(MINUS, this)] boxed!(Self)),
+        Negate(#[prefix(MINUS)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
+        Subtract(boxed!(Self), #[prefix(MINUS)] boxed!(Self)),
         Like(
             boxed!(Self),
-            #[tok(LIKE, this)] boxed!(Self),
+            #[prefix(LIKE)] boxed!(Self),
             Option<EscapeClause>,
         ),
-        IsJson(boxed!(Self), #[tok(IS, this)] IsJsonTail),
-        Field(boxed!(Self), #[tok(DOT, this)] Name),
+        IsJson(boxed!(Self), #[prefix(IS)] IsJsonTail),
+        Field(boxed!(Self), #[prefix(DOT)] Name),
     }
 }
 
@@ -172,7 +172,7 @@ recursa::ast_node! {
     /// the retired predictive parser decided by the token after `ESCAPE`, so it read a bare
     /// `escape` before `;` as a label, which PostgreSQL and the LR parser reject.
     #[derive(Debug, Clone)]
-    #[tok(ESCAPE, this)]
+    #[prefix(ESCAPE)]
     pub struct EscapeClause {
         pub escape: StringLit,
     }
@@ -182,17 +182,18 @@ recursa::ast_node! {
     /// `json_predicate_type_constraint: JSON %prec UNBOUNDED | JSON VALUE_P`.
     #[derive(Debug, Clone)]
     pub enum IsJsonTail {
-        #[tok(JSON, VALUE)]
+        #[token(JSON VALUE)]
         JsonValue,
         #[parse(prec = UNBOUNDED)]
-        #[tok(JSON)]
+        #[token(JSON)]
         Json,
     }
 }
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(LPAREN, SELECT, this, RPAREN)]
+    #[prefix(LPAREN SELECT)]
+    #[suffix(RPAREN)]
     pub struct SubSelect {
         pub column: Name,
     }
@@ -201,7 +202,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `ROWS frame_extent`.
     #[derive(Debug, Clone)]
-    #[tok(ROWS, this)]
+    #[prefix(ROWS)]
     pub struct WindowStmt {
         pub extent: FrameExtent,
     }
@@ -211,9 +212,9 @@ recursa::ast_node! {
     #[derive(Debug, Clone)]
     pub enum FrameExtent {
         Between {
-            #[tok(BETWEEN)]
+            #[prefix(always(BETWEEN))]
             low: FrameBound,
-            #[tok(AND)]
+            #[prefix(always(AND))]
             high: FrameBound,
         },
         Single(FrameBound),
@@ -225,7 +226,7 @@ recursa::ast_node! {
     /// pg-sql; the keyword form of gram.y is what its `%nonassoc UNBOUNDED` settles.
     #[derive(Debug, Clone)]
     pub enum FrameBound {
-        #[tok(CURRENT, ROW)]
+        #[token(CURRENT ROW)]
         CurrentRow,
         Offset(FrameOffset),
     }
@@ -233,7 +234,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[derive(Debug, Clone)]
-    #[tok(this, PRECEDING)]
+    #[suffix(PRECEDING)]
     pub struct FrameOffset {
         pub offset: Expr,
     }
@@ -242,7 +243,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `COLUMNS ( json_table_column_definition )`.
     #[derive(Debug, Clone)]
-    #[tok(COLUMNS, LPAREN, this, RPAREN)]
+    #[prefix(COLUMNS LPAREN)]
+    #[suffix(RPAREN)]
     pub struct JsonStmt {
         pub column: JsonColumn,
     }
@@ -259,7 +261,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `NESTED [PATH] 'path'`.
     #[derive(Debug, Clone)]
-    #[tok(NESTED, optional(PATH), this)]
+    #[prefix(NESTED optional(PATH))]
     pub struct NestedColumn {
         pub path: StringLit,
     }

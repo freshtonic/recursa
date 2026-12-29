@@ -17,10 +17,10 @@ recursa::ast_node! {
 
     pub enum Root {
         /// First deterministic fixed-token choice.
-        #[tok(READY)]
+        #[token(READY)]
         Ready,
         /// Alternate fixed-token choice proving sampling consumes entropy.
-        #[tok(WAIT)]
+        #[token(WAIT)]
         Wait,
     }
 }

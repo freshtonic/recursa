@@ -54,22 +54,22 @@ recursa::ast_node! {
 }
 
 recursa::ast_node! {
-    #[group(LPAREN, this, RPAREN)]
+    #[group(prefix(LPAREN), suffix(RPAREN))]
     pub enum Expr {
         Integer(Integer),
         Name(Name),
 
         /// `UMINUS` is the name of a precedence level, not a token.
         #[parse(prec = UMINUS)]
-        Negate(#[tok(MINUS, this)] boxed!(Self)),
+        Negate(#[prefix(MINUS)] boxed!(Self)),
 
-        Factorial(#[tok(this, BANG)] boxed!(Self)),
+        Factorial(#[suffix(BANG)] boxed!(Self)),
 
-        Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
+        Power(boxed!(Self), #[prefix(CARET)] boxed!(Self)),
 
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
 
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 // ANCHOR_END: nodes

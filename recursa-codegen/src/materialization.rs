@@ -4257,7 +4257,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct Attached<T> {
-        #[tok(LBRACE, this)]
+        #[prefix(LBRACE)]
         value: T,
     }
 }
@@ -4311,7 +4311,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     struct Attached<T> {
-        #[tok(LBRACE, this)]
+        #[prefix(LBRACE)]
         value: T,
     }
 }
@@ -4336,13 +4336,13 @@ recursa::ast_node! {
 recursa::tokens! { punctuation { COLON => ":", spacing = tight, DOUBLE_COLON => "::" } }
 
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Colon;
 }
 recursa::ast_node! {
 
     struct Attached<T> {
-        #[tok(COLON, this)]
+        #[prefix(COLON)]
         value: T,
     }
 }
@@ -4371,13 +4371,13 @@ recursa::tokens! {
     lexer_tokens { MIXED_MERGED => r"WoRd:" }
 }
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Colon;
 }
 recursa::ast_node! {
 
     struct Attached<T> {
-        #[tok(WORD, this)]
+        #[prefix(WORD)]
         value: T,
     }
 }
@@ -4520,7 +4520,7 @@ recursa::ast_node! {
     }
 }
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Colon;
 }
 recursa::ast_node! {
@@ -4563,7 +4563,7 @@ recursa::ast_node! {
 recursa::tokens! { punctuation { COLON => ":", spacing = tight } }
 
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Colon;
 }
 recursa::ast_node! {
@@ -4601,7 +4601,7 @@ recursa::ast_node! {
 recursa::tokens! { punctuation { COLON => ":", spacing = tight } }
 
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Colon;
 }
 recursa::ast_node! {
@@ -4659,7 +4659,7 @@ recursa::ast_node! {
 recursa::tokens! { punctuation { COLON => ":", spacing = tight } }
 
 recursa::ast_node! {
-    #[tok(COLON)]
+    #[token(COLON)]
     struct Colon;
 }
 recursa::ast_node! {
@@ -4778,7 +4778,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok("SELECT", "FROM", "AS", ",")]
+    #[token("SELECT" "FROM" "AS" ",")]
     struct Fixed;
 }
 
@@ -5465,9 +5465,9 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     enum Choice {
-        #[tok("A", this)]
+        #[prefix("A")]
         First(Leaf),
-        #[tok("B", this)]
+        #[prefix("B")]
         Second(Leaf),
     }
 }
@@ -5549,13 +5549,14 @@ recursa::ast_node! {
             r#"recursa::grammar! { module = crate::attached }
 recursa::ast_node! {
 
-    #[tok("LEAF")]
+    #[token("LEAF")]
     struct Leaf;
 }
 recursa::ast_node! {
 
     struct Root {
-        #[tok("[", this, "]")]
+        #[prefix("[")]
+        #[suffix("]")]
         value: Option<Leaf>,
     }
 }
@@ -5644,7 +5645,7 @@ recursa::ast_node! {
             r#"recursa::grammar! { module = crate::named }
 recursa::ast_node! {
     #[allow(non_camel_case_types)]
-    #[tok("LEAF")]
+    #[token("LEAF")]
     struct __recursa_attachment;
 }
 recursa::ast_node! {
@@ -5673,15 +5674,17 @@ recursa::ast_node! {
             r#"recursa::grammar! { module = crate::ordinals }
 recursa::ast_node! {
 
-    #[tok("LEAF")]
+    #[token("LEAF")]
     struct Leaf;
 }
 recursa::ast_node! {
 
     struct Root {
-        #[tok("[", this, "!", "]")]
+        #[prefix("[")]
+        #[suffix("!" "]")]
         first: Leaf,
-        #[tok("(", "+", this, ")")]
+        #[prefix("(" "+")]
+        #[suffix(")")]
         second: Leaf,
         third: Leaf,
     }

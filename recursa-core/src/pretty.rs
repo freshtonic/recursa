@@ -1675,7 +1675,7 @@ impl PrettyContext {
     }
 
     /// Reports whether the active enum value stood between the tokens of its grouping in the
-    /// source, `#[group(OPEN, this, CLOSE)]`. Only the grouping records tokens on an enum value.
+    /// source, `#[group(prefix(OPEN), suffix(CLOSE))]`. Only the grouping records tokens on an enum value.
     #[doc(hidden)]
     pub fn grouped_in_source(&self) -> bool {
         self.provenance

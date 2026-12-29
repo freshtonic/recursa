@@ -340,7 +340,7 @@ pub enum AuthoredRole {
     Field,
     /// The optional fixed-token sequence of a `bool` presence field.
     Presence,
-    /// A fixed-token group attached by `#[tok(...)]`, with or without a field.
+    /// A fixed-token group attached by `#[prefix]` or `#[suffix]`, with or without a field.
     Attachment,
 }
 
@@ -397,7 +397,7 @@ pub struct KindDescription {
     pub name: String,
     /// Supplies the declaration to normalized grammar consumers.
     pub declaration: DeclId,
-    /// Authored token identifier, as `#[tok(...)]` and `#[greedy(...)]` spell this kind.
+    /// Authored token identifier, as `#[token(...)]` and `#[greedy(...)]` spell this kind.
     pub authored: Option<String>,
 }
 

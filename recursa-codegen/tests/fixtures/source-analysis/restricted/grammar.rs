@@ -49,13 +49,13 @@ recursa::ast_node! {
 
     pub enum Expr {
         Name(Name),
-        Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
-        And(boxed!(Self), #[tok(AND, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
+        And(boxed!(Self), #[prefix(AND)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
         Between(
             boxed!(Self),
-            #[tok(BETWEEN, this)] boxed!(BExpr),
-            #[tok(AND, this)] boxed!(Self),
+            #[prefix(BETWEEN)] boxed!(BExpr),
+            #[prefix(AND)] boxed!(Self),
         ),
     }
 }
@@ -84,7 +84,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// `do action` or the parenthesized list `do ( expr )`, which owns the leading `(`.
     pub enum Do {
-        One(#[tok(DO, this)] boxed!(Action)),
-        List(#[tok(DO, LPAREN, this, RPAREN)] boxed!(Expr)),
+        One(#[prefix(DO)] boxed!(Action)),
+        List(#[prefix(DO LPAREN)] #[suffix(RPAREN)] boxed!(Expr)),
     }
 }

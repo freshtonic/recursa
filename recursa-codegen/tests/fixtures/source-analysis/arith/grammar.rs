@@ -59,17 +59,17 @@ recursa::ast_node! {
     pub enum Expr {
         IntLit(Atom<IntAtom>),
         Ident(Atom<IdentAtom>),
-        Paren(#[tok(LPAREN, this, RPAREN)] boxed!(Expr)),
+        Paren(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Expr)),
 
         #[parse(prec = UMINUS)]
-        Neg(#[tok(MINUS, this)] boxed!(Self)),
+        Neg(#[prefix(MINUS)] boxed!(Self)),
 
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
 
-        Sub(boxed!(Self), #[tok(MINUS, this)] boxed!(Self)),
+        Sub(boxed!(Self), #[prefix(MINUS)] boxed!(Self)),
 
-        Mul(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
+        Mul(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
 
-        Div(boxed!(Self), #[tok(SLASH, this)] boxed!(Self)),
+        Div(boxed!(Self), #[prefix(SLASH)] boxed!(Self)),
     }
 }

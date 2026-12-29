@@ -1285,7 +1285,7 @@ impl<'a> Lowering<'a> {
                 }
             }
             let value_pops = self.value_pops(&rhs);
-            // The rule of `#[group(OPEN, this, CLOSE)]` builds no value: it passes the value
+            // The rule of `#[group(prefix(OPEN), suffix(CLOSE))]` builds no value: it passes the value
             // between its tokens through, as an attachment unit does, and its fold records the
             // tokens on the occurrence of that value.
             let (action, fold) = match kind {

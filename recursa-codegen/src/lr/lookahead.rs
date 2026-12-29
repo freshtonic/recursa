@@ -48,8 +48,8 @@
 //!
 //! # Naming a merged kind at a site
 //!
-//! A token position names a merged kind by its declared name — `#[tok(WITH_LA)]`,
-//! `#[tok(NOT_LA, LIKE, this)]` — the way `gram.y` writes `opt_with: WITH | WITH_LA`,
+//! A token position names a merged kind by its declared name — `#[token(WITH_LA)]`,
+//! `#[prefix(NOT_LA LIKE)]` — the way `gram.y` writes `opt_with: WITH | WITH_LA`,
 //! `any_with: WITH | WITH_LA`, `utility_option_name: ... | FORMAT_LA` and
 //! `opt_nulls_order: NULLS_LA FIRST_P`. Such a position carries the merged terminal from
 //! lowering (the LR lowering pass reads the site's admitted merged kind), so this pass never
@@ -315,7 +315,7 @@ recursa::ast_node! {{
 }}
 recursa::ast_node! {{
 
-    #[tok(BETWEEN)]
+    #[token(BETWEEN)]
     pub struct BetweenMark;
 }}
 "#,
@@ -514,7 +514,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct UescapeSuffix {
-        #[tok(UESCAPE, this)]
+        #[prefix(UESCAPE)]
         pub escape: StringLit,
     }
 }
@@ -567,9 +567,9 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(SELECT, this)]
+    #[prefix(SELECT)]
     pub struct Root {
-        #[presence(WITH, ORDINALITY)]
+        #[presence(WITH ORDINALITY)]
         pub ordinality: bool,
     }
 }
@@ -846,7 +846,7 @@ recursa::ast_node! {
             r#"recursa::ast_node! {
 
     pub struct Wrap {
-        #[tok(NOT)]
+        #[prefix(always(NOT))]
         pub inner: Thing,
     }
 }
@@ -926,7 +926,7 @@ recursa::ast_node! {
             r#"recursa::ast_node! {
 
     pub struct Plain {
-        #[tok(NOT)]
+        #[prefix(always(NOT))]
         pub name: Name,
     }
 }
@@ -934,7 +934,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct Test {
-        #[tok(NOT, BETWEEN)]
+        #[prefix(always(NOT BETWEEN))]
         pub name: Name,
     }
 }
@@ -1012,7 +1012,7 @@ recursa::ast_node! {
             r#"recursa::ast_node! {
 
     pub struct Wrap {
-        #[tok(NOT)]
+        #[prefix(always(NOT))]
         pub inner: Thing,
     }
 }
@@ -1020,7 +1020,7 @@ recursa::ast_node! {
 recursa::ast_node! {
 
     pub struct OnlyWrap {
-        #[tok(NOT)]
+        #[prefix(always(NOT))]
         pub inner: TriggerThing,
     }
 }
@@ -1044,7 +1044,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(IN)]
+    #[token(IN)]
     pub struct InMark;
 }
 "#,
@@ -1124,9 +1124,9 @@ recursa::ast_node! {
             r#"recursa::ast_node! {
 
     pub struct Twice {
-        #[tok(NOT)]
+        #[prefix(always(NOT))]
         pub first: Thing,
-        #[tok(NOT)]
+        #[prefix(always(NOT))]
         pub second: Thing,
     }
 }
@@ -1202,7 +1202,7 @@ recursa::ast_node! {
         let source = small_grammar(
             r#"recursa::ast_node! {
 
-    #[tok(this, NOT)]
+    #[suffix(NOT)]
     pub struct Negated {
         pub name: Name,
     }
@@ -1226,7 +1226,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(this, NOT)]
+    #[suffix(NOT)]
     pub struct Plain {
         pub name: Name,
     }
@@ -1280,7 +1280,7 @@ recursa::ast_node! {
         let source = small_grammar(
             r#"recursa::ast_node! {
 
-    #[tok(this, NOT_LA)]
+    #[suffix(NOT_LA)]
     pub struct Negated {
         pub name: Name,
     }
@@ -1304,7 +1304,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(this, NOT)]
+    #[suffix(NOT)]
     pub struct Plain {
         pub name: Name,
     }
@@ -1450,7 +1450,8 @@ recursa::tokens! {{
 
 recursa::ast_node! {{
     #[derive(Debug, Clone)]
-    #[tok(ROWS, this, SEMI)]
+    #[prefix(ROWS)]
+    #[suffix(SEMI)]
     pub struct Frame {{
         pub extent: Extent,
     }}
@@ -1460,9 +1461,9 @@ recursa::ast_node! {{
     #[derive(Debug, Clone)]
     pub enum Extent {{
         Between {{
-            #[tok(BETWEEN)]
+            #[prefix(always(BETWEEN))]
             low: Bound,
-            #[tok(AND)]
+            #[prefix(always(AND))]
             high: Bound,
         }},
         Single(Bound),
@@ -1471,7 +1472,7 @@ recursa::ast_node! {{
 
 recursa::ast_node! {{
     #[derive(Debug, Clone)]
-    #[tok(this, PRECEDING)]
+    #[suffix(PRECEDING)]
     pub struct Bound {{
         pub offset: Expr,
     }}
@@ -1482,9 +1483,9 @@ recursa::ast_node! {{
     pub enum Expr {{
         Column(Ident),
         #[parse(prec = UNOT)]
-        Not(#[tok(NOT, this)] boxed!(Self)),
-        NotLike(boxed!(Self), #[tok(NOT, LIKE, this)] boxed!(Self)),
-        Like(boxed!(Self), #[tok(LIKE, this)] boxed!(Self)),
+        Not(#[prefix(NOT)] boxed!(Self)),
+        NotLike(boxed!(Self), #[prefix(NOT LIKE)] boxed!(Self)),
+        Like(boxed!(Self), #[prefix(LIKE)] boxed!(Self)),
     }}
 }}
 

@@ -40,9 +40,9 @@ struct View;
 recursa::ast_node! {
     /// RECURSA_AUTHORED_RECORD_DOC: source-authored documentation remains authoritative.
 
-    #[tok(RECORD, this)]
+    #[prefix(RECORD)]
     pub struct Record {
-        #[tok(COLON)]
+        #[prefix(always(COLON))]
         pub label: boxed!(boxed!(Label)),
         pub count: boxed!(MaybeCount<boxed!(Count)>),
     }
@@ -52,7 +52,7 @@ recursa::ast_node! {
     /// Required fixed syntax composes with an optional semantic presence value.
 
     pub struct RequiredThenPresence {
-        #[tok(INDEX)]
+        #[prefix(always(INDEX))]
         #[presence(CONCURRENTLY)]
         pub concurrently: bool,
         pub label: Label,
@@ -63,7 +63,8 @@ recursa::ast_node! {
     /// Required syntax may wrap the optional presence at the same field boundary.
 
     pub struct WrappedPresence {
-        #[tok(CREATE, this, MATERIALIZED, VIEW)]
+        #[prefix(CREATE)]
+        #[suffix(MATERIALIZED VIEW)]
         #[presence(UNLOGGED)]
         pub unlogged: bool,
         pub label: Label,
@@ -73,9 +74,9 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// A required suffix may follow an optional presence without making it conditional.
 
-    #[tok(IS, this)]
+    #[prefix(IS)]
     pub struct SuffixedPresence {
-        #[tok(this, JSON)]
+        #[suffix(JSON)]
         #[presence(NOT)]
         pub not: bool,
         pub label: Label,
@@ -86,7 +87,7 @@ recursa::ast_node! {
     /// A multi-token presence is selected atomically and may share its first token with the tail.
 
     pub struct AtomicPresence {
-        #[presence(OR, REPLACE)]
+        #[presence(OR REPLACE)]
         pub replace: bool,
         pub tail: PresenceTail,
     }
@@ -96,7 +97,7 @@ recursa::ast_node! {
 
     pub enum PresenceTail {
         Or {
-            #[tok(OR)]
+            #[prefix(always(OR))]
             label: Label,
         },
         Label {
@@ -130,7 +131,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// Erased fixed-token groups may occur independently before and after `this`.
 
-    #[tok(optional(RECORD), this, optional(PAIR))]
+    #[prefix(optional(RECORD))]
+    #[suffix(optional(PAIR))]
     pub struct OptionalFillers {
         pub label: Label,
     }
@@ -140,7 +142,8 @@ recursa::ast_node! {
     /// Optional groups preserve their exact position among required field attachments.
 
     pub struct AttachedOptionalFillers {
-        #[tok(CREATE, optional(UNLOGGED), this, optional(VIEW), MATERIALIZED)]
+        #[prefix(CREATE optional(UNLOGGED))]
+        #[suffix(optional(VIEW) MATERIALIZED)]
         pub label: Label,
     }
 }
@@ -149,7 +152,7 @@ recursa::ast_node! {
     /// An incomplete optional group leaves a shared-prefix semantic tail untouched.
 
     pub struct AtomicOptionalAttachment {
-        #[tok(optional(OR, REPLACE), this)]
+        #[prefix(optional(OR REPLACE))]
         pub tail: PresenceTail,
     }
 }
@@ -158,7 +161,7 @@ recursa::ast_node! {
     /// An optional suffix stays outside the following nested optional container.
 
     pub struct NestedWith {
-        #[tok(this, optional(WITH))]
+        #[suffix(optional(WITH))]
         pub name: Label,
         pub options: boxed!(Option<boxed!(Pair)>),
     }
@@ -168,7 +171,8 @@ recursa::ast_node! {
     /// Erased optional groups compose with a boolean presence attachment.
 
     pub struct PresenceWithFillers {
-        #[tok(CREATE, optional(OR), this, optional(VIEW), MATERIALIZED)]
+        #[prefix(CREATE optional(OR))]
+        #[suffix(optional(VIEW) MATERIALIZED)]
         #[presence(UNLOGGED)]
         pub unlogged: bool,
         pub label: Label,
@@ -180,11 +184,11 @@ recursa::ast_node! {
 
     pub enum OptionalPrefixPrediction {
         WithReplace {
-            #[tok(optional(OR, REPLACE), this)]
+            #[prefix(optional(OR REPLACE))]
             label: Label,
         },
         Or {
-            #[tok(OR)]
+            #[prefix(always(OR))]
             label: Label,
         },
     }
@@ -194,14 +198,15 @@ pub type MaybeCount<T> = Option<T>;
 
 recursa::ast_node! {
 
-    #[tok(PAIR, this)]
+    #[prefix(PAIR)]
     pub struct Pair(pub boxed!(Label), pub Option<boxed!(Count)>);
 }
 
 recursa::ast_node! {
     /// A nested child must leave its owner's fixed suffix unconsumed.
 
-    #[tok(CREATE, this, VIEW)]
+    #[prefix(CREATE)]
+    #[suffix(VIEW)]
     pub struct NestedRecovery {
         pub pair: boxed!(Pair),
     }
@@ -209,7 +214,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(LEFT, this)]
+    #[prefix(LEFT)]
     pub struct ManyLabels {
         #[sep(COLON, trailing)]
         pub values: zero_or_many!(boxed!(Label)),
@@ -218,7 +223,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(RIGHT, this)]
+    #[prefix(RIGHT)]
     pub struct SomeCounts {
         #[sep(COLON)]
         pub values: Option<boxed!(one_or_many!(boxed!(Count)))>,
@@ -227,7 +232,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
 
-    #[tok(CREATE, this)]
+    #[prefix(CREATE)]
     pub struct RequiredCounts {
         #[sep(COLON)]
         pub values: one_or_many!(boxed!(Count)),
@@ -237,7 +242,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// A zero-occurrence `Vec` remains absent before a later fixed suffix.
 
-    #[tok(LEFT, this, MATERIALIZED)]
+    #[prefix(LEFT)]
+    #[suffix(MATERIALIZED)]
     pub struct ZeroLabelsThenSuffix {
         #[sep(COLON)]
         pub values: zero_or_many!(boxed!(Label)),
@@ -247,7 +253,8 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// An absent `Option<Vec1<_>>` remains valid before a later fixed suffix.
 
-    #[tok(RIGHT, this, VIEW, MATERIALIZED)]
+    #[prefix(RIGHT)]
+    #[suffix(VIEW MATERIALIZED)]
     pub struct OptionalCountsThenSuffix {
         #[sep(COLON)]
         pub values: Option<boxed!(one_or_many!(boxed!(Count)))>,
@@ -258,7 +265,8 @@ recursa::ast_node! {
     /// Each required attachment token is parsed by its own fixed transition.
 
     pub struct MultipleRequiredAttachment {
-        #[tok(CREATE, LEFT, this, RIGHT, VIEW)]
+        #[prefix(CREATE LEFT)]
+        #[suffix(RIGHT VIEW)]
         pub label: Label,
     }
 }
@@ -267,7 +275,7 @@ recursa::ast_node! {
     /// Repeated identical required sites prove exact diagnostic deduplication is non-vacuous.
 
     pub struct DuplicateRequiredAttachment {
-        #[tok(CREATE, CREATE, CREATE, this)]
+        #[prefix(CREATE CREATE CREATE)]
         pub label: Label,
     }
 }
@@ -275,7 +283,7 @@ recursa::ast_node! {
 recursa::ast_node! {
     /// A two-token optional group is consumed atomically before its semantic value.
 
-    #[tok(optional(OR, REPLACE), this)]
+    #[prefix(optional(OR REPLACE))]
     pub struct StandaloneAtomicOptional {
         pub label: Label,
     }
@@ -290,7 +298,7 @@ recursa::ast_node! {
         Pair {
             value: boxed!(Pair),
         },
-        #[tok(EMPTY)]
+        #[token(EMPTY)]
         Empty,
     }
 }
@@ -300,11 +308,11 @@ recursa::ast_node! {
 
     pub enum RecoveryChoice {
         Right {
-            #[tok(RIGHT)]
+            #[prefix(always(RIGHT))]
             count: Count,
         },
         Left {
-            #[tok(LEFT)]
+            #[prefix(always(LEFT))]
             label: Label,
         },
     }
@@ -314,16 +322,17 @@ recursa::ast_node! {
     /// A nested enum restart may overlap its owner's fixed FOLLOW token.
 
     pub enum RestartStopChoice {
-        #[tok(LEFT)]
+        #[token(LEFT)]
         Left,
-        #[tok(RIGHT)]
+        #[token(RIGHT)]
         Right,
     }
 }
 
 recursa::ast_node! {
 
-    #[tok(PAIR, this, LEFT)]
+    #[prefix(PAIR)]
+    #[suffix(LEFT)]
     pub struct RestartStopOwner {
         pub choice: RestartStopChoice,
     }
@@ -349,7 +358,7 @@ recursa::ast_node! {
 pub mod public_left {
     recursa::ast_node! {
 
-        #[tok(LEFT)]
+        #[token(LEFT)]
         pub struct Duplicate;
     }
 }
@@ -357,7 +366,7 @@ pub mod public_left {
 pub mod public_right {
     recursa::ast_node! {
 
-        #[tok(RIGHT)]
+        #[token(RIGHT)]
         pub struct Duplicate;
     }
 }
@@ -365,13 +374,13 @@ pub mod public_right {
 pub mod node_named_like_token {
     recursa::ast_node! {
 
-        #[tok(LEFT)]
+        #[token(LEFT)]
         pub struct SharedText;
     }
 
     recursa::ast_node! {
 
-        #[tok(RIGHT, this)]
+        #[prefix(RIGHT)]
         pub struct UsesNode {
             pub value: SharedText,
         }
@@ -380,13 +389,13 @@ pub mod node_named_like_token {
 
 recursa::ast_node! {
 
-    #[tok(EMPTY)]
+    #[token(EMPTY)]
     pub struct Opaque;
 }
 
 recursa::ast_node! {
 
-    #[tok(LEFT, this)]
+    #[prefix(LEFT)]
     pub struct PrivateRoot {
         child: private_nodes::Hidden,
     }
@@ -404,7 +413,7 @@ mod private_nodes {
 
 recursa::ast_node! {
     #[allow(non_camel_case_types)]
-    #[tok(PAIR)]
+    #[token(PAIR)]
     pub struct __RecursaTarget_11_public_left_9_Duplicate;
 }
 
@@ -437,7 +446,7 @@ mod nested {
 
     recursa::ast_node! {
 
-        #[tok(LEFT, this)]
+        #[prefix(LEFT)]
         struct OptionalLocal {
             text: boxed!(MaybeLocalText<boxed!(LocalText)>),
         }
@@ -510,7 +519,7 @@ mod left {
     recursa::ast_node! {
 
         #[node(derive(Copy))]
-        #[tok(LEFT)]
+        #[token(LEFT)]
         struct Hidden;
     }
 
@@ -570,7 +579,7 @@ mod right {
 
     recursa::ast_node! {
 
-        #[tok(RIGHT)]
+        #[token(RIGHT)]
         struct Hidden;
     }
 

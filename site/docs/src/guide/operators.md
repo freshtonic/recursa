@@ -12,7 +12,7 @@ but Recursa's does.
 
 ## Allow parentheses
 
-`#[group(LPAREN, this, RPAREN)]` accepts parentheses around any `Expr`. They aren't in the tree:
+`#[group(prefix(LPAREN), suffix(RPAREN))]` accepts parentheses around any `Expr`. They aren't in the tree:
 the `Multiply` below holds an `Add`, and nothing else records that there were parentheses. The pretty-printer adds parentheses where the
 tree needs them, and it can also [keep the others](../reference/precedence.md#parentheses) from the source.
 

@@ -17,7 +17,7 @@ recursa::tokens! {
 
 recursa::ast_node! {
 
-    #[tok(SEMI)]
+    #[token(SEMI)]
     pub struct SemicolonStmt;
 }
 

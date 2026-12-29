@@ -396,7 +396,7 @@ recursa::tokens! { keywords { ONLY => "only" } }
 
 recursa::ast_node! {
 
-    #[tok(ONLY)]
+    #[token(ONLY)]
     pub struct Only;
 }
 "#,
@@ -937,7 +937,7 @@ recursa::tokens! {
 recursa::ast_node! {
 
     #[omit(Visit, VisitMut)]
-    #[tok(ONLY)]
+    #[token(ONLY)]
     pub struct Only;
 }
 
@@ -1014,7 +1014,7 @@ recursa::tokens! { keywords { ONLY => "only" } }
 recursa::ast_node! {
 
     #[omit(Visit)]
-    #[tok(ONLY)]
+    #[token(ONLY)]
     pub struct Only;
 }
 
@@ -1072,7 +1072,7 @@ recursa::tokens! { keywords { ONLY => "only" } }
 recursa::ast_node! {
 
     #[omit(Visit)]
-    #[tok(ONLY)]
+    #[token(ONLY)]
     pub struct Only;
 }
 
@@ -1125,7 +1125,7 @@ recursa::tokens! { keywords { ONLY => "only" } }
 recursa::ast_node! {
 
     #[omit(Visit)]
-    #[tok(ONLY)]
+    #[token(ONLY)]
     pub struct Only;
 }
 "#,

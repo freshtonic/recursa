@@ -15,18 +15,18 @@ This type is the grammar of an arithmetic expression:
 
 ```rust,ignore
 recursa::ast_node! {
-    #[group(LPAREN, this, RPAREN)]
+    #[group(prefix(LPAREN), suffix(RPAREN))]
     pub enum Expr {
         Integer(Integer),
         Name(Name),
 
         #[parse(prec = UMINUS)]
-        Negate(#[tok(MINUS, this)] boxed!(Self)),
-        Factorial(#[tok(this, BANG)] boxed!(Self)),
+        Negate(#[prefix(MINUS)] boxed!(Self)),
+        Factorial(#[suffix(BANG)] boxed!(Self)),
 
-        Power(boxed!(Self), #[tok(CARET, this)] boxed!(Self)),
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Power(boxed!(Self), #[prefix(CARET)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 ```
@@ -108,7 +108,8 @@ recursa::tokens! {
 }
 
 recursa::ast_node! {
-    #[tok(LBRACKET, this, RBRACKET)]
+    #[prefix(LBRACKET)]
+    #[suffix(RBRACKET)]
     struct Array {
         #[sep(COMMA)]
         values: Option<one_or_many!(Value)>,

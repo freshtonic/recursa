@@ -15,7 +15,7 @@ front of a number, and one variant of the expression enum uses it:
 
 ```rust,ignore
 #[parse(prec = NEGATIVE)]
-Negative(#[tok(MINUS, this)] boxed!(Self)),
+Negative(#[prefix(MINUS)] boxed!(Self)),
 ```
 
 The whole enum is on the [Operators](../guide/operators.md) page of the guide. If your grammar needs

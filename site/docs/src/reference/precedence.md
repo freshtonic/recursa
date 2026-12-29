@@ -69,15 +69,15 @@ there, write `#[restricts(Expr, ungrouped)]`.
 
 ## Parentheses
 
-`#[group(OPEN, this, CLOSE)]` on an enum lets a value stand between two tokens:
+`#[group(prefix(OPEN), suffix(CLOSE))]` on an enum lets a value stand between two tokens:
 
 ```rust,ignore
 recursa::ast_node! {
-    #[group(LPAREN, this, RPAREN)]
+    #[group(prefix(LPAREN), suffix(RPAREN))]
     pub enum Expr {
         Integer(Integer),
-        Multiply(boxed!(Self), #[tok(STAR, this)] boxed!(Self)),
-        Add(boxed!(Self), #[tok(PLUS, this)] boxed!(Self)),
+        Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
     }
 }
 ```
@@ -97,7 +97,7 @@ tree that you build in code. By default, formatting removes the others:
 To keep the parentheses that an author added for clarity, add `redundant = keep`:
 
 ```rust,ignore
-#[group(LPAREN, this, RPAREN, redundant = keep)]
+#[group(prefix(LPAREN), suffix(RPAREN), redundant = keep)]
 ```
 
 `(a * b) + c` then prints unchanged, and `((a))` prints as `(a)`, because two pairs around the same
@@ -113,7 +113,7 @@ In Lua, `(f())` keeps only the first result of the call, so the parentheses do m
 see them in the tree, use a variant instead of `#[group(…)]`:
 
 ```rust,ignore
-Parenthesized(#[tok(LPAREN, this, RPAREN)] boxed!(Self)),
+Parenthesized(#[prefix(LPAREN)] #[suffix(RPAREN)] boxed!(Self)),
 ```
 
 The pretty-printer then keeps every pair that was in the source. If it must add a pair to a tree

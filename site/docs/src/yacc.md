@@ -36,7 +36,7 @@ the tree doesn't need it.
 | `%union` and `%type` | The types of the fields |
 | An empty alternative | [`Option<T>`](guide/lists.md) |
 | A rule that repeats itself to make a list | `zero_or_many!(T)` or `one_or_many!(T)`, with `#[sep(COMMA)]` for commas |
-| `'(' e ')' { $$ = $2; }` | [`#[group(LPAREN, this, RPAREN)]`](reference/precedence.md#parentheses) on the enum |
+| `'(' e ')' { $$ = $2; }` | [`#[group(prefix(LPAREN), suffix(RPAREN))]`](reference/precedence.md#parentheses) on the enum |
 | `%left`, `%right`, `%nonassoc` | `left`, `right` and `nonassoc` in [`precedence`](reference/precedence.md), also from loosest to tightest |
 | `%prec UMINUS` | `#[parse(prec = UMINUS)]` |
 | `%start` | Every node can be parsed by itself. [`entry_points`](reference/grammar-settings.md#entry_points) limits that |
