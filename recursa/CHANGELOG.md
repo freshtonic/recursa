@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/freshtonic/recursa/compare/recursa-v0.2.5...recursa-v0.3.0) - 2026-12-29
+
+### Added
+
+- *(codegen)* [**breaking**] separate the tokens of a presence with spaces
+- *(codegen)* [**breaking**] name the sides of a group with prefix and suffix
+- [**breaking**] replace #[tok] with #[prefix], #[suffix] and #[token]
+
+### Other
+
+- leave the version bump to release-plz
+
 ### Upgrade from 0.2
 
 | Before | After |
