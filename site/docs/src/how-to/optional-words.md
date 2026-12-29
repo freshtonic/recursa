@@ -12,7 +12,7 @@ no difference to the announcement, but `twice` does:
 
 ![Railroad diagram of an announcement: the word announce, a message, an optional word please, an optional word twice, and a semicolon](../assets/railroad-announce.svg)
 
-Either form can list several tokens, as in `optional(OR REPLACE)` or `#[presence(OR, REPLACE)]`. The
+Either form can list several tokens, as in `optional(OR REPLACE)` or `#[presence(OR REPLACE)]`. The
 input must then have all of them or none of them.
 
 If the optional word has required tokens around it, `#[presence(…)]` can go on a field with its own

@@ -22,8 +22,8 @@ Each of `#[token]`, `#[prefix]`, `#[suffix]` and the `_each` attributes can list
 spaces between them, as in `#[prefix(ORDER BY)]`. On a struct or a variant, the tokens go around all of
 its fields. On a field, they go around that field.
 
-`optional(…)` and `#[presence(…)]` can list several tokens. The input must have all of them
-or none of them. `optional(…)` separates them with spaces, and `#[presence(…)]` with commas.
+`optional(…)` and `#[presence(…)]` can also list several tokens with spaces between them. The input
+must have all of them, in that order, or none of them.
 
 ### `prefix`, `suffix` and `sep`
 

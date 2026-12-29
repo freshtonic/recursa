@@ -7336,6 +7336,17 @@ impl TokenCatalog {
                 affix.into_tokens().collect::<Vec<_>>()
             } else if meta.path().is_ident("sep") {
                 let Meta::List(list) = meta else { continue };
+                let Ok(separator) = SeparatorSyntax::parse.parse2(list.tokens.clone()) else {
+                    continue;
+                };
+                match separator.token {
+                    FixedTokenSyntax::Definition(spelling) => {
+                        vec![TokenSequenceEntry::Definition(spelling)]
+                    }
+                    FixedTokenSyntax::Reference(_) => continue,
+                }
+            } else if meta.path().is_ident("presence") {
+                let Meta::List(list) = meta else { continue };
                 let Ok(sequence) = TokenSequence::parse.parse2(list.tokens.clone()) else {
                     continue;
                 };
@@ -10378,7 +10389,7 @@ fn skip_central_entry_tail(input: ParseStream<'_>) -> syn::Result<()> {
 }
 
 #[derive(Clone)]
-/// Carries the token sequence retained from authored source structure.
+/// Holds the space-separated tokens of one `#[presence]` attribute.
 struct TokenSequence(Vec<TokenSequenceEntry>);
 
 #[derive(Clone)]
@@ -10735,46 +10746,7 @@ impl Parse for TokenSequence {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let mut entries = Vec::new();
         while !input.is_empty() {
-            if input.peek(LitStr) {
-                entries.push(TokenSequenceEntry::Definition(input.parse()?));
-            } else {
-                let ident = syn::Ident::parse_any(input)?;
-                if ident == "optional" && input.peek(syn::token::Paren) {
-                    let content;
-                    syn::parenthesized!(content in input);
-                    let nested = TokenSequence::parse(&content)?;
-                    if nested.0.is_empty() {
-                        return Err(syn::Error::new(
-                            ident.span(),
-                            "optional(...) must contain a non-empty fixed-token sequence",
-                        ));
-                    }
-                    if nested
-                        .0
-                        .iter()
-                        .any(|entry| matches!(entry, TokenSequenceEntry::Optional { .. }))
-                    {
-                        return Err(syn::Error::new(
-                            ident.span(),
-                            "optional(...) accepts only an unnested fixed-token sequence",
-                        ));
-                    }
-                    entries.push(TokenSequenceEntry::Optional {
-                        tokens: nested.0,
-                        span: ident.span(),
-                    });
-                } else if ident == "this" || ident == "this_each" {
-                    return Err(syn::Error::new(
-                        ident.span(),
-                        "a fixed-token sequence names tokens only",
-                    ));
-                } else {
-                    entries.push(TokenSequenceEntry::Reference(ident));
-                }
-            }
-            if !input.is_empty() {
-                input.parse::<Token![,]>()?;
-            }
+            entries.push(parse_affix_entry(input)?);
         }
         Ok(Self(entries))
     }
@@ -11415,6 +11387,32 @@ recursa::ast_node! {
                 report.diagnostics,
             );
         }
+    }
+
+    #[test]
+    fn presence_separates_its_tokens_with_spaces() {
+        let presence = |tokens: &str| {
+            model(&format!(
+                "recursa::grammar! {{ module = crate }}\nrecursa::ast_node! {{\n    struct Root {{\n        \
+                 #[presence({tokens})]\n        value: bool,\n    }}\n}}\n"
+            ))
+        };
+        let report = presence(r#""or" "replace""#);
+        assert!(report.diagnostics.is_empty(), "{:?}", report.diagnostics);
+
+        let report = presence(r#""or", "replace""#);
+        assert_code(
+            &report,
+            SourceModelDiagnosticKind::InvalidFixedTokenPresence,
+            "RCA3129",
+        );
+        assert!(
+            report.diagnostics.iter().any(|diagnostic| diagnostic
+                .message
+                .contains("separate the tokens with spaces")),
+            "{:?}",
+            report.diagnostics,
+        );
     }
 
     #[test]

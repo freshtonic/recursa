@@ -1,5 +1,6 @@
-//! Rewrites the removed `#[tok(...)]` attribute as `#[token]`, `#[prefix]` and `#[suffix]`, and
-//! `#[group(A, this, B)]` as `#[group(prefix(A), suffix(B))]`.
+//! Rewrites the removed `#[tok(...)]` attribute as `#[token]`, `#[prefix]` and `#[suffix]`,
+//! `#[group(A, this, B)]` as `#[group(prefix(A), suffix(B))]`, and `#[presence(A, B)]` as
+//! `#[presence(A B)]`.
 //!
 //! The rewrite works on text rather than on parsed Rust, so it also covers grammars inside string
 //! literals, templates and Markdown fences. It keeps the meaning of each attribute exactly.
@@ -22,7 +23,8 @@ enum Target {
     Field,
 }
 
-/// Rewrites every `#[tok(...)]` and `#[group(A, this, B)]`, also in a `config_attr` or `cfg_attr`.
+/// Rewrites every `#[tok(...)]`, `#[group(A, this, B)]` and `#[presence(A, B)]`, also in a
+/// `config_attr` or `cfg_attr`.
 ///
 /// A `tok` in a line comment is rewritten too, because it usually shows grammar source.
 pub fn convert_affixes(source: &str) -> (String, AffixReport) {
@@ -40,23 +42,30 @@ pub fn convert_affixes(source: &str) -> (String, AffixReport) {
         let conditional = ["config_attr(", "cfg_attr("]
             .iter()
             .any(|name| attribute.starts_with(name));
-        if let Some(group) = attribute
-            .starts_with("group(")
-            .then_some(0)
-            .or_else(|| conditional.then(|| nested(attribute, "group(")).flatten())
-            .map(|at| start + 2 + at)
-        {
-            let open = group + "group".len();
-            if let Some(close) = matching(source, open)
-                && let Some(arguments) = rewrite_group(&split_entries(&source[open + 1..close]))
-            {
-                report.converted += 1;
-                output.push_str(&source[copied..group]);
-                output.push_str(&arguments);
-                copied = close + 1;
-                search = close + 1;
-                continue;
-            }
+        let renamed = [
+            ("group(", rewrite_group as fn(&[String]) -> Option<String>),
+            ("presence(", rewrite_presence),
+        ]
+        .into_iter()
+        .find_map(|(call, rewrite)| {
+            let at = if attribute.starts_with(call) {
+                0
+            } else {
+                conditional.then(|| nested(attribute, call)).flatten()?
+            };
+            let name = start + 2 + at;
+            let open = name + call.len() - 1;
+            let close = matching(source, open)?;
+            let replacement = rewrite(&split_entries(&source[open + 1..close]))?;
+            Some((name, close, replacement))
+        });
+        if let Some((name, close, replacement)) = renamed {
+            report.converted += 1;
+            output.push_str(&source[copied..name]);
+            output.push_str(&replacement);
+            copied = close + 1;
+            search = close + 1;
+            continue;
         }
         let tok = if attribute.starts_with("tok(") {
             start + 2
@@ -117,6 +126,11 @@ fn rewrite_group(entries: &[String]) -> Option<String> {
         arguments.extend(options.iter().cloned());
         format!("group({})", arguments.join(", "))
     })
+}
+
+/// Rewrites the tokens `A, B` of a presence, or returns nothing if there is only one entry.
+fn rewrite_presence(entries: &[String]) -> Option<String> {
+    (entries.len() > 1).then(|| format!("presence({})", entries.join(" ")))
 }
 
 /// Finds the start of `call`, such as `tok(`, as a whole word inside a conditional attribute.

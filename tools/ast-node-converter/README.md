@@ -12,8 +12,9 @@ cargo test --offline --manifest-path tools/ast-node-converter/Cargo.toml
 
 ## Replace `tok`
 
-Recursa 0.3.0 replaced `#[tok(...)]` with `#[token]`, `#[prefix]` and `#[suffix]`, and
-`#[group(A, this, B)]` with `#[group(prefix(A), suffix(B))]`. Rewrite both in a grammar with `--tok`:
+Recursa 0.3.0 replaced `#[tok(...)]` with `#[token]`, `#[prefix]` and `#[suffix]`,
+`#[group(A, this, B)]` with `#[group(prefix(A), suffix(B))]`, and `#[presence(A, B)]` with
+`#[presence(A B)]`. Rewrite all three in a grammar with `--tok`:
 
 ```sh
 cargo run --quiet --manifest-path tools/ast-node-converter/Cargo.toml -- --tok PATH...

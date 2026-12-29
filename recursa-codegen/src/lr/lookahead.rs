@@ -569,7 +569,7 @@ recursa::ast_node! {
 
     #[prefix(SELECT)]
     pub struct Root {
-        #[presence(WITH, ORDINALITY)]
+        #[presence(WITH ORDINALITY)]
         pub ordinality: bool,
     }
 }

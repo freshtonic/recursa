@@ -87,7 +87,7 @@ recursa::ast_node! {
     /// A multi-token presence is selected atomically and may share its first token with the tail.
 
     pub struct AtomicPresence {
-        #[presence(OR, REPLACE)]
+        #[presence(OR REPLACE)]
         pub replace: bool,
         pub tail: PresenceTail,
     }

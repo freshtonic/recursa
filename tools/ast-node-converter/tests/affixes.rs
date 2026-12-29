@@ -107,3 +107,15 @@ fn rewrites_the_two_sides_of_a_group() {
     assert_eq!(report.converted, 2);
     assert_eq!(convert_affixes(&actual).0, expected);
 }
+
+#[test]
+fn separates_the_tokens_of_a_presence_with_spaces() {
+    let source = "#[presence(OR, REPLACE)] a: bool, #[presence(ALL)] b: bool, \
+                  #[config_attr(since = v2, presence(\"or\", \"else\"))] c: bool,";
+    let expected = "#[presence(OR REPLACE)] a: bool, #[presence(ALL)] b: bool, \
+                    #[config_attr(since = v2, presence(\"or\" \"else\"))] c: bool,";
+    let (actual, report) = convert_affixes(source);
+    assert_eq!(actual, expected);
+    assert_eq!(report.converted, 2);
+    assert_eq!(convert_affixes(&actual).0, expected);
+}
