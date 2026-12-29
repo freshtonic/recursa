@@ -448,7 +448,7 @@ fn a_group_attribute_replaces_the_parenthesized_variant() {
     let grammar = replaced(
         &grammar,
         "    pub enum Expr {",
-        "    #[group(LPAREN, this, RPAREN)]\n    pub enum Expr {",
+        "    #[group(prefix(LPAREN), suffix(RPAREN))]\n    pub enum Expr {",
     );
     // `Strict` holds a restriction of a restriction that refuses the grouping.
     let grammar = grammar
@@ -526,8 +526,8 @@ recursa::ast_node! {
     // The same grammar, which now keeps the redundant parentheses of the source.
     let grammar = replaced(
         &grammar,
-        "#[group(LPAREN, this, RPAREN)]",
-        "#[group(LPAREN, this, RPAREN, redundant = keep)]",
+        "#[group(prefix(LPAREN), suffix(RPAREN))]",
+        "#[group(prefix(LPAREN), suffix(RPAREN), redundant = keep)]",
     );
     let main = replaced(&main, "dropped {source}", "kept {source}");
     let main = replaced(

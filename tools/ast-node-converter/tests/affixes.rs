@@ -94,3 +94,16 @@ fn rewrites_tok_inside_an_escaped_rust_string() {
         r#"["\n    #[prefix(\"a\")] #[suffix(\",\")]\n    pub struct Root { value: Leaf }", "[[("]"#,
     );
 }
+
+#[test]
+fn rewrites_the_two_sides_of_a_group() {
+    let source = "#[group(LPAREN, this, RPAREN)] enum A {} #[pretty(group = none)] \
+                  #[config_attr(since = v2, group(LPAREN, this, RPAREN, redundant = keep))] enum B {}";
+    let expected = "#[group(prefix(LPAREN), suffix(RPAREN))] enum A {} #[pretty(group = none)] \
+                    #[config_attr(since = v2, group(prefix(LPAREN), suffix(RPAREN), \
+                    redundant = keep))] enum B {}";
+    let (actual, report) = convert_affixes(source);
+    assert_eq!(actual, expected);
+    assert_eq!(report.converted, 2);
+    assert_eq!(convert_affixes(&actual).0, expected);
+}

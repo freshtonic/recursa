@@ -8,7 +8,7 @@
 //!
 //! ```rust,ignore
 //! recursa::ast_node! {
-//!     #[group(LPAREN, this, RPAREN)]
+//!     #[group(prefix(LPAREN), suffix(RPAREN))]
 //!     pub enum Expr {
 //!         Integer(Integer),
 //!         Name(Name),

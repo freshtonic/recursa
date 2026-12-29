@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   | `#[tok(A)]` on any other field | `#[prefix(A)]`, or `#[prefix(always(A))]` to keep the token's span method |
   | `#[tok(A, this_each, B)]` | `#[prefix_each(A)]` and `#[suffix_each(B)]` |
   | `optional(A, B)` | `optional(A B)` |
+  | `#[group(A, this, B)]` | `#[group(prefix(A), suffix(B))]` |
 
   The [converter](https://github.com/freshtonic/recursa/tree/main/tools/ast-node-converter) rewrites a
   grammar with `--tok`.

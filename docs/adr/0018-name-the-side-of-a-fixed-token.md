@@ -17,7 +17,8 @@ On a list, a plain affix is once around the list, and `#[prefix_each]` and `#[su
 each element. `#[tok(A, this)]` on a list was an error, because it could mean either.
 
 `#[tok]` is `RCA3113`, whose message gives the replacements. `RCA3104`, for a list with two `this`, is
-retired and never reused. `tools/ast-node-converter --tok` rewrites a grammar with the same meaning.
+retired and never reused. `tools/ast-node-converter --tok` rewrites both in a grammar, with the same meaning.
 
-`#[group(OPEN, this, CLOSE)]` keeps its form, because it always has one token on each side and declares a
-rule, not the tokens of a value. `#[presence(A, B)]` keeps its commas.
+`#[group(OPEN, this, CLOSE)]` becomes `#[group(prefix(OPEN), suffix(CLOSE))]`, so `this` is gone from
+every attribute. A comma separates its arguments, which include `redundant = keep`, and each side has one
+token. `#[presence(A, B)]` keeps its commas.

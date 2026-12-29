@@ -197,7 +197,7 @@ pub enum FoldKind {
     ListExtend,
     /// `list1t -> list1 [sep]`, `list -> list1 [sep]` and `list -> %empty`.
     ListThrough,
-    /// `e -> OPEN e CLOSE` of a `#[group(OPEN, this, CLOSE)]`: the occurrence of the middle
+    /// `e -> OPEN e CLOSE` of a `#[group(prefix(OPEN), suffix(CLOSE))]`: the occurrence of the middle
     /// entry, with the two tokens recorded on it.
     Grouping,
 }

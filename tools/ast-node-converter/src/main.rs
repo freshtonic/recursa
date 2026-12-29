@@ -131,7 +131,7 @@ fn convert_tok_attributes(args: Vec<std::ffi::OsString>) {
         );
     }
     eprintln!(
-        "converted {converted} `tok` attributes; {} unsupported",
+        "converted {converted} attributes; {} unsupported",
         unsupported.len()
     );
     for site in &unsupported {

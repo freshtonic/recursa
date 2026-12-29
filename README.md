@@ -15,7 +15,7 @@ This type is the grammar of an arithmetic expression:
 
 ```rust,ignore
 recursa::ast_node! {
-    #[group(LPAREN, this, RPAREN)]
+    #[group(prefix(LPAREN), suffix(RPAREN))]
     pub enum Expr {
         Integer(Integer),
         Name(Name),

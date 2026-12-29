@@ -438,7 +438,7 @@ that a Node or variant override can take that level.
 _Avoid_: Pseudo-token, UMINUS token
 
 **Grouping**:
-The declaration `#[group(OPEN, this, CLOSE)]` that lets a value of an enum Node stand between two
+The declaration `#[group(prefix(OPEN), suffix(CLOSE))]` that lets a value of an enum Node stand between two
 fixed tokens. It is a rule of the grammar and no variant of the enum: the parser returns the value
 between the tokens, and only provenance records them. It proves the grouping atom of its Node.
 Pretty drops a grouping that precedence does not need, unless the declaration says

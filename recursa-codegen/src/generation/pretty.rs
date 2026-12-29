@@ -1157,7 +1157,7 @@ fn emitted_pretty_declared_behavior(
     );
     if requires_grouping && grouping.is_none() {
         return Err(format!(
-            "Pretty cannot repair precedence for Node `{}` because its grammar has no atom that encloses Self between fixed tokens; add `#[group(OPEN, this, CLOSE)]` to the enum",
+            "Pretty cannot repair precedence for Node `{}` because its grammar has no atom that encloses Self between fixed tokens; add `#[group(prefix(OPEN), suffix(CLOSE))]` to the enum",
             node.ident,
         ));
     }
@@ -1828,7 +1828,7 @@ fn authoritative_pretty_declared_behavior(
     )?;
     if requires_grouping && grouping.is_none() {
         return Err(format!(
-            "Pretty cannot repair precedence for Node `{}` because its grammar has no atom that encloses Self between fixed tokens; add `#[group(OPEN, this, CLOSE)]` to the enum",
+            "Pretty cannot repair precedence for Node `{}` because its grammar has no atom that encloses Self between fixed tokens; add `#[group(prefix(OPEN), suffix(CLOSE))]` to the enum",
             resolved_node.ident,
         ));
     }
@@ -3343,7 +3343,7 @@ fn render_pretty_optional_fixed_group(
 /// Renders one canonical token of the parentheses that repair precedence.
 ///
 /// `close` is the side of the value the token stands on, for a token that a grouping of the
-/// source (`#[group(OPEN, this, CLOSE)]`) can supply: it then keeps its source, so the comments
+/// source (`#[group(prefix(OPEN), suffix(CLOSE))]`) can supply: it then keeps its source, so the comments
 /// inside the parentheses stay inside. Any other token has no source.
 pub(super) fn render_pretty_synthetic_fixed(
     plan: &EmissionPlan,

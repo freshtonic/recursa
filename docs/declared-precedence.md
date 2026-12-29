@@ -155,7 +155,7 @@ restriction. It is an error when the base has no grouping.
 
 ### Groupings
 
-`#[group(OPEN, this, CLOSE)]` on an enum Node adds the rule `Expr -> OPEN Expr CLOSE`, whose value
+`#[group(prefix(OPEN), suffix(CLOSE))]` on an enum Node adds the rule `Expr -> OPEN Expr CLOSE`, whose value
 is the value between the tokens ([ADR 0017](adr/0017-groupings-without-a-variant.md)). Analysis
 sees an ordinary enclosure variant with a reserved name, the last one of the enum, so the enclosure
 proof, conflicts, diagrams and restrictions follow the paths that an authored variant takes. The
@@ -167,7 +167,7 @@ tokens, so the span of an enclosing occurrence includes them and the span of the
 Pretty writes a pair only where the rules below need it. When the source had one there, the pair
 keeps its source, so the comments inside it stay inside.
 
-`#[group(OPEN, this, CLOSE, redundant = keep)]` also writes a pair around each value that the parse
+`#[group(prefix(OPEN), suffix(CLOSE), redundant = keep)]` also writes a pair around each value that the parse
 recorded one on. Several pairs around one value become one. The option changes only the generated
 Pretty code: the reserved name of the variant carries it, and the language, the tables and the tree
 stay the same. A value that no source grouped, such as one built in code, gets only the pairs that
@@ -297,7 +297,7 @@ Nodes, as pg-sql's `ParenthesizedExpr` reaches `Expr` through
 `ParenthesizedOpen`, `ParenContent` and `ParenthesizedClose`. A Node with an
 operator variant and no proven atom is the build error
 "Pretty cannot repair precedence for Node `N` because its grammar has no atom
-that encloses Self between fixed tokens; add `#[group(OPEN, this, CLOSE)]` to the enum"
+that encloses Self between fixed tokens; add `#[group(prefix(OPEN), suffix(CLOSE))]` to the enum"
 (`RCA9105`).
 
 **What counts as fixed syntax.** A helper Node on the path is fixed syntax when

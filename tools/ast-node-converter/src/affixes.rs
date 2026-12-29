@@ -1,4 +1,5 @@
-//! Rewrites the removed `#[tok(...)]` attribute as `#[token]`, `#[prefix]` and `#[suffix]`.
+//! Rewrites the removed `#[tok(...)]` attribute as `#[token]`, `#[prefix]` and `#[suffix]`, and
+//! `#[group(A, this, B)]` as `#[group(prefix(A), suffix(B))]`.
 //!
 //! The rewrite works on text rather than on parsed Rust, so it also covers grammars inside string
 //! literals, templates and Markdown fences. It keeps the meaning of each attribute exactly.
@@ -6,7 +7,7 @@
 /// Counts what one rewrite did.
 #[derive(Debug, Default, Eq, PartialEq)]
 pub struct AffixReport {
-    /// The number of `tok(...)` attributes rewritten.
+    /// The number of attributes rewritten.
     pub converted: usize,
     /// The line and reason of each attribute left as it was.
     pub unsupported: Vec<String>,
@@ -21,7 +22,7 @@ enum Target {
     Field,
 }
 
-/// Rewrites every `#[tok(...)]`, and every `tok(...)` in a `config_attr` or `cfg_attr`.
+/// Rewrites every `#[tok(...)]` and `#[group(A, this, B)]`, also in a `config_attr` or `cfg_attr`.
 ///
 /// A `tok` in a line comment is rewritten too, because it usually shows grammar source.
 pub fn convert_affixes(source: &str) -> (String, AffixReport) {
@@ -39,9 +40,27 @@ pub fn convert_affixes(source: &str) -> (String, AffixReport) {
         let conditional = ["config_attr(", "cfg_attr("]
             .iter()
             .any(|name| attribute.starts_with(name));
+        if let Some(group) = attribute
+            .starts_with("group(")
+            .then_some(0)
+            .or_else(|| conditional.then(|| nested(attribute, "group(")).flatten())
+            .map(|at| start + 2 + at)
+        {
+            let open = group + "group".len();
+            if let Some(close) = matching(source, open)
+                && let Some(arguments) = rewrite_group(&split_entries(&source[open + 1..close]))
+            {
+                report.converted += 1;
+                output.push_str(&source[copied..group]);
+                output.push_str(&arguments);
+                copied = close + 1;
+                search = close + 1;
+                continue;
+            }
+        }
         let tok = if attribute.starts_with("tok(") {
             start + 2
-        } else if let Some(at) = conditional.then(|| nested_tok(attribute)).flatten() {
+        } else if let Some(at) = conditional.then(|| nested(attribute, "tok(")).flatten() {
             start + 2 + at
         } else {
             continue;
@@ -88,17 +107,26 @@ pub fn convert_affixes(source: &str) -> (String, AffixReport) {
     (output, report)
 }
 
-/// Finds `tok(` as a whole word inside a conditional attribute.
-fn nested_tok(attribute: &str) -> Option<usize> {
-    attribute
-        .match_indices("tok(")
-        .map(|(at, _)| at)
-        .find(|at| {
-            attribute[..*at]
-                .chars()
-                .next_back()
-                .is_some_and(|before| before == '(' || before == ',' || before.is_whitespace())
-        })
+/// Rewrites the arguments `A, this, B` of a group, or returns nothing if they have another form.
+fn rewrite_group(entries: &[String]) -> Option<String> {
+    let [open, this, close, options @ ..] = entries else {
+        return None;
+    };
+    (this == "this").then(|| {
+        let mut arguments = vec![format!("prefix({open})"), format!("suffix({close})")];
+        arguments.extend(options.iter().cloned());
+        format!("group({})", arguments.join(", "))
+    })
+}
+
+/// Finds the start of `call`, such as `tok(`, as a whole word inside a conditional attribute.
+fn nested(attribute: &str, call: &str) -> Option<usize> {
+    attribute.match_indices(call).map(|(at, _)| at).find(|at| {
+        attribute[..*at]
+            .chars()
+            .next_back()
+            .is_some_and(|before| before == '(' || before == ',' || before.is_whitespace())
+    })
 }
 
 /// Returns the offset after the string literal at the start of `source`, if there is one.

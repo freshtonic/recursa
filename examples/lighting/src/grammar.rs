@@ -139,7 +139,7 @@ recursa::ast_node! {
 
 // ANCHOR: expr
 recursa::ast_node! {
-    #[group(LPAREN, this, RPAREN)]
+    #[group(prefix(LPAREN), suffix(RPAREN))]
     pub enum Expr {
         Number(Number),
         Name(Name),

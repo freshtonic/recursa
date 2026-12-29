@@ -88,7 +88,7 @@ pub enum FoldKind {
     /// `list1t -> list1 [sep]` and `list -> list1 [sep]`: the list with a trailing separator;
     /// `list -> %empty`: an empty list.
     ListThrough,
-    /// `e -> OPEN e CLOSE` of a `#[group(OPEN, this, CLOSE)]`: the occurrence of the middle
+    /// `e -> OPEN e CLOSE` of a `#[group(prefix(OPEN), suffix(CLOSE))]`: the occurrence of the middle
     /// entry, with the two tokens recorded on it. The entry itself covers the tokens, so an
     /// enclosing occurrence includes them in its span.
     Grouping,
