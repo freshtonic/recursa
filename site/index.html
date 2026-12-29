@@ -31,7 +31,7 @@ symbol .f{fill:var(--fire);stroke:none}
 .btn.go,.btn[aria-pressed=true]{background:var(--ink);color:var(--paper)}.btn:hover{border-color:var(--fire)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .hero .two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.hero{padding-top:18px;padding-bottom:40px}.hero p{font-size:19px;color:var(--soft)}
-#yard{width:100%;display:block;overflow:visible}
+#yard{width:100%;display:block;overflow:hidden}
 .rail{fill:none;stroke:var(--rail);stroke-width:3;stroke-linecap:round}
 .st{fill:var(--station);stroke:var(--rail);stroke-width:3;transition:fill .5s}.on .st{fill:var(--fire);transition:none}
 .on text{fill:#17160f}
@@ -71,7 +71,7 @@ footer .row{gap:8px 28px;padding-top:20px}
 <div class="two"><div>
 <h1>The AST is the grammar.</h1>
 <p style="margin-top:20px">Recursa is a parser generator for Rust. You write the types of your syntax tree and annotate them with the tokens around each value. Recursa generates the lexer and the parser.</p>
-<p>The diagram shows the grammar for JSON. The red markers follow the path that the parser takes through a sample document. When a <code>Value</code> contains another <code>Value</code>, they start again from the left.</p>
+<p>The diagram shows the grammar for JSON. The red markers follow the path that the parser takes through a sample document. When a <code>Value</code> contains another <code>Value</code>, the diagram zooms into it, and the markers start again from the left of a new copy.</p>
 <pre class="install plain"><code>cargo add recursa
 cargo add --build recursa-codegen</code></pre>
 <div class="row" style="margin-top:24px"><a class="btn go" href="docs/getting-started.html">Get started</a><button class="btn" id="pause" aria-pressed="false">Pause</button><button class="btn" id="next">New sample</button></div>
@@ -163,7 +163,7 @@ const R=12;let G=12,CW=8.4,labels=true;
 const station=(txt,round)=>({w:txt.length*CW+18,u:13,d:13,
   draw(x,y){this.x=x;this.y=y;return `<g data-s="${x},${y}"><rect class="st" x="${x}" y="${y-12}" width="${this.w}" height="24" rx="${round?12:2}"/><text x="${x+this.w/2}" y="${y+5}">${esc(txt)}</text></g>`},
   go(tok){const h=this.w/2;return[{p:`M${this.x} ${this.y}h${h}`},{t:tok??txt,s:`${this.x},${this.y}`},{p:`M${this.x+h} ${this.y}h${h}`}]}});
-const tunnel=()=>{const s=station('Value');s.go=v=>{const a=`${s.x},${s.y}`,h=s.w/2;return[{p:`M${s.x} ${s.y}h${h}`},{hop:1,s:a},...root.go(v),{hop:-1,s:a},{p:`M${s.x+h} ${s.y}h${h}`}]};return s};
+const tunnel=()=>{const s=station('Value');s.go=v=>{const h=s.w/2,at=[s.x+h,s.y,s.w];return[{p:`M${s.x} ${s.y}h${h}`},{hop:1,at},...through(v),{hop:-1,at,s:`${s.x},${s.y}`},{p:`M${s.x+h} ${s.y}h${h}`}]};return s};
 const seq=(...k)=>({k,w:k.reduce((a,b)=>a+b.w,G*(k.length-1)),u:Math.max(...k.map(a=>a.u)),d:Math.max(...k.map(a=>a.d)),
   draw(x,y){let o='';k.forEach((a,i)=>{o+=a.draw(x,y);x+=a.w;if(i<k.length-1){o+=`<path class="rail" d="M${x} ${y}h${G}"/>`;a.gap=[x,y]}x+=G});return o},
   go(vs){return k.flatMap((a,i)=>[...a.go(vs[i]),...(i<k.length-1?[{p:`M${a.gap[0]} ${a.gap[1]}h${G}`}]:[])])}});
@@ -185,13 +185,18 @@ const choice=(...k)=>{const w=Math.max(...k.map(a=>a.w))+R*4;let at=0;const ys=k
     a.out=`M${l+a.w} ${yy}H${r}`+(i?`q${R} 0 ${R} ${-R}V${y+R}q0 ${-R} ${R} ${-R}`:`H${x+w}`);
     return `<path class="rail" d="${a.in}${a.out}"/>`+a.draw(l,yy)}).join('')},
   go([i,v]){return[{p:k[i].in},...k[i].go(v),{p:k[i].out}]}}};
-let root;
+let root,track,view,layer;
+// a copy of the diagram with its own markers; a nested value zooms from one copy to another
+const copy=()=>{const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.innerHTML=track;return g};
+const cars=()=>[...layer.querySelector('.train').children];
+// the way through the whole diagram, from beyond its left edge until the last marker has left on the right
+const through=v=>{const[w,,y]=view;return[{p:`M-9 ${y}H16`},...root.go(v),{p:`M${w-16} ${y}H${w+54}`}]};
 const lay=()=>{const W=$('yard').clientWidth;labels=W>430;G=W>430?14:5;const t=(s)=>station(s,1);
  root=choice(nest('Object',seq(t('{'),many(nest('Member',seq(station('String'),t(':'),tunnel())),t(',')),t('}'))),
   nest('Array',seq(t('['),many(tunnel(),t(',')),t(']'))),station('String'),station('Number'),nest('Bool',choice(t('true'),t('false'))),t('null'));
  const H=root.u+root.d+8,w=root.w+32,y=root.u+4;
  $('yard').setAttribute('viewBox',`0 0 ${w} ${H}`);$('yard').style.maxHeight='min(560px,66vh)';
- $('yard').innerHTML=root.draw(16,y)+`<path class="rail" d="M3 ${y-9}v18M3 ${y}H16M${w-16} ${y}h13v-9v18"/><g id="train">${'<g><rect class="car" x="-9" y="-7" width="18" height="14" rx="5"/></g>'.repeat(3)}</g>`};
+ view=[w,H,y];track=root.draw(16,y)+`<path class="rail" d="M3 ${y-9}v18M3 ${y}H16M${w-16} ${y}h13v-9v18"/><g class="train">${'<g opacity="0"><rect class="car" x="-9" y="-7" width="18" height="14" rx="5"/></g>'.repeat(3)}</g>`;layer=copy();$('yard').replaceChildren(layer)};
 
 // ---- a random document, as data the track understands
 const pick=a=>a[Math.random()*a.length|0],q=s=>`"${s}"`;
@@ -207,19 +212,31 @@ const tree=v=>{let n=0;const L=[];const walk=([i,x],d,pre)=>{const head=t=>L.pus
  else{head(i==4?`Bool::${x[0]?'False':'True'}`:i==5?'Null':`${NAMES[i]}(${x})`);n++}};walk(v,0,'');return L};
 
 const probe=document.createElementNS('http://www.w3.org/2000/svg','path');
-let steps,lines,toks,si,dist,len,trail,run,paused=false,wait,val;
-const light=s=>{const g=$('yard').querySelector(`[data-s="${s}"]`);if(!g)return;g.classList.add('on');setTimeout(()=>g.classList.remove('on'),still?1e9:450)};
+let steps,lines,toks,si,dist,len,trail,run,paused=false,wait,val,zoom;
+const light=s=>{const g=layer.querySelector(`[data-s="${s}"]`);if(!g)return;g.classList.add('on');setTimeout(()=>g.classList.remove('on'),still?1e9:450)};
 const show=()=>{$('src').innerHTML=toks.map((t,i)=>i==toks.length-1&&!still?`<mark>${esc(t)}</mark>`:esc(t)).join(' ');$('ast').textContent=lines.filter(l=>l[0]<toks.length).map(l=>l[1]).join('\n');if(!still)for(const i of['src','ast'])$(i).parentNode.scrollTop=1e4};
 const load=()=>{const s=steps[si];if(s?.p){probe.setAttribute('d',s.p);len=probe.getTotalLength()}};
-const begin=(v=doc(0))=>{val=v;lay();steps=root.go(v);lines=tree(v);toks=[];si=0;dist=0;run=0;trail=[];wait=0;show();load();
- if(still){steps.forEach(s=>s.t&&toks.push(s.t));show();const p=steps.find(s=>s.p);probe.setAttribute('d',p.p);const a=probe.getPointAtLength(9);[...$('train').children].forEach((c,i)=>i?c.remove():c.setAttribute('transform',`translate(${a.x} ${a.y})`))}};
-const advance=px=>{while(px>0&&si<steps.length){const s=steps[si];
+const begin=(v=doc(0))=>{val=v;lay();zoom=null;steps=through(v);lines=tree(v);toks=[];si=0;dist=0;run=0;trail=[];wait=0;show();load();
+ if(still){steps.forEach(s=>s.t&&toks.push(s.t));show();cars()[0].setAttribute('transform',`translate(25 ${view[2]})`);cars()[0].setAttribute('opacity',1)}};
+// Zooms by dt seconds between two copies. The inner copy fits in the Value box of the outer one, and both
+// move together, so the box grows until the inner copy is at full size. Leaving a value is the reverse.
+const enter=s=>{const next=copy();$('yard').insertBefore(next,s.hop>0?null:layer);zoom={s,t:0,old:layer,outer:s.hop>0?layer:next,inner:s.hop>0?next:layer};layer=next;slide(0)};
+const slide=dt=>{const{s,outer,inner}=zoom,[x,y,bw]=s.at,[w,h]=view,k=Math.min(bw/w,24/h);
+ zoom.t=Math.min(1,zoom.t+dt/(s.hop>0?.9:.7));const u=s.hop>0?zoom.t:1-zoom.t,e=u*u*(3-2*u),z=k**-e;
+ // the point that stays still while the box grows to fill the view
+ const fx=(w/2-x/k)/(1-1/k),fy=(h/2-y/k)/(1-1/k);
+ outer.setAttribute('transform',`translate(${fx*(1-z)} ${fy*(1-z)}) scale(${z})`);outer.setAttribute('opacity',1-e);
+ // the markers would cover the inner copy, so they go first
+ outer.querySelector('.train').setAttribute('opacity',Math.max(0,1-e*3));
+ inner.setAttribute('transform',`translate(${z*(x-k*w/2-fx)+fx} ${z*(y-k*h/2-fy)+fy}) scale(${z*k})`);inner.setAttribute('opacity',e);
+ if(zoom.t==1){zoom.old.remove();layer.removeAttribute('transform');layer.removeAttribute('opacity');if(s.s)light(s.s);zoom=null}};
+const advance=px=>{while(px>0&&si<steps.length&&!zoom){const s=steps[si];
   if(s.p){const m=Math.min(px,2,len-dist);dist+=m;px-=Math.max(m,.01);const a=probe.getPointAtLength(dist),b=trail[0];
     trail.unshift({x:a.x,y:a.y,run,r:b&&b.run==run&&Math.hypot(a.x-b.x,a.y-b.y)>.05?Math.atan2(a.y-b.y,a.x-b.x)*57.3:b?.run==run?b.r:0,at:(b?.at||0)+m});trail.length=Math.min(trail.length,90);
     if(dist>=len-.01){si++;dist=0;load()}}
-  else{light(s.s);if(s.t)toks.push(s.t),show();else run++;si++;dist=0;load()}}
+  else{if(s.t)light(s.s),toks.push(s.t),show();else run++,enter(s);si++;dist=0;load()}}
  if(si>=steps.length)wait=wait||performance.now()};
-const paint=()=>{const h=trail[0];if(!h)return;[...$('train').children].forEach((c,i)=>{const p=trail.find(t=>h.at-t.at>=i*21);const ok=p&&p.run==h.run;c.style.opacity=ok?1:0;if(ok)c.setAttribute('transform',`translate(${p.x} ${p.y}) rotate(${p.r})`)})};
+const paint=()=>{const h=trail[0];if(!h||zoom)return;cars().forEach((c,i)=>{const p=trail.find(t=>h.at-t.at>=i*21);const ok=p&&p.run==h.run;c.setAttribute('opacity',ok?Math.max(0,Math.min(1,(p.x+9)/12,(view[0]+9-p.x)/12)):0);if(ok)c.setAttribute('transform',`translate(${p.x} ${p.y}) rotate(${p.r})`)})};
 $('next').onclick=()=>{begin()};
 $('pause').onclick=()=>{paused=!paused;$('pause').setAttribute('aria-pressed',paused);$('pause').textContent=paused?'Play':'Pause'};
 if(still)$('pause').hidden=true;
@@ -241,7 +258,7 @@ yard2();
 
 const seen=new Set,io=new IntersectionObserver(es=>es.forEach(e=>seen[e.isIntersecting?'add':'delete'](e.target.id)));io.observe($('yard'));io.observe($('goods'));
 let last=0;const tick=t=>{const dt=Math.min(50,t-last)/1000;last=t;
- if(!paused){if(seen.has('yard')){if(wait){if(t-wait>3500)begin()}else advance(130*dt);paint()}if(seen.has('goods'))sid.forEach((o,i)=>roll(o,(22+i*7)*dt))}requestAnimationFrame(tick)};
+ if(!paused){if(seen.has('yard')){if(wait){if(t-wait>3500)begin()}else if(zoom)slide(dt);else advance(130*dt);paint()}if(seen.has('goods'))sid.forEach((o,i)=>roll(o,(22+i*7)*dt))}requestAnimationFrame(tick)};
 if(!still)requestAnimationFrame(tick);
 
 }</script></body></html>
