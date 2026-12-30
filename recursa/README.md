@@ -77,7 +77,7 @@ compile error.
 | `diagrams` | Railroad diagrams in `cargo doc` |
 | `explorer` | The local [Explorer](https://freshtonic.github.io/recursa/docs/reference/explorer.html) and [document framing](https://freshtonic.github.io/recursa/docs/reference/framing.html) |
 | `arbitrary` | `Arbitrary` implementations, for random trees |
-| `plausible` | The [`plausible`](https://docs.rs/plausible) crate, as `recursa::plausible` |
+| `plausible` | `Plausible` implementations, for random trees that make sense in a context, and the [`plausible`](https://docs.rs/plausible) crate as `recursa::plausible` |
 | `serde` | `Serialize` and `Deserialize` implementations |
 
 Visitors, pretty-printing, arena allocation and keyword classification need no

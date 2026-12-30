@@ -8,7 +8,7 @@ No feature is on by default.
 | `diagrams` | Yes | Yes | [Railroad diagrams](../how-to/diagrams.md) in `cargo doc` |
 | `explorer` | Yes | Yes | The [local Explorer](explorer.md) and [document framing](framing.md) |
 | `arbitrary` | Yes | | [`Arbitrary`](../how-to/random-input.md) in `derives(…)` |
-| `plausible` | Yes | | The [`plausible`](https://docs.rs/plausible) crate, as `recursa::plausible` |
+| `plausible` | Yes | | [`Plausible`](../how-to/random-input.md#samples-that-make-sense) in `derives(…)`, and the [`plausible`](https://docs.rs/plausible) crate as `recursa::plausible` |
 | `serde` | Yes | | `Serialize` and `Deserialize` in `derives(…)` |
 
 If a feature exists on both crates, turn it on for both.

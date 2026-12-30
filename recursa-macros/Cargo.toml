@@ -17,6 +17,7 @@ default = []
 arbitrary = []
 diagrams = ["dep:recursa-diagrams"]
 explorer = []
+plausible = []
 serde = []
 
 [lib]

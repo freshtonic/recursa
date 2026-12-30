@@ -835,14 +835,15 @@ impl ClassifyViaSyntax {
 }
 
 /// Reads the `#[omit(...)]` declarations of one enum variant, and reports whether they omit the
-/// variant from the configured `Arbitrary` implementation.
+/// variant from generated sampling.
 ///
 /// On a declaration, `#[omit(...)]` suppresses configured trait implementations. On a variant it
-/// names `Arbitrary` only: the generated sampler never chooses the variant, as it never chooses a
-/// refused variant, and the arena form's seed mirror receives the same choice
-/// (`docs/declared-rejections.md`, "Sampling"). Every other trait belongs to the whole type, so a
-/// variant that names one is an error, as is a second `#[omit(...)]` on one variant.
-pub(crate) fn variant_omits_arbitrary(metas: &[Meta]) -> Result<bool, ConfigurationError> {
+/// names `Arbitrary` or `Plausible` only: the generated sampler never chooses the variant, as it
+/// never chooses a refused variant (`docs/declared-rejections.md`, "Sampling"). A grammar derives
+/// at most one of the two, so either name omits the variant from the sampler that it has. Every
+/// other trait belongs to the whole type, so a variant that names one is an error, as is a second
+/// `#[omit(...)]` on one variant.
+pub(crate) fn variant_omits_sampling(metas: &[Meta]) -> Result<bool, ConfigurationError> {
     let mut omitted = false;
     let mut seen = false;
     for meta in metas.iter().filter(|meta| meta.path().is_ident("omit")) {
@@ -865,18 +866,58 @@ pub(crate) fn variant_omits_arbitrary(metas: &[Meta]) -> Result<bool, Configurat
             if path
                 .segments
                 .last()
-                .is_none_or(|segment| segment.ident != "Arbitrary")
+                .is_none_or(|segment| segment.ident != "Arbitrary" && segment.ident != "Plausible")
             {
                 return Err(configuration_error(
                     path.span(),
-                    "`#[omit(...)]` on a variant names `Arbitrary` only: the variant is never \
-                     sampled, and every other trait belongs to the whole type",
+                    "`#[omit(...)]` on a variant names `Arbitrary` or `Plausible` only: the variant \
+                     is never sampled, and every other trait belongs to the whole type",
                 ));
             }
             omitted = true;
         }
     }
     Ok(omitted)
+}
+
+/// Reads the condition of `#[plausible(when = condition)]` on one enum variant: generated
+/// `Plausible` sampling offers the variant only when the condition is true of the context.
+pub(crate) fn plausible_condition(metas: &[Meta]) -> Result<Option<Expr>, ConfigurationError> {
+    plausible_option(metas, "when", "a variant")
+}
+
+/// Reads the sampler of `#[plausible(with = function)]` on one field: generated `Plausible`
+/// sampling calls the function for the value of the field.
+pub(crate) fn plausible_sampler(metas: &[Meta]) -> Result<Option<Expr>, ConfigurationError> {
+    plausible_option(metas, "with", "a field")
+}
+
+/// Reads the one `#[plausible(NAME = expression)]` that a variant or a field accepts.
+fn plausible_option(
+    metas: &[Meta],
+    name: &str,
+    owner: &str,
+) -> Result<Option<Expr>, ConfigurationError> {
+    let mut option = None;
+    for meta in metas
+        .iter()
+        .filter(|meta| meta.path().is_ident("plausible"))
+    {
+        let expected = || {
+            configuration_error(
+                meta.span(),
+                format!("{owner} accepts one `#[plausible({name} = ...)]`"),
+            )
+        };
+        let Meta::List(list) = meta else {
+            return Err(expected());
+        };
+        let entry: syn::MetaNameValue = list.parse_args().map_err(|_| expected())?;
+        if !entry.path.is_ident(name) || option.replace(entry.value).is_some() {
+            return Err(expected());
+        }
+    }
+    Ok(option)
 }
 
 /// Reads whether a variant is marked `#[implausible]`: a form that parses, but that a later step
@@ -1120,6 +1161,8 @@ pub(crate) struct GrammarConfigSyntax {
     pub(crate) arena_ast: bool,
     /// Grammar-wide Pretty layout defaults.
     pub(crate) pretty: PrettyDefaults,
+    /// Context type of generated `Plausible` sampling.
+    pub(crate) plausible_context: Option<PlausibleContext>,
     /// Optional generated exact-source document framing declaration.
     pub(crate) framing: Option<FramingSyntax>,
     /// Node types that are parse entry points, when the author restricts them. `None` makes
@@ -1327,6 +1370,89 @@ impl Parse for PrettyDefaults {
     }
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+/// The setting `plausible(context = Type)`: the context of generated `Plausible` sampling.
+pub(crate) struct PlausibleContext {
+    /// The authored type, with a name for each lifetime that the author left out.
+    pub(crate) ty: syn::Type,
+    /// How many lifetimes got a name from [`plausible_context_lifetime`].
+    pub(crate) lifetimes: usize,
+}
+
+/// Names one lifetime that the author left out of the context type.
+pub(crate) fn plausible_context_lifetime(index: usize) -> syn::Lifetime {
+    syn::Lifetime::new(&format!("'__recursa_context_{index}"), Span::call_site())
+}
+
+impl Parse for PlausibleContext {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        let key: syn::Ident = input.parse()?;
+        if key != "context" {
+            return Err(syn::Error::new(
+                key.span(),
+                format!("unsupported plausible setting `{key}`"),
+            ));
+        }
+        input.parse::<Token![=]>()?;
+        let mut ty: syn::Type = input.parse()?;
+        input.parse::<Option<Token![,]>>()?;
+        if !input.is_empty() {
+            return Err(input.error("`plausible` accepts only `context = Type`"));
+        }
+
+        /// Names each lifetime that the type leaves out, and refuses each other one.
+        struct NameLifetimes {
+            /// How many lifetimes have a name so far.
+            named: usize,
+            /// The first lifetime that the setting cannot declare.
+            refused: Option<syn::Lifetime>,
+        }
+        impl NameLifetimes {
+            /// Returns the next name.
+            fn next(&mut self) -> syn::Lifetime {
+                self.named += 1;
+                plausible_context_lifetime(self.named - 1)
+            }
+        }
+        impl syn::visit_mut::VisitMut for NameLifetimes {
+            fn visit_type_reference_mut(&mut self, reference: &mut syn::TypeReference) {
+                if reference.lifetime.is_none() {
+                    reference.lifetime = Some(self.next());
+                    self.visit_type_mut(&mut reference.elem);
+                } else {
+                    syn::visit_mut::visit_type_reference_mut(self, reference);
+                }
+            }
+
+            fn visit_lifetime_mut(&mut self, lifetime: &mut syn::Lifetime) {
+                if lifetime.ident == "_" {
+                    *lifetime = self.next();
+                } else if lifetime.ident != "static" {
+                    self.refused.get_or_insert_with(|| lifetime.clone());
+                }
+            }
+
+            // The lifetimes of a function type belong to that type.
+            fn visit_type_bare_fn_mut(&mut self, _: &mut syn::TypeBareFn) {}
+        }
+        let mut names = NameLifetimes {
+            named: 0,
+            refused: None,
+        };
+        syn::visit_mut::VisitMut::visit_type_mut(&mut names, &mut ty);
+        if let Some(lifetime) = names.refused {
+            return Err(syn::Error::new(
+                lifetime.span(),
+                format!("write `'_` instead of `{lifetime}` in the plausible context"),
+            ));
+        }
+        Ok(Self {
+            ty,
+            lifetimes: names.named,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Classifies the capture mode syntax forms accepted before semantic resolution.
 pub(crate) enum CaptureMode {
@@ -1398,6 +1524,7 @@ impl Parse for GrammarConfigSyntax {
         let mut diagrams = false;
         let mut arena_ast = false;
         let mut pretty = None;
+        let mut plausible_context = None;
         let mut framing = None;
         let mut entry_points = None;
         while !input.is_empty() {
@@ -1436,6 +1563,11 @@ impl Parse for GrammarConfigSyntax {
                 let content;
                 syn::parenthesized!(content in input);
                 pretty = Some(content.parse()?);
+            } else if key == "plausible" {
+                reject_duplicate(&plausible_context, key.span(), "plausible")?;
+                let content;
+                syn::parenthesized!(content in input);
+                plausible_context = Some(content.parse()?);
             } else if key == "framing" {
                 reject_duplicate(&framing, key.span(), "framing")?;
                 let content;
@@ -1526,6 +1658,7 @@ impl Parse for GrammarConfigSyntax {
             diagrams,
             arena_ast,
             pretty: pretty.unwrap_or_default(),
+            plausible_context,
             framing,
             entry_points,
         })
@@ -2087,6 +2220,44 @@ mod capture_tests {
                     .to_string(),
                 message,
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod plausible_context_tests {
+    use quote::ToTokens as _;
+
+    use super::PlausibleContext;
+
+    #[test]
+    fn names_each_lifetime_that_the_context_leaves_out() {
+        for (source, ty, lifetimes) in [
+            ("context = Schema", "Schema", 0),
+            ("context = Schema<'static>,", "Schema < 'static >", 0),
+            (
+                "context = Scope<'_, &str>",
+                "Scope < '__recursa_context_0 , & '__recursa_context_1 str >",
+                2,
+            ),
+        ] {
+            let context = syn::parse_str::<PlausibleContext>(source).expect(source);
+            assert_eq!(context.ty.to_token_stream().to_string(), ty);
+            assert_eq!(context.lifetimes, lifetimes);
+        }
+    }
+
+    #[test]
+    fn refuses_a_context_that_the_setting_cannot_declare() {
+        for (source, message) in [
+            ("context = Schema<'a>", "write `'_` instead of `'a`"),
+            ("schema = Schema", "unsupported plausible setting `schema`"),
+            ("context = A, context = B", "accepts only `context = Type`"),
+        ] {
+            let Err(error) = syn::parse_str::<PlausibleContext>(source) else {
+                panic!("{source} is refused");
+            };
+            assert!(error.to_string().contains(message), "{error}");
         }
     }
 }

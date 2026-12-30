@@ -37,7 +37,7 @@
 //!
 //! - Railroad diagrams of the syntax, on the Rustdoc page of every node
 //! - A [`Visitor`] or [`VisitorMut`] that finds or changes every node of a type, at any depth
-//! - Random trees for fuzz tests and property tests, through `Arbitrary`
+//! - Random trees for fuzz tests and property tests, through `Arbitrary` or `Plausible`
 //! - Pretty-printing, for any tree or for existing source with its comments
 //! - Arena allocation of the lists and boxes in a tree, from one setting
 //! - Keyword classification, to choose which keywords can also be names in each part of the grammar
@@ -84,7 +84,7 @@
 //! | `arbitrary` | Generated `Arbitrary` implementations, for sample documents |
 //! | `diagrams` | Railroad diagrams, drawn only under `cargo doc` |
 //! | `explorer` | The contracts behind the local Explorer, and document framing |
-//! | `plausible` | The [`plausible`](https://docs.rs/plausible) crate, as `recursa::plausible` |
+//! | `plausible` | Generated `Plausible` implementations, for samples that make sense in a context |
 //! | `serde` | Generated Serde implementations |
 //! | `spans` | Source positions kept by ordinary parses |
 //!
@@ -106,7 +106,9 @@
 #[cfg(feature = "arbitrary")]
 pub use recursa_core::__private::arbitrary::Arbitrary;
 #[cfg(feature = "plausible")]
-pub use recursa_core::__private::plausible;
+pub use recursa_core::__private::plausible::{self, Plausible};
+#[cfg(feature = "plausible")]
+pub use recursa_core::InArena;
 #[cfg(feature = "arbitrary")]
 pub use recursa_core::SampleMode;
 #[cfg(feature = "explorer")]
@@ -147,7 +149,7 @@ mod compatibility_tests {
     fn facade_reexports_the_exact_release_and_private_protocol_capability() {
         let _: super::__private::FacadeCompatibility<
             { super::__private::release_stamp(env!("CARGO_PKG_VERSION")) },
-            44,
+            45,
         > = super::__private::FACADE_COMPATIBILITY;
     }
 }

@@ -891,6 +891,7 @@ fn split_generated_items(tokens: proc_macro2::TokenStream) -> Result<Vec<RawItem
                 let capability_gate = visibility_tokens == 0
                     && bang == keyword + 1
                     && (head == "__recursa_if_arbitrary"
+                        || head == "__recursa_if_plausible"
                         || head == "__recursa_if_serde"
                         || head == "__recursa_if_explorer");
                 let end = if is_group(&trees[group], Delimiter::Brace) {
@@ -1295,6 +1296,7 @@ pub(super) fn render_root(
     let content_token_pretty_helper = render_content_token_pretty_helper(plan);
     let content_token_optional_trait_helpers = render_content_token_optional_trait_helpers(plan);
     let arbitrary_seed_module = render_arbitrary_seed_module(plan);
+    let plausible_context = render_plausible_context(plan);
     let TriviaRootFragments {
         state_initial: trivia_state_initial,
         builder_append_method: builder_append_trivia,
@@ -1425,8 +1427,10 @@ pub(super) fn render_root(
         let diagrams = u8::from(capability.diagrams);
         let explorer = u8::from(capability.explorer);
         let arbitrary = u8::from(capability.arbitrary);
+        let plausible = u8::from(capability.plausible);
         let serde = u8::from(capability.serde);
-        let capability = format_ident!("cap_core_d{diagrams}_e{explorer}_a{arbitrary}_s{serde}");
+        let capability =
+            format_ident!("cap_core_d{diagrams}_e{explorer}_a{arbitrary}_p{plausible}_s{serde}");
         quote! {
             (#release, #protocol, #capability) => {
                 const _: #facade::__private::FacadeCompatibility<
@@ -2001,6 +2005,7 @@ pub(super) fn render_root(
         #content_token_pretty_helper
         #content_token_optional_trait_helpers
         #arbitrary_seed_module
+        #plausible_context
         #visit_events
         #configurations
         #(#element_metadata)*

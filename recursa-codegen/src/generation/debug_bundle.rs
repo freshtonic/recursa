@@ -302,8 +302,12 @@ pub(super) fn render_debug_capability_fragments(
     for capability in &plan.capabilities {
         fragments.push((
             format!(
-                "facade:core,diagrams={},explorer={},arbitrary={},serde={}",
-                capability.diagrams, capability.explorer, capability.arbitrary, capability.serde
+                "facade:core,diagrams={},explorer={},arbitrary={},plausible={},serde={}",
+                capability.diagrams,
+                capability.explorer,
+                capability.arbitrary,
+                capability.plausible,
+                capability.serde
             ),
             render_facade_capability_fragment(plan, *capability).to_string(),
         ));
@@ -336,6 +340,10 @@ pub(super) fn render_debug_capability_fragments(
                 ConfiguredTraitRecipe::Arbitrary => (
                     format!("configured:{}:Arbitrary", node.semantic_key),
                     render_node_arbitrary(plan, node),
+                ),
+                ConfiguredTraitRecipe::Plausible => (
+                    format!("configured:{}:Plausible", node.semantic_key),
+                    render_node_plausible(plan, node),
                 ),
                 ConfiguredTraitRecipe::Pretty => (
                     format!("configured:{}:Pretty", node.semantic_key),
@@ -460,8 +468,10 @@ pub(super) fn render_facade_capability_fragment(
     let diagrams = u8::from(capability.diagrams);
     let explorer = u8::from(capability.explorer);
     let arbitrary = u8::from(capability.arbitrary);
+    let plausible = u8::from(capability.plausible);
     let serde = u8::from(capability.serde);
-    let capability = format_ident!("cap_core_d{diagrams}_e{explorer}_a{arbitrary}_s{serde}");
+    let capability =
+        format_ident!("cap_core_d{diagrams}_e{explorer}_a{arbitrary}_p{plausible}_s{serde}");
     quote! {
         macro_rules! __recursa_debug_capability {
             (#release, #protocol, #capability) => {

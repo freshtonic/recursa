@@ -11,7 +11,7 @@ build time; these macros then load that exact generation and verify its release,
 protocol, capabilities, selected root, and Node declarations during Rust
 compilation. They are not an independent parser-generator frontend.
 
-The `arbitrary`, `diagrams`, `explorer`, and `serde` features mirror facade
+The `arbitrary`, `diagrams`, `explorer`, `plausible`, and `serde` features mirror facade
 capabilities for the generated-code compatibility check. `diagrams` also
 supplies the `cfg(doc)`-only attribute that renders published diagram plans
 while `cargo doc` runs. Select those features

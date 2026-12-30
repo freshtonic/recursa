@@ -240,7 +240,7 @@ pub(super) fn plan_unsampled_variants(resolved: &ResolvedSourceGrammar) -> Unsam
             continue;
         };
         for variant in declared {
-            if crate::source_syntax::variant_omits_arbitrary(&variant.metas).unwrap_or(false) {
+            if crate::source_syntax::variant_omits_sampling(&variant.metas).unwrap_or(false) {
                 variants.insert((node.id, variant.id));
             }
             if crate::source_syntax::variant_is_implausible(&variant.metas).unwrap_or(false) {

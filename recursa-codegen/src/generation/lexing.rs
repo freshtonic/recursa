@@ -495,6 +495,10 @@ fn render_token_impl(
             }
         }
     });
+    let plausible_impl = token
+        .configured_traits
+        .contains(&ConfiguredTraitRecipe::Plausible)
+        .then(|| render_token_plausible(plan, token));
     let serialize_impl = token
         .configured_traits
         .contains(&ConfiguredTraitRecipe::Serialize)
@@ -619,6 +623,7 @@ fn render_token_impl(
         #pretty_impl
         #arbitrary_impl
         #arbitrary_with_impl
+        #plausible_impl
         #serialize_impl
         #deserialize_impl
         #serialize_with_impl

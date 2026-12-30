@@ -51,8 +51,8 @@ class. New classifications receive a new code.
 No features are enabled by default.
 
 - `arbitrary` supports configured generated `Arbitrary` implementations.
-- `plausible` depends on the [`plausible`](https://docs.rs/plausible) crate. It and
-  `arbitrary` are mutually exclusive: turning on both is a compile error.
+- `plausible` supports configured generated `Plausible` implementations, from the
+  [`plausible`](https://docs.rs/plausible) crate. It and `arbitrary` are mutually exclusive: turning on both is a compile error.
 - `serde` supports configured serialization implementations for runtime-backed
   values.
 - `explorer` exposes grammar-erased schema, lexing, document, and occurrence

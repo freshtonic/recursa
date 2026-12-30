@@ -77,8 +77,11 @@ field that is always there, that is the only difference that `always(…)` makes
 | Attribute | Meaning |
 |---|---|
 | `#[omit(Trait)]` | Doesn't generate this trait for the type |
-| `#[omit(Arbitrary)]` on a variant | Never uses the variant in random samples |
+| `#[omit(Arbitrary)]` or `#[omit(Plausible)]` on a variant | Never uses the variant in random samples |
 | `#[implausible]` on a variant | Leaves the variant out of [realistic samples](../how-to/random-input.md#leave-out-some-variants) |
+| `#[plausible(when = condition)]` on a variant | Uses the variant in a sample only if the [context](../how-to/random-input.md#samples-that-make-sense) allows it |
+| `#[plausible(with = function)]` on a field | Creates the field of a sample with your own function |
+| `#[node(omit(Plausible))]` on a token field | Lets you write the `Plausible` implementation of the token |
 | `#[node(derive(Trait))]` | Also generates this trait for the type |
 | `#[pretty(…)]` | Adds a [layout hint](pretty-layout.md#hints) |
 

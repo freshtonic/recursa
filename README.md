@@ -47,7 +47,7 @@ a parser. The rest is optional:
 
 - Railroad diagrams of the syntax, on the Rustdoc page of every node
 - Visitors that find or change every node of a type, at any depth
-- Random trees for fuzz tests and property tests, through `Arbitrary`
+- Random trees for fuzz tests and property tests, through `Arbitrary` or `Plausible`
 - Pretty-printing, for any tree or for existing source with its comments
 - Arena allocation of the lists and boxes in a tree, from one setting
 - Keyword classification, to choose which keywords can also be names in each part

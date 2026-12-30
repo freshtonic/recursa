@@ -5,8 +5,8 @@ compile_error!(
     "the `arbitrary` and `plausible` features of Recursa are mutually exclusive: turn on only one"
 );
 
-#[cfg(feature = "arbitrary")]
-/// Recursion-depth guard bounding `Arbitrary`-generated Node construction.
+#[cfg(any(feature = "arbitrary", feature = "plausible"))]
+/// Recursion-depth guard bounding randomly generated Node construction.
 mod arbitrary_depth;
 #[cfg(feature = "explorer")]
 pub mod explorer;
@@ -28,6 +28,9 @@ mod output;
 mod parse;
 /// Parsed provenance, occurrence views, and generated parsing protocol.
 mod parsed;
+#[cfg(feature = "plausible")]
+/// Sampling with a context, into an arena or not.
+mod plausible_sampling;
 /// Structured Pretty rendering and source maps.
 mod pretty;
 /// Declared rejections: the items one repetition of an enum may not hold together.
@@ -53,6 +56,8 @@ pub use parsed::{
     ElementView, Elements, Node, NodeId, NodeView, Parse, Parsed, Repeated, RepeatedIter,
     TokenText,
 };
+#[cfg(feature = "plausible")]
+pub use plausible_sampling::InArena;
 pub use pretty::{
     CommentStyle, Pretty, PrettyConfig, PrettyConflict, PrettyConflictKind, PrettyContext,
     PrettySink, SourceMap, SourceMapEntry,
@@ -75,7 +80,7 @@ pub use visitor::{
 /// Recursa runtime.
 #[doc(hidden)]
 pub mod __private {
-    #[cfg(feature = "arbitrary")]
+    #[cfg(any(feature = "arbitrary", feature = "plausible"))]
     pub use crate::arbitrary_depth::{
         DepthGuard as ArbitraryDepthGuard, MAX_DEPTH as ARBITRARY_MAX_DEPTH,
         REJECTION_ATTEMPTS as ARBITRARY_REJECTION_ATTEMPTS,
@@ -135,6 +140,8 @@ pub mod __private {
         parse_arena_spanned, parse_arena_without_spans, parse_seal::Sealed as ParseSealed,
         parse_spanned, parse_without_spans, pretty_view,
     };
+    #[cfg(feature = "plausible")]
+    pub use crate::plausible_sampling::{plausible_when, plausible_with};
     pub use crate::pretty::stricter_bound as pretty_stricter_bound;
     pub use crate::rejection::{
         RejectionFilter, RejectionKey, RejectionNote, RejectionPair, RejectionRule,
@@ -209,7 +216,7 @@ pub mod __private {
     /// Compatibility capability supplied by this exact facade/runtime build.
     pub const FACADE_COMPATIBILITY: FacadeCompatibility<
         { release_stamp(env!("CARGO_PKG_VERSION")) },
-        44,
+        45,
     > = FacadeCompatibility { _private: () };
 
     /// Builds a borrowed set constant emitted by matching Recursa codegen.
@@ -302,7 +309,7 @@ mod compatibility_tests {
     fn core_exposes_the_exact_release_and_private_protocol_capability() {
         let _: super::__private::FacadeCompatibility<
             { super::__private::release_stamp(env!("CARGO_PKG_VERSION")) },
-            44,
+            45,
         > = super::__private::FACADE_COMPATIBILITY;
     }
 }

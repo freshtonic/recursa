@@ -185,9 +185,16 @@ function makes of their texts, for example one name from a quoted name and its e
 _Avoid_: Classification alias, text accessor
 
 **Omitted variant**:
-An enum variant that `#[omit(Arbitrary)]` keeps out of generated sampling. It parses as any
+An enum variant that `#[omit(Arbitrary)]` or `#[omit(Plausible)]` keeps out of generated sampling. It parses as any
 variant does; only the sampler never chooses it, in the value form and the arena seed mirror.
 _Avoid_: Skipped variant, hidden variant
+
+**Sampling context**:
+The consumer's value that generated `Plausible` samplers read and write, of the type that
+`plausible(context = ...)` names. It says what exists, such as the tables of one schema, so that a
+sampled tree makes sense and does not only parse. The arena form pairs it with the arena, in
+`InArena`.
+_Avoid_: Sampler state, environment
 
 **Declared rejection**:
 The parse failure a rejection rule produces, positioned at the first item that completes a forbidden pair in source order and carrying the rule's message data.
