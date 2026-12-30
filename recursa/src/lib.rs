@@ -75,14 +75,16 @@
 //!
 //! # Features
 //!
-//! No feature is on by default. Each one except `serde` and `arbitrary` also needs the feature of
-//! the same name on `recursa-codegen`.
+//! No feature is on by default. `spans`, `diagrams` and `explorer` also need the feature of the
+//! same name on `recursa-codegen`. `arbitrary` and `plausible` are mutually exclusive: turning on
+//! both is a compile error.
 //!
 //! | Feature | What it adds |
 //! |---|---|
 //! | `arbitrary` | Generated `Arbitrary` implementations, for sample documents |
 //! | `diagrams` | Railroad diagrams, drawn only under `cargo doc` |
 //! | `explorer` | The contracts behind the local Explorer, and document framing |
+//! | `plausible` | The [`plausible`](https://docs.rs/plausible) crate, as `recursa::plausible` |
 //! | `serde` | Generated Serde implementations |
 //! | `spans` | Source positions kept by ordinary parses |
 //!
@@ -103,6 +105,8 @@
 
 #[cfg(feature = "arbitrary")]
 pub use recursa_core::__private::arbitrary::Arbitrary;
+#[cfg(feature = "plausible")]
+pub use recursa_core::__private::plausible;
 #[cfg(feature = "arbitrary")]
 pub use recursa_core::SampleMode;
 #[cfg(feature = "explorer")]
@@ -145,5 +149,16 @@ mod compatibility_tests {
             { super::__private::release_stamp(env!("CARGO_PKG_VERSION")) },
             44,
         > = super::__private::FACADE_COMPATIBILITY;
+    }
+}
+
+#[cfg(all(test, feature = "plausible"))]
+mod plausible_tests {
+    use crate::plausible::{Unstructured, UnstructuredExt};
+
+    #[test]
+    fn the_plausible_crate_is_reexported() {
+        let value: Result<Vec<u8>, _> = Unstructured::new(&[1, 7]).arbitrary_in(&mut ());
+        assert!(value.is_ok());
     }
 }

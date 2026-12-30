@@ -1,5 +1,10 @@
 //! Grammar-erased runtime support for Recursa-generated parsers.
 
+#[cfg(all(feature = "arbitrary", feature = "plausible"))]
+compile_error!(
+    "the `arbitrary` and `plausible` features of Recursa are mutually exclusive: turn on only one"
+);
+
 #[cfg(feature = "arbitrary")]
 /// Recursion-depth guard bounding `Arbitrary`-generated Node construction.
 mod arbitrary_depth;
@@ -148,6 +153,8 @@ pub mod __private {
     /// Re-exported so generated code never depends on `phf` directly: it stays an
     /// internal implementation detail of the facade/runtime pair.
     pub use phf;
+    #[cfg(feature = "plausible")]
+    pub use plausible;
     #[cfg(feature = "serde")]
     pub use serde;
 

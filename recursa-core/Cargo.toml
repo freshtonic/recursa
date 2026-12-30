@@ -17,6 +17,7 @@ default = []
 arbitrary = ["dep:arbitrary"]
 diagrams = ["dep:recursa-diagrams"]
 explorer = ["statistics"]
+plausible = ["dep:plausible"]
 serde = ["dep:serde"]
 spans = []
 statistics = []
@@ -26,6 +27,7 @@ arbitrary = { version = "1", optional = true }
 bumpalo = { version = "3.20", features = ["boxed", "collections"] }
 logos = { version = "0.16", default-features = false, features = ["std", "export_derive"] }
 phf = "0.11.3"
+plausible = { version = "0.1", optional = true }
 recursa-diagrams = { version = "=0.3.0", path = "../recursa-diagrams", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 self_cell = "1.2"

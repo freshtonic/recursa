@@ -5,6 +5,8 @@ user-facing promise; private items explain ownership, invariants, and phase boun
 change the implementation safely. Documentation-hidden items are still a matching-version ABI for
 generated code and must be documented even though normal Rustdoc output omits them.
 
+In the commands on this page, `FEATURES` is the list at the top of `.github/workflows/ci.yml`.
+
 CI applies one stable, three-layer gate to the seven authored library packages. The example packages
 are consumers rather than library surfaces, so they remain outside this gate. Do not replace these
 commands with a workspace-wide invocation that accidentally includes examples.
@@ -23,7 +25,7 @@ cargo clippy \
   -p recursa-macros \
   -p recursa-test \
   -p recursa-explorer \
-  --lib --all-features --locked -- \
+  --lib --features "$FEATURES" --locked -- \
   -D warnings \
   -D missing-docs \
   -D clippy::missing-docs-in-private-items
@@ -67,7 +69,7 @@ RUSTDOCFLAGS="--document-private-items -D rustdoc::broken_intra_doc_links" \
   -p recursa-macros \
   -p recursa-test \
   -p recursa-explorer \
-  --all-features --no-deps --locked
+  --features "$FEATURES" --no-deps --locked
 ```
 
 All three layers run on stable Rust and must remain compatible with the workspace MSRV, Rust 1.88.

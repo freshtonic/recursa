@@ -68,7 +68,8 @@ top-level type of the JSON grammar, has this one:
 ## Features
 
 No feature is on by default. `spans`, `diagrams` and `explorer` must also be on for
-`recursa-codegen`.
+`recursa-codegen`. `arbitrary` and `plausible` are mutually exclusive: turning on both is a
+compile error.
 
 | Feature | What it adds |
 |---|---|
@@ -76,6 +77,7 @@ No feature is on by default. `spans`, `diagrams` and `explorer` must also be on 
 | `diagrams` | Railroad diagrams in `cargo doc` |
 | `explorer` | The local [Explorer](https://freshtonic.github.io/recursa/docs/reference/explorer.html) and [document framing](https://freshtonic.github.io/recursa/docs/reference/framing.html) |
 | `arbitrary` | `Arbitrary` implementations, for random trees |
+| `plausible` | The [`plausible`](https://docs.rs/plausible) crate, as `recursa::plausible` |
 | `serde` | `Serialize` and `Deserialize` implementations |
 
 Visitors, pretty-printing, arena allocation and keyword classification need no
