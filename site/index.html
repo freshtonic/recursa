@@ -133,7 +133,7 @@ cargo add --build recursa-codegen</code></pre>
 <li>Use enums for the parts of your AST that are mutually exclusive, and structs for the parts that can vary independently.</li>
 <li>Use <code>zero_or_many!</code>, which is backed by a <code>Vec</code>, for a sequence of repeated syntax items that can be empty.</li>
 <li>Use <code>one_or_many!</code>, which is backed by a <code>Vec1</code>, for a sequence of repeated syntax items that can't be empty.</li>
-<li>Derive <code>Arbitrary</code> for your AST nodes, so that you can <a href="docs/how-to/random-input.html">fuzz test</a> an <code>ast</code> → <code>format</code> → <code>parse</code> round trip and assert that the resulting AST is equal to the initial one. If your grammar has operators, declare its parentheses with <a href="docs/reference/precedence.html#parentheses"><code>#[group(…)]</code></a>, so that they aren't part of the tree.</li>
+<li>Derive <code>Arbitrary</code> for your AST nodes, so that you can <a href="docs/how-to/random-input.html">fuzz test</a> an <code>ast</code> → <code>format</code> → <code>parse</code> round trip and assert that the resulting AST is equal to the initial one. If your grammar has operators, declare its parentheses with <a href="docs/reference/precedence.html#parentheses"><code>#[group(…)]</code></a>, so that they aren't part of the tree. Derive <code>Plausible</code> instead for <a href="docs/how-to/random-input.html#samples-that-make-sense">trees that make sense in a context</a>, such as SQL that names only the tables of one schema.</li>
 </ul></div></section>
 
 <section class="band lime" id="docs"><div class="in">

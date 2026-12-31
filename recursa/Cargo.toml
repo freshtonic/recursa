@@ -17,6 +17,7 @@ default = []
 arbitrary = ["recursa-core/arbitrary", "recursa-macros/arbitrary"]
 diagrams = ["recursa-core/diagrams", "recursa-macros/diagrams"]
 explorer = ["recursa-core/explorer", "recursa-macros/explorer"]
+plausible = ["recursa-core/plausible", "recursa-macros/plausible"]
 serde = ["recursa-core/serde", "recursa-macros/serde"]
 spans = ["recursa-core/spans"]
 

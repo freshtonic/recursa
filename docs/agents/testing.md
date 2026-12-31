@@ -9,14 +9,22 @@ Stable Rust owns exhaustive test execution. The default exhaustive commands are:
 
 ```sh
 cargo test --workspace --all-targets
-cargo test --workspace --all-targets --all-features
+cargo test --workspace --all-targets --features "$FEATURES"
+```
+
+`FEATURES` is the list at the top of `.github/workflows/ci.yml`: every feature except `plausible`.
+Don't use `--all-features`, because `arbitrary` and `plausible` are mutually exclusive. Test
+`plausible` on its own:
+
+```sh
+cargo test -p recursa -p recursa-core --all-targets --features plausible
 ```
 
 The Rust 1.88 lane proves MSRV compatibility without executing that suite a second time. It checks
 every workspace target and feature, then executes one representative generated downstream crate:
 
 ```sh
-cargo +1.88.0 check --workspace --all-targets --all-features --locked
+cargo +1.88.0 check --workspace --all-targets --features "$FEATURES" --locked
 RUSTUP_TOOLCHAIN=1.88.0 cargo +1.88.0 test -p recursa-codegen \
   --test generated_lexing --locked \
   a_downstream_crate_observes_typed_lexing_values_and_exact_matched_text -- --exact

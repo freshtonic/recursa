@@ -12,7 +12,7 @@ use syn::visit_mut::VisitMut as _;
 use syn::{DeriveInput, Item, Type, parse_macro_input};
 
 /// Matching-version protocol expected by generated root and Node loaders.
-const PRIVATE_PROTOCOL: u32 = 44;
+const PRIVATE_PROTOCOL: u32 = 45;
 
 /// Reports the retired concrete-Node authoring surface.
 ///
@@ -199,10 +199,11 @@ pub fn grammar(_input: TokenStream) -> TokenStream {
     );
     let capabilities = syn::Ident::new(
         &format!(
-            "cap_core_d{}_e{}_a{}_s{}",
+            "cap_core_d{}_e{}_a{}_p{}_s{}",
             u8::from(cfg!(feature = "diagrams")),
             u8::from(cfg!(feature = "explorer")),
             u8::from(cfg!(feature = "arbitrary")),
+            u8::from(cfg!(feature = "plausible")),
             u8::from(cfg!(feature = "serde")),
         ),
         proc_macro2::Span::call_site(),
@@ -216,6 +217,19 @@ pub fn grammar(_input: TokenStream) -> TokenStream {
     } else {
         quote! {
             macro_rules! __recursa_if_arbitrary {
+                ($($tokens:tt)*) => {};
+            }
+        }
+    };
+    let plausible_gate = if cfg!(feature = "plausible") {
+        quote! {
+            macro_rules! __recursa_if_plausible {
+                ($($tokens:tt)*) => { $($tokens)* };
+            }
+        }
+    } else {
+        quote! {
+            macro_rules! __recursa_if_plausible {
                 ($($tokens:tt)*) => {};
             }
         }
@@ -261,6 +275,7 @@ pub fn grammar(_input: TokenStream) -> TokenStream {
     };
     quote! {
         #arbitrary_gate
+        #plausible_gate
         #serde_gate
         #explorer_gate
         #explorer_sample

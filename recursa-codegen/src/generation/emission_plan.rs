@@ -93,6 +93,8 @@ pub(super) struct EmissionPlan {
     pub(super) validations: ValidationPlan,
     /// Variants that `#[omit(Arbitrary)]` keeps out of generated sampling.
     pub(super) unsampled: UnsampledVariants,
+    /// The context, conditions and samplers of generated `Plausible` sampling.
+    pub(super) plausible: PlausiblePlan,
     /// Declared build-configuration requirements and their per-Node ceilings.
     pub(super) requirements: RequirementPlan,
     #[cfg(feature = "diagrams")]
@@ -1011,6 +1013,27 @@ impl EmissionPlan {
         if !unsampled.is_empty() {
             canonical.push_str(&format!(";unsampled={unsampled:?}"));
         }
+        let omitted_tokens =
+            lowered
+                .source_modeled
+                .source_model()
+                .token_definitions
+                .iter()
+                .filter_map(|definition| match &definition.kind {
+                    TokenDefinitionKind::Content(token)
+                        if token.configured_traits.omissions.iter().any(|omission| {
+                            omission.recipe == ConfiguredTraitRecipe::Plausible
+                        }) =>
+                    {
+                        Some(token.semantic)
+                    }
+                    _ => None,
+                })
+                .collect();
+        let plausible = plan_plausible(resolved, omitted_tokens);
+        if let Some(inputs) = plausible.canonical() {
+            canonical.push_str(&format!(";plausible={inputs}"));
+        }
         let identity = format!("g_{:016x}", stable_hash(canonical.as_bytes()));
         let plan = Self {
             arena_ast: resolved.build_inputs.arena_ast,
@@ -1043,6 +1066,7 @@ impl EmissionPlan {
             restrictions,
             validations,
             unsampled,
+            plausible,
             requirements,
             #[cfg(feature = "diagrams")]
             diagrams,

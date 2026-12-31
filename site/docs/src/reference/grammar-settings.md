@@ -7,6 +7,7 @@ These go in the `grammar!` macro, separated by commas. Only `module` is required
 | `module = crate::grammar` | The path of the module that contains the grammar |
 | `keyword_matching = sensitive` | Whether keywords match in one case only (`sensitive`) or in any case (`ascii_insensitive`). The default is `sensitive` |
 | `derives(…)` | [Traits](../guide/traits.md) to generate for every node |
+| `plausible(context = …)` | The [context type](../how-to/random-input.md#samples-that-make-sense) of the generated `Plausible` implementations |
 | `pretty(…)` | [Defaults](pretty-layout.md) for the pretty-printer |
 | `diagrams` | Draws a [railroad diagram](../how-to/diagrams.md) of each node in `cargo doc` |
 | `spans = …` | Whether a parse records source positions: `off`, `optional` or `mandatory`. The default is [`optional`](#spans) |

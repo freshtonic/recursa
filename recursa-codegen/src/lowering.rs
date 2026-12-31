@@ -136,6 +136,8 @@ pub(crate) struct BuildInputs {
     pub(crate) arena_ast: bool,
     /// Grammar-wide Pretty defaults.
     pub(crate) pretty: PrettyDefaults,
+    /// Context type of generated `Plausible` sampling.
+    pub(crate) plausible_context: Option<crate::source_syntax::PlausibleContext>,
     /// Ordered named configurations that a `config` gate refers to.
     pub(crate) configurations: Vec<crate::source_syntax::ConfigurationSyntax>,
     /// Index of the configuration that this build states.

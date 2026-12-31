@@ -12,6 +12,7 @@ The parser is always generated. List the traits that you also want in `derives(â
 | `Pretty` | Prints a tree as source text | |
 | `Visit`, `VisitMut` | Walks a tree | |
 | `Arbitrary` | Creates random trees for tests | `arbitrary` |
+| `Plausible` | Creates random trees that [make sense in a context](../how-to/random-input.md#samples-that-make-sense) | `plausible` |
 | `Serialize`, `Deserialize` | Serde support | `serde` |
 | `Requires` | Reports which language version a value needs | |
 

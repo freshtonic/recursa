@@ -37,7 +37,8 @@ use crate::resolution::{
 use crate::source_syntax::{
     CargoCfgSnapshot, ClassifySyntax, ClassifyViaSyntax, RejectCheckSyntax, RejectRuleSyntax,
     configured_attribute_metas as configured_metas, item_attributes as item_attrs, path_text,
-    span_range, variant_is_implausible, variant_omits_arbitrary,
+    plausible_condition, plausible_sampler, span_range, variant_is_implausible,
+    variant_omits_sampling,
 };
 
 #[derive(Clone, Debug)]
@@ -637,6 +638,8 @@ pub(crate) enum ConfiguredTraitRecipe {
     Requires,
     /// Identifies the arbitrary authored-source form.
     Arbitrary,
+    /// Identifies the plausible authored-source form.
+    Plausible,
     /// Identifies the serialize authored-source form.
     Serialize,
     /// Identifies the deserialize authored-source form.
@@ -5229,7 +5232,7 @@ impl SourceModelBuilder<'_> {
                                     &mut self.diagnostics,
                                 );
                                 self.lower_greedy(origin, &variant.metas);
-                                if let Err(error) = variant_omits_arbitrary(&variant.metas) {
+                                if let Err(error) = variant_omits_sampling(&variant.metas) {
                                     self.diagnostics.push(SourceModelDiagnostic {
                                         kind: SourceModelDiagnosticKind::InvalidTraitDelta,
                                         sites: vec![self.site(origin, error.range.clone())],
@@ -5237,6 +5240,13 @@ impl SourceModelBuilder<'_> {
                                     });
                                 }
                                 if let Err(error) = variant_is_implausible(&variant.metas) {
+                                    self.diagnostics.push(SourceModelDiagnostic {
+                                        kind: SourceModelDiagnosticKind::InvalidTraitDelta,
+                                        sites: vec![self.site(origin, error.range.clone())],
+                                        message: error.message,
+                                    });
+                                }
+                                if let Err(error) = plausible_condition(&variant.metas) {
                                     self.diagnostics.push(SourceModelDiagnostic {
                                         kind: SourceModelDiagnosticKind::InvalidTraitDelta,
                                         sites: vec![self.site(origin, error.range.clone())],
@@ -5283,6 +5293,18 @@ impl SourceModelBuilder<'_> {
                 &configured_traits,
                 &mut self.diagnostics,
             );
+            if let Some(meta) = configured
+                .iter()
+                .find(|meta| meta.path().is_ident("plausible"))
+            {
+                self.diagnostics.push(SourceModelDiagnostic {
+                    kind: SourceModelDiagnosticKind::InvalidTraitDelta,
+                    sites: vec![self.site(origin, span_range(meta.span()))],
+                    message: "`#[plausible(...)]` belongs on a variant or a field; name the \
+                              context in `grammar!`, as `plausible(context = MyContext)`"
+                        .to_owned(),
+                });
+            }
             let pretty = self.lower_pretty_hints(origin, configured, node.range.clone());
             reject_removed_flat_attribute(
                 &self.resolved,
@@ -5302,6 +5324,39 @@ impl SourceModelBuilder<'_> {
                 pretty,
             });
         }
+        self.reject_two_samplers();
+    }
+
+    /// Reports a grammar that derives both `Arbitrary` and `Plausible`.
+    ///
+    /// They need Cargo features of the facade that are mutually exclusive, so no build could
+    /// compile such a grammar, whichever Nodes the two traits are on.
+    fn reject_two_samplers(&mut self) {
+        let derives = |recipe| {
+            self.nodes.iter().any(|node| {
+                node.configured_traits
+                    .effective
+                    .iter()
+                    .any(|selection| selection.recipe == recipe)
+            })
+        };
+        if !derives(ConfiguredTraitRecipe::Arbitrary) || !derives(ConfiguredTraitRecipe::Plausible)
+        {
+            return;
+        }
+        let configuration = &self.resolved.configuration;
+        let origin = SourceOrigin {
+            module: self.resolved.tree.inclusions[0].id,
+            source: configuration.source,
+        };
+        let range = configuration.syntax.module.span();
+        self.diagnostics.push(SourceModelDiagnostic {
+            kind: SourceModelDiagnosticKind::UnsupportedConfiguredTrait,
+            sites: vec![self.site(origin, span_range(range))],
+            message: "a grammar derives `Arbitrary` or `Plausible`, not both: the Cargo features \
+                      that they need are mutually exclusive"
+                .to_owned(),
+        });
     }
 
     /// Validates every `#[reject(...)]` declaration of one Node against its resolved variants.
@@ -6199,6 +6254,13 @@ impl SourceModelBuilder<'_> {
             let field_configured = &resolved_field.metas;
             let site = self.site(origin, span_range(field.span()));
             self.lower_greedy(origin, field_configured);
+            if let Err(error) = plausible_sampler(field_configured) {
+                self.diagnostics.push(SourceModelDiagnostic {
+                    kind: SourceModelDiagnosticKind::InvalidTraitDelta,
+                    sites: vec![self.site(origin, error.range.clone())],
+                    message: error.message,
+                });
+            }
             reject_obsolete_parser_postconditions(
                 &self.resolved,
                 origin,
@@ -10785,6 +10847,7 @@ pub(crate) fn configured_trait_recipe(
         "VisitMut" if bare => Some(ConfiguredTraitRecipe::VisitMut),
         "Requires" if bare => Some(ConfiguredTraitRecipe::Requires),
         "Arbitrary" if bare => Some(ConfiguredTraitRecipe::Arbitrary),
+        "Plausible" if bare => Some(ConfiguredTraitRecipe::Plausible),
         "Serialize" | "serde::Serialize" => Some(ConfiguredTraitRecipe::Serialize),
         "Deserialize" | "serde::Deserialize" => Some(ConfiguredTraitRecipe::Deserialize),
         _ if text == format!("{facade}::Pretty") => Some(ConfiguredTraitRecipe::Pretty),
@@ -10792,6 +10855,7 @@ pub(crate) fn configured_trait_recipe(
         _ if text == format!("{facade}::VisitMut") => Some(ConfiguredTraitRecipe::VisitMut),
         _ if text == format!("{facade}::Requires") => Some(ConfiguredTraitRecipe::Requires),
         _ if text == format!("{facade}::Arbitrary") => Some(ConfiguredTraitRecipe::Arbitrary),
+        _ if text == format!("{facade}::Plausible") => Some(ConfiguredTraitRecipe::Plausible),
         _ => None,
     }
 }
@@ -11893,6 +11957,41 @@ recursa::ast_node! {
             SourceModelDiagnosticKind::ConfiguredOrdinaryDeriveConflict,
             "RCA3116",
         );
+    }
+
+    #[test]
+    fn rejects_a_grammar_that_derives_both_samplers() {
+        let sampled = |derives: &str, root: &str| {
+            model(&format!(
+                r#"recursa::grammar! {{ module = crate, {derives} }}
+
+recursa::tokens! {{ keywords {{ GO => "go" }} }}
+
+recursa::ast_node! {{
+    {root}
+    #[token(GO)]
+    struct Root;
+}}
+"#,
+            ))
+        };
+
+        for (derives, root) in [
+            ("derives(Arbitrary, Plausible)", ""),
+            ("derives(Plausible)", "#[node(derive(Arbitrary))]"),
+        ] {
+            let report = sampled(derives, root);
+            assert!(report.source_modeled.is_none(), "{derives} {root}");
+            assert_code(
+                &report,
+                SourceModelDiagnosticKind::UnsupportedConfiguredTrait,
+                "RCA3107",
+            );
+        }
+        for derives in ["derives(Arbitrary)", "derives(Plausible)"] {
+            let report = sampled(derives, "");
+            assert!(report.source_modeled.is_some(), "{:?}", report.diagnostics);
+        }
     }
 
     #[test]
@@ -14382,7 +14481,7 @@ recursa::ast_node! {
             "RCA3145",
         );
 
-        // A variant omits only `Arbitrary`, once.
+        // A variant omits only sampling, once.
         let omitted = variants("#[omit(Arbitrary)]");
         assert!(
             omitted.source_modeled.is_some(),
@@ -14397,6 +14496,10 @@ recursa::ast_node! {
             "#[implausible] #[implausible]",
             "#[implausible(Arbitrary)]",
             "#[implausible = true]",
+            "#[plausible]",
+            "#[plausible(with = sample)]",
+            "#[plausible(when = a, when = b)]",
+            "#[plausible(when = a)] #[plausible(when = b)]",
         ] {
             assert_code(
                 &variants(invalid),

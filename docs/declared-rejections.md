@@ -338,6 +338,22 @@ The mode is a thread-local setting that `scope` restores on return and on a pani
 bare path, once on a variant (`RCA3108` otherwise). The arena form's seed mirror reads the same
 marker. A grammar that marks no variant generates the code it generated before the marker existed.
 
+### Sampling in a context
+
+`derives(Plausible)` generates implementations of `plausible::Plausible<'a, C>`, whose sampler also
+takes `&mut C`. `plausible(context = ...)` in `grammar!` names `C`; without it the implementations
+are generic over `C`. The sampler makes the promises of `Arbitrary` about refused variants, text
+rules, lists and restricted expressions, and it always avoids an `#[implausible]` variant, whatever
+the `SampleMode`. `#[omit(Plausible)]` on a variant means what `#[omit(Arbitrary)]` does.
+`#[plausible(when = ...)]` on a variant and `#[plausible(with = ...)]` on a field read the context.
+
+The arena form has no seed mirror. Its context is `InArena<'arena, C>`, so the sampler allocates in
+the arena and authored functions see the real Node types. A value that a text rule refuses is
+sampled again, and what it wrote to the context is not undone: a context need not be `Clone`.
+
+The cargo features `arbitrary` and `plausible` are mutually exclusive, so a grammar that derives
+both traits is an error at build time (`RCA3107`).
+
 ## Version gating
 
 A rule is gated only through the composition that already exists:

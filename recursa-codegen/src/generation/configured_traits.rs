@@ -497,6 +497,13 @@ pub(super) fn render_node_configured_traits(
             .unwrap_or_else(|error| quote!(::core::compile_error!(#error);)),
         );
     }
+    if node
+        .configured_traits
+        .contains(&ConfiguredTraitRecipe::Plausible)
+    {
+        implementations.push(render_node_plausible(plan, node));
+    }
+    implementations.push(render_plausible_rejections(plan, node));
     if plan.pretty.nodes[node_index].is_some() {
         implementations.push(render_node_pretty(plan, node, node_index));
     }
@@ -1143,7 +1150,7 @@ pub(super) fn render_hash_body(node: &NodeParsePlan) -> proc_macro2::TokenStream
 /// Reports whether a variant has any Node-typed element — a variant with none of these can
 /// always be constructed without recursing into another generated `arbitrary()` call, so it is
 /// safe to prefer once sampling depth is bounded (see `render_node_arbitrary`'s enum case).
-fn variant_has_node_element(variant: &VariantParsePlan) -> bool {
+pub(super) fn variant_has_node_element(variant: &VariantParsePlan) -> bool {
     variant.elements.iter().any(|element| {
         let ElementParseKind::Semantic { projection, .. } = &element.kind else {
             return false;
@@ -1606,7 +1613,7 @@ pub(super) fn render_node_arbitrary(
 
 /// Reports whether a field that names restriction `restriction` of `base` samples through the
 /// base's restricted sampler: the restriction is planned and admits a variant.
-fn restriction_samples(plan: &EmissionPlan, base: NodeId, restriction: u16) -> bool {
+pub(super) fn restriction_samples(plan: &EmissionPlan, base: NodeId, restriction: u16) -> bool {
     plan.restrictions
         .of(base)
         .get(usize::from(restriction))
@@ -1619,7 +1626,10 @@ fn restriction_samples(plan: &EmissionPlan, base: NodeId, restriction: u16) -> b
 /// Pretty parenthesizes an operand by declared precedence wherever it renders it. A leading
 /// operand in parentheses starts the rendering with the atom, which such a restriction refuses,
 /// so the sampler never picks a variant that Pretty would parenthesize there.
-fn leading_bounded_restrictions(plan: &EmissionPlan, node: &NodeParsePlan) -> BTreeSet<usize> {
+pub(super) fn leading_bounded_restrictions(
+    plan: &EmissionPlan,
+    node: &NodeParsePlan,
+) -> BTreeSet<usize> {
     let restrictions = plan.restrictions.of(node.node);
     let Some(node_index) = plan
         .nodes
@@ -1642,7 +1652,7 @@ fn leading_bounded_restrictions(plan: &EmissionPlan, node: &NodeParsePlan) -> BT
 
 /// Renders the bound one leading operand is sampled under, from the right-edge bound Pretty
 /// passes it: the parent's own level, or the parent's received bound for a level-less parent.
-fn render_sampled_leading_bound(next: PrettyDeclaredNext) -> proc_macro2::TokenStream {
+pub(super) fn render_sampled_leading_bound(next: PrettyDeclaredNext) -> proc_macro2::TokenStream {
     match next {
         PrettyDeclaredNext::None => quote!(::core::option::Option::None),
         PrettyDeclaredNext::Inner => quote!(__recursa_bound),

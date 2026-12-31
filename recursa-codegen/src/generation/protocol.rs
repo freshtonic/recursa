@@ -6,9 +6,9 @@
 use super::*;
 
 /// Private loader protocol understood by generated roots and the facade.
-pub(super) const PRIVATE_PROTOCOL: u32 = 44;
+pub(super) const PRIVATE_PROTOCOL: u32 = 45;
 /// Stable emitter-format identity hashed into every generated family identity.
-pub(super) const EMITTER_IDENTITY: &str = "recursa-generation-lr-v44";
+pub(super) const EMITTER_IDENTITY: &str = "recursa-generation-lr-v45";
 /// Fingerprint of the production generator sources compiled into this codegen build.
 const GENERATOR_SOURCE_FINGERPRINT: &str = env!("RECURSA_CODEGEN_SOURCE_FINGERPRINT");
 
@@ -43,6 +43,8 @@ pub(super) struct FacadeCapability {
     pub(super) explorer: bool,
     /// Whether the facade provides generated `Arbitrary` support.
     pub(super) arbitrary: bool,
+    /// Whether the facade provides generated `Plausible` support. It excludes `arbitrary`.
+    pub(super) plausible: bool,
     /// Whether the facade provides generated Serde support.
     pub(super) serde: bool,
 }
@@ -459,24 +461,30 @@ fn closed_content_token_terminal(ty: &ClosedType) -> Option<ContentTokenId> {
 }
 
 /// Enumerates facade capability combinations that satisfy requested generated behavior.
+///
+/// `arbitrary` and `plausible` are mutually exclusive features of the facade, so no accepted
+/// combination has both.
 pub(super) fn accepted_capabilities(
     requested_arbitrary: bool,
+    requested_plausible: bool,
     requested_serde: bool,
     diagrams: bool,
     explorer: bool,
 ) -> Vec<FacadeCapability> {
     let mut accepted = Vec::new();
     for explorer_enabled in [false, true] {
-        for arbitrary in [false, true] {
+        for (arbitrary, plausible) in [(false, false), (true, false), (false, true)] {
             for serde in [false, true] {
                 if (!explorer_enabled || explorer)
                     && (!requested_arbitrary || arbitrary)
+                    && (!requested_plausible || plausible)
                     && (!requested_serde || serde)
                 {
                     accepted.push(FacadeCapability {
                         diagrams,
                         explorer: explorer_enabled,
                         arbitrary,
+                        plausible,
                         serde,
                     });
                 }
@@ -533,15 +541,23 @@ pub(super) fn capability_plan_from_recipes(
     explorer: bool,
 ) -> Vec<FacadeCapability> {
     let mut requested_arbitrary = false;
+    let mut requested_plausible = false;
     let mut requested_serde = false;
     for recipe in recipes {
         requested_arbitrary |= recipe == ConfiguredTraitRecipe::Arbitrary;
+        requested_plausible |= recipe == ConfiguredTraitRecipe::Plausible;
         requested_serde |= matches!(
             recipe,
             ConfiguredTraitRecipe::Serialize | ConfiguredTraitRecipe::Deserialize
         );
     }
-    accepted_capabilities(requested_arbitrary, requested_serde, diagrams, explorer)
+    accepted_capabilities(
+        requested_arbitrary,
+        requested_plausible,
+        requested_serde,
+        diagrams,
+        explorer,
+    )
 }
 
 #[cfg(test)]
@@ -586,11 +602,11 @@ mod tests {
 
     #[test]
     fn generated_public_shape_revision_changes_the_generation_cache_identity() {
-        assert_eq!(PRIVATE_PROTOCOL, 44);
-        assert_eq!(EMITTER_IDENTITY, "recursa-generation-lr-v44");
+        assert_eq!(PRIVATE_PROTOCOL, 45);
+        assert_eq!(EMITTER_IDENTITY, "recursa-generation-lr-v45");
         assert_eq!(
             generation_protocol_identity(),
-            generation_protocol_identity_for(44, GENERATOR_SOURCE_FINGERPRINT)
+            generation_protocol_identity_for(45, GENERATOR_SOURCE_FINGERPRINT)
         );
         assert_ne!(
             generation_protocol_identity(),

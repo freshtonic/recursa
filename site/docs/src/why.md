@@ -40,7 +40,7 @@ depth. You don't write the code that walks the tree.
 
 ## Random trees
 
-Recursa can implement `Arbitrary` for your nodes, so that you can
+Recursa can implement `Arbitrary` or `Plausible` for your nodes, so that you can
 [test with random trees](how-to/random-input.md).
 
 ## Pretty-printing

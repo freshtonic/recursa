@@ -13,9 +13,9 @@ dependencies = [
 
 [[package]]
 name = "arbitrary"
-version = "1.4.2"
+version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3d036a3c4ab069c7b410a2ce876bd74808d2d0888a82667669f8e783a898bf1"
+checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
 name = "ascii"
@@ -215,6 +215,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "plausible"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63ef46021914900ec6d33506c7dce71dfb53fe18624b435b07536ba7cd56583a"
+dependencies = [
+ "arbitrary",
+ "plausible-derive",
+]
+
+[[package]]
+name = "plausible-derive"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "712988b2f4d9913ff70cebc473c472300d981de4240783b5cbb6355038e9f3c4"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "prettyplease"
 version = "0.2.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -314,6 +335,7 @@ dependencies = [
  "bumpalo",
  "logos",
  "phf",
+ "plausible",
  "recursa-diagrams",
  "self_cell",
  "serde",

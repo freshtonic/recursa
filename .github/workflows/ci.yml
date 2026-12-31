@@ -15,6 +15,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
+env:
+  # Every feature except `plausible`, which can't be on together with `arbitrary`. So no job can use
+  # Cargo's all-features flag. The `ci_policy` test checks that this list is complete.
+  FEATURES: arbitrary,diagrams,explorer,serde,spans,statistics
+
 jobs:
   # Decides which of the other jobs and steps the change needs. See scripts/ci-scope.sh.
   scope:
@@ -86,7 +91,9 @@ jobs:
       - name: Cache Rust builds
         uses: Swatinem/rust-cache@v2
       - name: Check workspace
-        run: cargo +1.88.0 check --workspace --all-targets --all-features --locked
+        run: cargo +1.88.0 check --workspace --all-targets --features "$FEATURES" --locked
+      - name: Check the plausible feature
+        run: cargo +1.88.0 check -p recursa --features plausible --locked
       - name: Smoke test generated downstream crate
         if: needs.scope.outputs.scope == 'full'
         run: cargo +1.88.0 test -p recursa-codegen --test generated_lexing --locked a_downstream_crate_observes_typed_lexing_values_and_exact_matched_text -- --exact
@@ -126,14 +133,25 @@ jobs:
           restore-keys: sccache-${{ runner.os }}-
       - name: Test workspace
         if: needs.scope.outputs.scope == 'full'
-        run: cargo test --workspace --all-targets --all-features
+        run: cargo test --workspace --all-targets --features "$FEATURES"
       - name: Test workspace without recursa-codegen
         if: needs.scope.outputs.scope != 'full'
-        run: cargo test --workspace --exclude recursa-codegen --all-targets --all-features
+        run: cargo test --workspace --exclude recursa-codegen --all-targets --features "$FEATURES"
+      - name: Test the plausible feature
+        run: |
+          cargo test -p recursa -p recursa-core --all-targets --features plausible
+          cargo clippy -p recursa -p recursa-core --all-targets --features plausible -- -D warnings
+      - name: Check that arbitrary and plausible are mutually exclusive
+        run: |
+          if output=$(cargo check -p recursa --features arbitrary,plausible 2>&1); then
+            echo "error: recursa compiled with both features" >&2
+            exit 1
+          fi
+          grep -F 'features of Recursa are mutually exclusive' <<< "$output" || { echo "$output"; exit 1; }
       - name: Check formatting
         run: cargo fmt --all --check
       - name: Lint workspace
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --features "$FEATURES" -- -D warnings
       - name: Documentation - check that the diagrams are current
         run: scripts/update-docs-diagrams.sh --check
       - name: Documentation - lint authored libraries
@@ -146,7 +164,7 @@ jobs:
           -p recursa-macros
           -p recursa-test
           -p recursa-explorer
-          --lib --all-features --locked --
+          --lib --features "$FEATURES" --locked --
           -D warnings
           -D missing-docs
           -D clippy::missing-docs-in-private-items
@@ -164,7 +182,7 @@ jobs:
           -p recursa-macros
           -p recursa-test
           -p recursa-explorer
-          --all-features --no-deps --locked
+          --features "$FEATURES" --no-deps --locked
 
   miri:
     name: Miri
