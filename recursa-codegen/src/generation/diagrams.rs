@@ -28,6 +28,8 @@ struct PlannedNodeProductions {
     ident: String,
     /// Rustdoc-relative link target when the Node is publicly reachable.
     public_path: Option<String>,
+    /// Authored metadata entries by key.
+    metadata: BTreeMap<String, String>,
     /// Application display names with their shallow productions in name order.
     productions: Vec<(String, DiagramNode)>,
 }
@@ -42,6 +44,7 @@ pub(super) fn plan_diagrams(
     token_bindings: &[TokenBindingPlan],
     kind_names: &[String],
     kind_static_texts: &[Option<String>],
+    metadata: &NodeMetadata,
 ) -> Result<DiagramPlan, String> {
     let anchor_depth = resolved.build_inputs.module_anchor.segments.len();
     let mut links = BTreeMap::<String, Option<String>>::new();
@@ -107,6 +110,7 @@ pub(super) fn plan_diagrams(
                 semantic_key: node.semantic_key.clone(),
                 ident: node.ident.unraw().to_string(),
                 public_path,
+                metadata: metadata.get(&source.id).cloned().unwrap_or_default(),
                 productions,
             })
         })
@@ -124,6 +128,7 @@ pub(super) fn plan_diagrams(
                 semantic_key,
                 ident,
                 public_path,
+                metadata,
                 mut productions,
             } = planned;
             let mut expanded = productions
@@ -149,6 +154,7 @@ pub(super) fn plan_diagrams(
                 semantic_key,
                 ident,
                 public_path,
+                metadata,
                 production,
             }
         })
@@ -670,6 +676,7 @@ fn rewrite_planned_references(
             DiagramNode::Inline {
                 label: label.clone(),
                 link: link.clone(),
+                reference: reference.clone(),
                 body: Box::new(rewrite_planned_references(
                     &bodies[reference],
                     bodies,
@@ -684,9 +691,15 @@ fn rewrite_planned_references(
         | DiagramNode::NonTerminal { .. }
         | DiagramNode::Comment(_)
         | DiagramNode::LinkedComment { .. } => node.clone(),
-        DiagramNode::Inline { label, link, body } => DiagramNode::Inline {
+        DiagramNode::Inline {
+            label,
+            link,
+            reference,
+            body,
+        } => DiagramNode::Inline {
             label: label.clone(),
             link: link.clone(),
+            reference: reference.clone(),
             body: Box::new(rewrite_planned_references(
                 body,
                 bodies,
@@ -844,6 +857,11 @@ mod tests {
     }
 
     #[test]
+    fn metadata_reaches_the_diagram_plan_and_no_generated_item() {
+        super::super::test_support::metadata_reaches_the_diagram_plan_and_no_generated_item();
+    }
+
+    #[test]
     fn a_refused_form_reaches_no_generated_surface_but_the_reduce() {
         super::super::test_support::a_refused_form_reaches_no_generated_surface_but_the_reduce();
     }
@@ -905,10 +923,17 @@ mod tests {
         let [_, first, second, recursive] = elements.as_slice() else {
             panic!("inline expansion preserves arity: {elements:?}");
         };
-        let DiagramNode::Inline { label, link, body } = first else {
+        let DiagramNode::Inline {
+            label,
+            link,
+            reference,
+            body,
+        } = first
+        else {
             panic!("the first reference expands inline: {first:?}");
         };
         assert_eq!(label, "Item");
+        assert_eq!(reference, "grammar::Item");
         assert_eq!(link.as_deref(), Some("struct.Item.html"));
         let DiagramNode::Sequence(inner) = body.as_ref() else {
             panic!("the inlined body is the referenced production: {body:?}");

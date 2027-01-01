@@ -295,6 +295,7 @@ fn configure_emitted_attributes(attrs: &mut Vec<Attribute>, cfg: &CargoCfgSnapsh
                         | "reject"
                         | "classify"
                         | "validate"
+                        | "meta"
                 )
             )
         })

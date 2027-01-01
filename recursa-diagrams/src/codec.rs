@@ -8,12 +8,13 @@
 //! control characters newline, carriage return, and tab; every other scalar is
 //! written as UTF-8.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::{DiagramNode, DiagramPlan, NodeDiagramPlan, TokenDiagramPlan};
 
 /// Version header that opens every encoded plan.
-const HEADER: &str = "recursa-diagram-plan-v1";
+const HEADER: &str = "recursa-diagram-plan-v2";
 
 /// Why an encoded plan could not be decoded.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -56,6 +57,11 @@ impl DiagramPlan {
             writer.string(&node.semantic_key);
             writer.string(&node.ident);
             writer.optional_string(node.public_path.as_deref());
+            writer.number(node.metadata.len());
+            for (key, value) in &node.metadata {
+                writer.string(key);
+                writer.string(value);
+            }
             writer.newline();
             writer.production(&node.production);
             writer.newline();
@@ -112,6 +118,7 @@ impl DiagramPlan {
                 semantic_key: reader.string()?,
                 ident: reader.string()?,
                 public_path: reader.optional_string()?,
+                metadata: reader.metadata()?,
                 production: reader.production()?,
             });
         }
@@ -237,10 +244,16 @@ impl Writer {
                 self.optional_string(reference.as_deref());
                 self.word(")");
             }
-            DiagramNode::Inline { label, link, body } => {
+            DiagramNode::Inline {
+                label,
+                link,
+                reference,
+                body,
+            } => {
                 self.word("(inline");
                 self.string(label);
                 self.optional_string(link.as_deref());
+                self.string(reference);
                 self.production(body);
                 self.word(")");
             }
@@ -411,6 +424,13 @@ impl Reader {
         }
     }
 
+    /// Consumes one counted list of metadata keys and values.
+    fn metadata(&mut self) -> Result<BTreeMap<String, String>, DecodeError> {
+        (0..self.number()?)
+            .map(|_| Ok((self.string()?, self.string()?)))
+            .collect()
+    }
+
     /// Consumes the closing parenthesis of one constructor.
     fn close(&mut self) -> Result<(), DecodeError> {
         match self.next()? {
@@ -448,6 +468,7 @@ impl Reader {
             "(inline" => DiagramNode::Inline {
                 label: self.string()?,
                 link: self.optional_string()?,
+                reference: self.string()?,
                 body: Box::new(self.production()?),
             },
             "(comment" => DiagramNode::Comment(self.string()?),
@@ -490,11 +511,19 @@ mod tests {
                     semantic_key: "grammar::Record".to_owned(),
                     ident: "Record".to_owned(),
                     public_path: Some("struct.Record.html".to_owned()),
+                    metadata: BTreeMap::from([
+                        (
+                            "description".to_owned(),
+                            "One \"record\"\nof data.".to_owned(),
+                        ),
+                        ("name".to_owned(), "Record of data".to_owned()),
+                    ]),
                     production: DiagramNode::Sequence(vec![
                         DiagramNode::Terminal("(\\ \"tab\t\" )".to_owned()),
                         DiagramNode::Inline {
                             label: "Pair".to_owned(),
                             link: None,
+                            reference: "grammar::Pair".to_owned(),
                             body: Box::new(DiagramNode::Choice(vec![
                                 DiagramNode::Empty,
                                 DiagramNode::Optional(Box::new(DiagramNode::Comment(
@@ -524,6 +553,7 @@ mod tests {
                     semantic_key: "grammar::Hidden".to_owned(),
                     ident: "Hidden".to_owned(),
                     public_path: None,
+                    metadata: BTreeMap::new(),
                     production: DiagramNode::Empty,
                 },
             ],
@@ -546,7 +576,7 @@ mod tests {
     fn plans_round_trip_through_the_text_codec() {
         let plan = sample_plan();
         let encoded = plan.encode();
-        assert!(encoded.starts_with("recursa-diagram-plan-v1\n"));
+        assert!(encoded.starts_with("recursa-diagram-plan-v2\n"));
         assert_eq!(encoded, plan.encode(), "encoding is deterministic");
         assert_eq!(DiagramPlan::decode(&encoded).expect("round trip"), plan);
     }
@@ -574,7 +604,7 @@ mod tests {
         let error = DiagramPlan::decode("").expect_err("missing header");
         assert!(error.to_string().contains("missing version header"));
 
-        let wrong = encoded.replacen("v1", "v0", 1);
+        let wrong = encoded.replacen("v2", "v0", 1);
         let error = DiagramPlan::decode(&wrong).expect_err("wrong header");
         assert!(error.to_string().contains("unsupported version header"));
 

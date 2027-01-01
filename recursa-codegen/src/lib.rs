@@ -52,6 +52,8 @@ pub use build_diagnostic::{
     DiagnosticStage, GenerateError, LexicalEvidenceClass, LineColumn, RecursaDiagnostic,
     RecursaDiagnosticCode, RecursaDiagnosticLabel, Severity,
 };
+#[cfg(feature = "diagrams")]
+pub use generation::diagram_plan;
 pub use generation::{Generation, generate};
 pub use ids::{
     AtomId, DeclId, KindId, LocationId, PrecedenceLevelId, RestrictionId, SiteId, SourceId,
@@ -65,3 +67,6 @@ pub use ir::{
     TypeDescription, TypeShape,
 };
 pub use kind_set::{KindSet, KindSetError, KindSetIter};
+/// Railroad-diagram plans and their SVG renderer, for a tool that calls [`diagram_plan`].
+#[cfg(feature = "diagrams")]
+pub use recursa_diagrams as diagrams;

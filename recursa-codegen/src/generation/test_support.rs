@@ -391,6 +391,66 @@ pub(super) fn semantic_diagrams_cover_expression_nodes_content_tokens_and_local_
     }
 }
 
+/// Proves that `#[meta(...)]` reaches the diagram plan and no generated item, and that it is
+/// refused where no tool would find it.
+#[cfg(feature = "diagrams")]
+pub(super) fn metadata_reaches_the_diagram_plan_and_no_generated_item() {
+    let source = include_str!("../../tests/fixtures/generation/expressions/src/grammar.rs")
+        .replacen(
+            "module = crate::grammar,",
+            "module = crate::grammar,\n    diagrams,",
+            1,
+        );
+    let (_package, plain) = joined_expressions_fixture_from(&source);
+    let declared = source.replacen(
+        "    pub enum Expr {",
+        "    #[meta(name = \"Expression\")]\n    pub enum Expr {",
+        1,
+    );
+    assert_ne!(source, declared, "the fixture declares `Expr`");
+    let (package, plan) = joined_expressions_fixture_from(&declared);
+    let metadata = |plan: &DiagramPlan| {
+        plan.nodes
+            .iter()
+            .filter(|node| !node.metadata.is_empty())
+            .map(|node| (node.ident.clone(), node.metadata.clone()))
+            .collect::<Vec<_>>()
+    };
+    let diagrams = plan.diagrams.as_ref().expect("diagram plan");
+    assert_eq!(
+        metadata(diagrams),
+        [(
+            "Expr".to_owned(),
+            BTreeMap::from([("name".to_owned(), "Expression".to_owned())])
+        )]
+    );
+    assert_ne!(plain.identity, plan.identity, "the published plan changed");
+    let rendered = render(&plan).expect("render the plan with metadata");
+    assert!(
+        rendered
+            .nodes
+            .iter()
+            .all(|(_, source)| !source.contains("\"Expression\""))
+    );
+
+    let planned = crate::diagram_plan(package.path(), "grammar.rs", [])
+        .expect("plan the diagrams without generating");
+    assert_eq!(&planned, diagrams);
+
+    let misplaced = source.replacen(
+        "    pub enum Expr {",
+        "    pub enum Expr {\n        #[meta(name = \"First\")]",
+        1,
+    );
+    fs::write(package.path().join("grammar.rs"), misplaced).expect("write the misplaced metadata");
+    let error = crate::diagram_plan(package.path(), "grammar.rs", [])
+        .expect_err("metadata on a variant is refused");
+    assert!(
+        format!("{error:?}").contains("put it on the type"),
+        "{error:?}"
+    );
+}
+
 /// Proves that a refused form changes the grammar and nothing else that a consumer sees: no
 /// generated item, diagram or explorer entry names it.
 #[cfg(feature = "diagrams")]

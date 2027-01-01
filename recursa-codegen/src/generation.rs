@@ -83,6 +83,7 @@ mod emission_plan;
 mod explorer;
 mod generated_output;
 mod lexing;
+mod metadata;
 mod node_views;
 mod parsers;
 mod parsing;
@@ -109,6 +110,7 @@ use emission_plan::*;
 use explorer::*;
 use generated_output::*;
 use lexing::*;
+use metadata::*;
 use node_views::*;
 use parsers::*;
 use parsing::*;
@@ -180,6 +182,57 @@ pub fn generate(root: impl AsRef<Path>) -> Result<Generation, GenerateError> {
         cfg: CargoCfgSnapshot::from_cargo_environment(env::vars_os()),
     };
     generate_with(&request, &mut cargo)
+}
+
+/// Plans the railroad diagrams of a grammar without generating anything.
+///
+/// This is for tools that draw the diagrams of a grammar for readers who do not use its Rust types.
+/// The plan is the one that [`generate`] publishes for `cargo doc`, with the same inline expansion,
+/// and it holds the `#[meta(...)]` entries of each Node. `root` is relative to `manifest_dir`, as
+/// for a build script. `features` are the enabled Cargo features of the grammar crate, so one
+/// process can plan several configurations of one grammar.
+///
+/// # Errors
+///
+/// Returns the diagnostics of a grammar that does not analyze, and a failure when the grammar does
+/// not request `diagrams`.
+#[cfg(feature = "diagrams")]
+pub fn diagram_plan<'feature>(
+    manifest_dir: impl AsRef<Path>,
+    root: impl AsRef<Path>,
+    features: impl IntoIterator<Item = &'feature str>,
+) -> Result<recursa_diagrams::DiagramPlan, GenerateError> {
+    /// Discards Cargo instructions, because no build script runs.
+    struct NoCargo;
+
+    impl CargoOutput for NoCargo {
+        fn emit(&mut self, _: String) {}
+    }
+
+    let root = root.as_ref();
+    let cfg = features
+        .into_iter()
+        .fold(CargoCfgSnapshot::default(), |cfg, feature| {
+            cfg.with_value("feature", feature)
+        });
+    let input = SourceAnalysisInput::new(
+        manifest_dir.as_ref(),
+        root,
+        crate::lowering::RustEdition::Rust2024,
+        cfg.clone(),
+    );
+    let discovered = discover_source_tree(&input, &mut NoCargo)?;
+    let success = analyze_discovered_tree(discovered, &input, &mut NoCargo)?;
+    EmissionPlan::join(&success.analyzed, &cfg)
+        .map_err(|detail| failure(root, &detail))?
+        .diagrams
+        .clone()
+        .ok_or_else(|| {
+            failure(
+                root,
+                "the grammar does not request `diagrams` in `recursa::grammar!`",
+            )
+        })
 }
 
 /// Explicit inputs of one generation run, decoupled from the process environment.

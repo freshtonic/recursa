@@ -144,9 +144,15 @@ fn strip_diagram_links(node: recursa_diagrams::DiagramNode) -> recursa_diagrams:
             link: None,
             reference,
         },
-        DiagramNode::Inline { label, body, .. } => DiagramNode::Inline {
+        DiagramNode::Inline {
+            label,
+            reference,
+            body,
+            ..
+        } => DiagramNode::Inline {
             label,
             link: None,
+            reference,
             body: Box::new(strip_diagram_links(*body)),
         },
         DiagramNode::LinkedComment { label, .. } => {
