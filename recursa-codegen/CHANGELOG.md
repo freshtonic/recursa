@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.3.2...recursa-codegen-v0.3.3) - 2027-01-01
+
+### Fixed
+
+- *(codegen)* keep the tokens of an optional or repeated restricted field
+
+### Other
+
+- Merge pull request #208 from freshtonic/agent/project-thread-w3j2s7
+
 ## [0.3.2](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.3.1...recursa-codegen-v0.3.2) - 2027-01-01
 
 ### Added
