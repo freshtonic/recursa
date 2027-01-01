@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2](https://github.com/freshtonic/recursa/compare/recursa-diagrams-v0.3.1...recursa-diagrams-v0.3.2) - 2027-01-01
+
+### Other
+
+- link the website from the crates.io pages
+
 ## [0.1.3](https://github.com/freshtonic/recursa/compare/recursa-diagrams-v0.1.2...recursa-diagrams-v0.1.3) - 2026-10-27
 
 ### Other
