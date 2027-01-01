@@ -180,6 +180,18 @@ pub(super) fn lexical_pattern_witness(pattern: &str) -> Result<String, String> {
     }
     Ok(witness)
 }
+/// One content token's rendered type, apart from the code that implements it.
+///
+/// The type has the token's authored name, which can be the name of a type in the standard prelude,
+/// such as `String`. The implementations are in a child module, where that name is not in scope, so
+/// that they can use the prelude. A child module also reads the type's private fields.
+pub(super) struct RenderedToken {
+    /// The type definition, for the canonical content-token module.
+    pub(super) definition: proc_macro2::TokenStream,
+    /// The implementations, for a child of that module.
+    pub(super) implementations: proc_macro2::TokenStream,
+}
+
 /// Renders the grammar-local lexer and typed records.
 ///
 /// # Long-function contract
@@ -192,7 +204,7 @@ pub(super) fn render_token(
     token: &TokenParsePlan,
     index: usize,
     parsers: &ParserSet,
-) -> proc_macro2::TokenStream {
+) -> RenderedToken {
     render_token_impl(plan, token, index, Some(parsers))
 }
 
@@ -202,7 +214,11 @@ pub(super) fn render_token_capabilities(
     token: &TokenParsePlan,
     index: usize,
 ) -> proc_macro2::TokenStream {
-    render_token_impl(plan, token, index, None)
+    let RenderedToken {
+        definition,
+        implementations,
+    } = render_token_impl(plan, token, index, None);
+    quote!(#definition #implementations)
 }
 
 /// Renders either the executable or capability-only implementation for one token.
@@ -211,10 +227,11 @@ fn render_token_impl(
     token: &TokenParsePlan,
     index: usize,
     parsers: Option<&ParserSet>,
-) -> proc_macro2::TokenStream {
+) -> RenderedToken {
     let facade = &plan.facade;
     let module_anchor = &plan.module_anchor;
-    let ident = &token.ident;
+    let definition_ident = &token.ident;
+    let ident = quote!(super::#definition_ident);
     let kind_variant = &token.kind_variant;
     let stores_kind = token.accepted_kind_variants.len() > 1;
     let accepted_kind_variants = &token.accepted_kind_variants;
@@ -578,14 +595,15 @@ fn render_token_impl(
         .explorer
         .as_ref()
         .map(|_| render_token_explorer(plan, token));
-    quote! {
+    let definition = quote! {
         #[doc(hidden)]
         #standard_derive
-        pub struct #ident<'input> {
+        pub struct #definition_ident<'input> {
             text: #facade::__private::ContentText<'input>,
             #kind_field
         }
-
+    };
+    let implementations = quote! {
         impl<'input> #ident<'input> {
             pub fn new(text: impl Into<Box<str>>) -> Self {
                 Self {
@@ -629,6 +647,10 @@ fn render_token_impl(
         #serialize_with_impl
         #deserialize_with_impl
         #explorer_impl
+    };
+    RenderedToken {
+        definition,
+        implementations,
     }
 }
 /// Renders one source-visible content-token type binding with authored visibility.

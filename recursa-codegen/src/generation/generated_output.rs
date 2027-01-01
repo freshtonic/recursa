@@ -1288,11 +1288,15 @@ pub(super) fn render_root(
     // The LR runtime computes error expectations from its tables and needs only
     // the facade's width-independent empty root FOLLOW, so generated output has
     // no use for a grammar-wide FOLLOW pool.
-    let token_items = plan
+    let (token_definitions, token_implementations): (Vec<_>, Vec<_>) = plan
         .tokens
         .iter()
         .enumerate()
-        .map(|(index, token)| render_token(plan, token, index, parsers));
+        .map(|(index, token)| {
+            let rendered = render_token(plan, token, index, parsers);
+            (rendered.definition, rendered.implementations)
+        })
+        .unzip();
     let content_token_pretty_helper = render_content_token_pretty_helper(plan);
     let content_token_optional_trait_helpers = render_content_token_optional_trait_helpers(plan);
     let arbitrary_seed_module = render_arbitrary_seed_module(plan);
@@ -1996,7 +2000,11 @@ pub(super) fn render_root(
 
         #[doc(hidden)]
         pub(crate) mod __recursa_content_tokens {
-            #(#token_items)*
+            #(#token_definitions)*
+
+            mod __recursa_implementations {
+                #(#token_implementations)*
+            }
         }
 
         #lr_items

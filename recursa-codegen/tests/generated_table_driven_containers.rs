@@ -26,15 +26,15 @@ fn every_container_shape_parses_through_the_recursa_parser() {
 
     // Spot checks on the shapes the value stack must build correctly.
     assert!(
-        table_stdout.contains("ok \"let one if not exists x = 2 as y;\" => Let(Let { unless: true, name: Name { text: __RecursaContentToken1 { text: ContentText(\"x\"), kind: NameText } }, value: Number(Number { text: __RecursaContentToken2 { text: ContentText(\"2\") } }), alias: Some(Alias { name: Name { text: __RecursaContentToken1 { text: ContentText(\"y\"), kind: NameText } } }) }) cursor=11 eof=true\n"),
+        table_stdout.contains("ok \"let one if not exists x = 2 as y;\" => Let(Let { unless: true, name: Name { text: NameText { text: ContentText(\"x\"), kind: NameText } }, value: Number(Number { text: NumberText { text: ContentText(\"2\") } }), alias: Some(Alias { name: Name { text: NameText { text: ContentText(\"y\"), kind: NameText } } }) }) cursor=11 eof=true\n"),
         "{table_stdout}"
     );
     assert!(
-        table_stdout.contains("ok \"f(1, 2,);\" => Call(Call { callee: Callee { text: __RecursaContentToken0 { text: ContentText(\"f\"), kind: NameText } }, args: Args { values: [Number(Number { text: __RecursaContentToken2 { text: ContentText(\"1\") } }), Number(Number { text: __RecursaContentToken2 { text: ContentText(\"2\") } })] } }) cursor=8 eof=true\n"),
+        table_stdout.contains("ok \"f(1, 2,);\" => Call(Call { callee: Callee { text: CalleeText { text: ContentText(\"f\"), kind: NameText } }, args: Args { values: [Number(Number { text: NumberText { text: ContentText(\"1\") } }), Number(Number { text: NumberText { text: ContentText(\"2\") } })] } }) cursor=8 eof=true\n"),
         "{table_stdout}"
     );
     assert!(
-        table_stdout.contains("ok \"mods one three four six x;\" => Modifiers(Modifiers { four: true, five: false, six: true, name: Name { text: __RecursaContentToken1 { text: ContentText(\"x\"), kind: NameText } } }) cursor=7 eof=true\n"),
+        table_stdout.contains("ok \"mods one three four six x;\" => Modifiers(Modifiers { four: true, five: false, six: true, name: Name { text: NameText { text: ContentText(\"x\"), kind: NameText } } }) cursor=7 eof=true\n"),
         "{table_stdout}"
     );
     assert!(
@@ -46,7 +46,7 @@ fn every_container_shape_parses_through_the_recursa_parser() {
         "{table_stdout}"
     );
     assert!(
-        table_stdout.contains("ok \"print (1)|(as)|([]);\" => Print(Print { negated: false, value: Tuple(Tuple { cells: Vec1 { values: [Number(Number { text: __RecursaContentToken2 { text: ContentText(\"1\") } }), Name { name: Name { text: __RecursaContentToken1 { text: ContentText(\"as\"), kind: AS } } }, List(List { items: None })] } }), guard: None }) cursor=14 eof=true\n"),
+        table_stdout.contains("ok \"print (1)|(as)|([]);\" => Print(Print { negated: false, value: Tuple(Tuple { cells: Vec1 { values: [Number(Number { text: NumberText { text: ContentText(\"1\") } }), Name { name: Name { text: NameText { text: ContentText(\"as\"), kind: AS } } }, List(List { items: None })] } }), guard: None }) cursor=14 eof=true\n"),
         "{table_stdout}"
     );
     // A failing input is transactional with vectors and boxes on the value stack.
@@ -67,7 +67,7 @@ fn every_container_shape_parses_through_the_recursa_parser() {
     );
     // A struct root ending in a content token accepts the prefix; a repetition tail rejects
     // the token after it (#118).
-    assert!(table_stdout.contains("trailing Param \"x y\" => ok Param { mode: None, name: Name { text: __RecursaContentToken1 { text: ContentText(\"x\"), kind: NameText } } } cursor=1 eof=false\n"), "{table_stdout}");
+    assert!(table_stdout.contains("trailing Param \"x y\" => ok Param { mode: None, name: Name { text: NameText { text: ContentText(\"x\"), kind: NameText } } } cursor=1 eof=false\n"), "{table_stdout}");
     assert!(table_stdout.contains("trailing Value \"(1) x\" => code=RCA4100 kind=UnexpectedToken span=Span { start: 4, end: 5 }"), "{table_stdout}");
 }
 

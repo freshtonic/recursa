@@ -1889,7 +1889,7 @@ pub(super) fn render_token_items(
     let module_anchor = &plan.module_anchor;
     let ident = &token.ident;
     let input_lifetime = semantic_lifetime(plan);
-    let ty: Type = syn::parse_quote!(#ident<#input_lifetime>);
+    let ty: Type = syn::parse_quote!(super::#ident<#input_lifetime>);
     let family_ident = format_ident!("__RecursaArenaFamilyToken{}", token.semantic.index());
     let parse_impl = render_parse_impl(
         plan,
@@ -1905,7 +1905,7 @@ pub(super) fn render_token_items(
     );
     let reducer = if plan.arena_ast {
         quote! {
-            impl<'__recursa_arena> #ident<'__recursa_arena> {
+            impl<'__recursa_arena> super::#ident<'__recursa_arena> {
                 pub(crate) fn __recursa_reduce_lr<'__recursa_input: '__recursa_arena, A>(
                     reduction: &mut #facade::__private::LrReduction<'_, '_, '__recursa_input, '__recursa_arena, A>,
                 ) -> Result<(), #facade::ParseError> {
@@ -1918,7 +1918,7 @@ pub(super) fn render_token_items(
         }
     } else {
         quote! {
-            impl<#input_lifetime> #ident<#input_lifetime> {
+            impl<#input_lifetime> super::#ident<#input_lifetime> {
                 pub(crate) fn __recursa_reduce_lr<A>(
                     reduction: &mut #facade::__private::LrReduction<'_, '_, #input_lifetime, '_, A>,
                 ) -> Result<(), #facade::ParseError> {

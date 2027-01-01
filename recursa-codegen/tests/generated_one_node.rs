@@ -893,6 +893,71 @@ fn main() {
     assert_success(&lint_fixture(&package));
 }
 
+/// A content token's generated type has the authored name, in a module where the generated code also
+/// uses the standard prelude.
+#[test]
+fn content_tokens_can_have_the_names_of_prelude_types() {
+    let package = scaffold_fixture();
+    enable_arbitrary_and_serde(&package);
+    fs::write(
+        package.path().join("src/grammar.rs"),
+        r#"recursa::grammar! {
+    module = crate::r#type,
+    derives(Debug, Pretty, Visit, VisitMut, Arbitrary, serde::Serialize, serde::Deserialize),
+    keyword_matching = sensitive,
+}
+
+recursa::tokens! {
+    ignore = r"[ \n]+",
+    keywords { LET => "let" }
+}
+
+// The token types are also in scope here, and not at the grammar root, whose code uses `Box`.
+pub mod nested {
+    recursa::ast_node! {
+
+        pub struct Entry {
+            #[lex(pattern = r"[a-z]+", admits(LET))]
+            pub string: String,
+            #[lex(pattern = r"[0-9]+")]
+            pub boxed: Box,
+            #[lex(pattern = r"@+")]
+            pub raw: r#type,
+        }
+    }
+}
+"#,
+    )
+    .expect("write the prelude-name grammar");
+    fs::write(
+        package.path().join("src/main.rs"),
+        r#"use recursa_generated_one_node::r#type as grammar;
+
+fn main() {
+    let lexed = grammar::lex("let 1 @");
+    let mut input = lexed.input();
+    let value = grammar::nested::Entry::parse(&mut input)
+        .expect("the prelude-name Node parses")
+        .into_ast();
+    assert!(input.is_eof());
+    let debug = format!("{value:?}");
+    for name in ["String", "Box", "type"] {
+        assert!(debug.contains(&format!(": {name} {{ text: ContentText(")), "{name}: {debug}");
+    }
+
+    let encoded = serde_json::to_string(&value).expect("the prelude-name Node encodes");
+    let decoded: grammar::nested::Entry<'static> =
+        serde_json::from_str(&encoded).expect("the prelude-name Node decodes");
+    assert_eq!(decoded.boxed.text(), "1");
+    assert!(grammar::nested::String::with_kind(grammar::TokenKind::LET, "let").is_ok());
+}
+"#,
+    )
+    .expect("write the prelude-name consumer");
+
+    assert_success(&run_fixture(&package));
+}
+
 #[test]
 fn generated_pretty_keeps_content_repetition_separators_and_closing_delimiters_tight() {
     let package = scaffold_fixture();
@@ -1510,22 +1575,27 @@ fn assert_no_public_optional_token_impls(package: &TempDir) {
         .expect("parse generated root");
 
     #[derive(Default)]
-    struct PublicOptionalTokenImpls(Vec<String>);
+    struct PublicOptionalTokenImpls {
+        /// The number of content tokens, which each implement `TokenText` once.
+        tokens: usize,
+        optional: Vec<String>,
+    }
 
     impl<'ast> syn::visit::Visit<'ast> for PublicOptionalTokenImpls {
         fn visit_item_impl(&mut self, implementation: &'ast syn::ItemImpl) {
             if let syn::Type::Path(self_type) = implementation.self_ty.as_ref()
-                && let Some(self_ident) =
-                    self_type.path.segments.last().map(|segment| &segment.ident)
+                && self_type.path.segments.len() == 2
+                && self_type.path.segments[0].ident == "super"
                 && let Some((_, trait_path, _)) = &implementation.trait_
                 && let Some(trait_ident) = trait_path.segments.last().map(|segment| &segment.ident)
-                && self_ident.to_string().starts_with("__RecursaContentToken")
-                && matches!(
-                    trait_ident.to_string().as_str(),
-                    "Arbitrary" | "Serialize" | "Deserialize"
-                )
             {
-                self.0.push(trait_ident.to_string());
+                match trait_ident.to_string().as_str() {
+                    "TokenText" => self.tokens += 1,
+                    "Arbitrary" | "Serialize" | "Deserialize" => {
+                        self.optional.push(trait_ident.to_string());
+                    }
+                    _ => {}
+                }
             }
             syn::visit::visit_item_impl(self, implementation);
         }
@@ -1534,7 +1604,7 @@ fn assert_no_public_optional_token_impls(package: &TempDir) {
             if let Ok(nested) = syn::parse2::<syn::File>(item.mac.tokens.clone()) {
                 let mut nested_public = Self::default();
                 syn::visit::Visit::visit_file(&mut nested_public, &nested);
-                self.0.extend(nested_public.0);
+                self.optional.extend(nested_public.optional);
             }
             syn::visit::visit_item_macro(self, item);
         }
@@ -1542,10 +1612,11 @@ fn assert_no_public_optional_token_impls(package: &TempDir) {
 
     let mut public = PublicOptionalTokenImpls::default();
     syn::visit::Visit::visit_file(&mut public, &root);
+    assert_eq!(public.tokens, 1, "the content token's implementations");
     assert!(
-        public.0.is_empty(),
+        public.optional.is_empty(),
         "private support must not change public token recipes: {:?}",
-        public.0,
+        public.optional,
     );
 }
 

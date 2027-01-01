@@ -218,7 +218,7 @@ pub(super) fn render_token_plausible(
             impl #impl_generics #facade::__private::plausible::Plausible<
                 '__recursa_plausible,
                 #context,
-            > for #ident<'input> {
+            > for super::#ident<'input> {
                 fn arbitrary_in(
                     _: &mut #facade::__private::plausible::Unstructured<'__recursa_plausible>,
                     _: &mut #context,
