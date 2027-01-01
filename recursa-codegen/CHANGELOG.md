@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.4.0...recursa-codegen-v0.4.1) - 2027-01-01
+
+### Fixed
+
+- *(codegen)* name content-token types after their tokens
+
 ## [0.4.0](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.3.4...recursa-codegen-v0.4.0) - 2027-01-01
 
 ### Added
