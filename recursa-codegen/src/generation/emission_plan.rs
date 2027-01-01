@@ -795,6 +795,7 @@ impl EmissionPlan {
             .as_ref()
             .map(|syntax| plan_framing(syntax, lowered, &nodes))
             .transpose()?;
+        let metadata = plan_metadata(resolved)?;
         #[cfg(feature = "diagrams")]
         let diagrams = resolved
             .build_inputs
@@ -808,6 +809,7 @@ impl EmissionPlan {
                     &token_bindings,
                     &kind_names,
                     &kind_static_texts,
+                    &metadata,
                 )
             })
             .transpose()?;
@@ -1033,6 +1035,10 @@ impl EmissionPlan {
         let plausible = plan_plausible(resolved, omitted_tokens);
         if let Some(inputs) = plausible.canonical() {
             canonical.push_str(&format!(";plausible={inputs}"));
+        }
+        // Metadata is published in the diagram plan. A grammar without any keeps its identity.
+        if !metadata.is_empty() {
+            canonical.push_str(&format!(";metadata={metadata:?}"));
         }
         let identity = format!("g_{:016x}", stable_hash(canonical.as_bytes()));
         let plan = Self {

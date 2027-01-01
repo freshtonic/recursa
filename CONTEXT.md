@@ -189,6 +189,11 @@ One path reads the text of one token; several paths read the text that the consu
 function makes of their texts, for example one name from a quoted name and its escape clause.
 _Avoid_: Classification alias, text accessor
 
+**Node metadata**:
+The `#[meta(key = "value", ...)]` entries of a Node. Recursa copies them into the diagram plan for the
+consumer's own tools and gives no key a meaning.
+_Avoid_: Annotation, documentation attribute
+
 **Omitted variant**:
 An enum variant that `#[omit(Arbitrary)]` or `#[omit(Plausible)]` keeps out of generated sampling. It parses as any
 variant does; only the sampler never chooses it, in the value form and the arena seed mirror.

@@ -23,6 +23,8 @@
 mod codec;
 mod render;
 
+use std::collections::BTreeMap;
+
 pub use codec::DecodeError;
 pub use render::{
     render_aggregate_document, render_node_document, render_svg, render_token_document,
@@ -66,6 +68,8 @@ pub enum DiagramNode {
         label: String,
         /// Rustdoc-relative public target, or `None` for private targets.
         link: Option<String>,
+        /// Full application display name of the expanded Node application.
+        reference: String,
         /// The referenced application's production expanded in place.
         body: Box<Self>,
     },
@@ -127,6 +131,8 @@ pub struct NodeDiagramPlan {
     pub ident: String,
     /// Rustdoc-relative link target when the Node is publicly reachable.
     pub public_path: Option<String>,
+    /// Authored `#[meta(...)]` entries by key, which Recursa carries and never interprets.
+    pub metadata: BTreeMap<String, String>,
     /// Semantic production derived from the frozen node application plans.
     pub production: DiagramNode,
 }

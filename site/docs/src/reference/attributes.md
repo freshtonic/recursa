@@ -84,6 +84,7 @@ field that is always there, that is the only difference that `always(…)` makes
 | `#[plausible(with = function)]` on a field | Creates the field of a sample with your own function |
 | `#[node(omit(Plausible))]` on a token field | Lets you write the `Plausible` implementation of the token |
 | `#[node(derive(Trait))]` | Also generates this trait for the type |
+| `#[meta(key = "value", …)]` on a type | Gives [text to your own tools](../how-to/diagrams.md#draw-the-diagrams-with-your-own-tool) |
 | `#[pretty(…)]` | Adds a [layout hint](pretty-layout.md#hints) |
 
 ## Language versions

@@ -216,7 +216,9 @@ fn to_railroad_uncached(node: &DiagramNode, link_prefix: &str) -> RailroadNode {
                 None => node,
             }
         }
-        DiagramNode::Inline { label, link, body } => {
+        DiagramNode::Inline {
+            label, link, body, ..
+        } => {
             let name: RailroadNode = Box::new(railroad::Comment::new(label.clone()));
             let name: RailroadNode = match link {
                 Some(href) => Box::new(railroad::Link::new(name, format!("{link_prefix}{href}"))),
@@ -388,6 +390,7 @@ mod tests {
             semantic_key: "ast::utility::explain::ExplainStmt".to_owned(),
             ident: "ExplainStmt".to_owned(),
             public_path: Some("ast/utility/explain/struct.ExplainStmt.html".to_owned()),
+            metadata: Default::default(),
             production: DiagramNode::NonTerminal {
                 label: "ExplainInput".to_owned(),
                 link: Some("ast/utility/explain/struct.ExplainInput.html".to_owned()),
@@ -410,6 +413,7 @@ mod tests {
             semantic_key: "grammar::Record".to_owned(),
             ident: "Record".to_owned(),
             public_path: Some("struct.Record.html".to_owned()),
+            metadata: Default::default(),
             production: DiagramNode::NonTerminal {
                 label: "Label".to_owned(),
                 link: Some("struct.Label.html".to_owned()),
@@ -451,6 +455,7 @@ mod tests {
                 semantic_key: "grammar::Record".to_owned(),
                 ident: "Record".to_owned(),
                 public_path: Some("struct.Record.html".to_owned()),
+                metadata: Default::default(),
                 production: DiagramNode::Terminal("record".to_owned()),
             }],
             tokens: vec![TokenDiagramPlan {
@@ -557,6 +562,7 @@ mod tests {
         let production = DiagramNode::Inline {
             label: "Item".into(),
             link: Some("struct.Item.html".into()),
+            reference: "grammar::Item".into(),
             body: Box::new(DiagramNode::Terminal("ITEM".into())),
         };
         let svg = diagram_svg(&production, "Root");
