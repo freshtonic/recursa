@@ -23,8 +23,8 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 ASSETS = ROOT / "recursa" / "assets"
 OUT = SITE / "out"
-# The path of the site on GitHub Pages.
-BASE = "/recursa/"
+# The path of the site on https://recursa-rs.dev.
+BASE = "/"
 
 
 def include(match):

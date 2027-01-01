@@ -8,8 +8,8 @@
 types of your syntax tree and annotate them with the tokens around each value.
 Recursa generates the lexer and the parser.
 
-Read the [documentation](https://freshtonic.github.io/recursa/docs/), or go straight to
-[Getting started](https://freshtonic.github.io/recursa/docs/getting-started.html).
+Read the [documentation](https://recursa-rs.dev/docs/), or go straight to
+[Getting started](https://recursa-rs.dev/docs/getting-started.html).
 
 This type is the grammar of an arithmetic expression:
 
@@ -59,7 +59,7 @@ them, and the parser builds the nodes.
 
 The parser looks one token ahead, so some grammars need to be restructured.
 Invalid input gives you an error without a partial tree. There are a few more
-[limitations](https://freshtonic.github.io/recursa/docs/how-it-works/limitations.html).
+[limitations](https://recursa-rs.dev/docs/how-it-works/limitations.html).
 
 [pgtk](https://github.com/freshtonic/pgtk) uses Recursa to parse PostgreSQL's SQL.
 
@@ -125,9 +125,9 @@ top-level type of that grammar, has this diagram:
 </p>
 
 The generator adds a `lex` function to the module and parse methods to the types.
-[Getting started](https://freshtonic.github.io/recursa/docs/getting-started.html) shows how to call them, and the
-[guide](https://freshtonic.github.io/recursa/docs/guide/) covers the rest of the grammar language. The
-[reference](https://freshtonic.github.io/recursa/docs/reference/) lists the Cargo features, settings and attributes.
+[Getting started](https://recursa-rs.dev/docs/getting-started.html) shows how to call them, and the
+[guide](https://recursa-rs.dev/docs/guide/) covers the rest of the grammar language. The
+[reference](https://recursa-rs.dev/docs/reference/) lists the Cargo features, settings and attributes.
 
 You can run two of the examples from a checkout, or try the JSON grammar in the
 [Explorer](recursa-explorer), which shows the tree in your browser:
@@ -164,7 +164,7 @@ Most applications need only `recursa` and `recursa-codegen`. The hidden
 Recursa uses the 2024 edition and needs Rust 1.88 or newer. It is in active
 development, and minor versions have removed features.
 
-- [Website](https://freshtonic.github.io/recursa/)
+- [Website](https://recursa-rs.dev/)
 - [`recursa` API reference](https://docs.rs/recursa/latest/recursa/)
 - [`recursa-codegen` API reference](https://docs.rs/recursa-codegen/latest/recursa_codegen/)
 - [Domain vocabulary](CONTEXT.md), for work on Recursa itself
