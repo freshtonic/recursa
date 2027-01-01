@@ -3890,9 +3890,17 @@ impl Materializer {
                     let target = attachment.as_ref().map_or(semantic_target, |_| {
                         attachment_types[&(application.id, *field)]
                     });
+                    // An attachment unit holds the restricted operand between its tokens, so the
+                    // unit's own site names the restriction. Here it would replace the unit, and
+                    // the attached tokens with it.
+                    let restriction = if attachment.is_some() {
+                        None
+                    } else {
+                        closed_restriction(ty)
+                    };
                     let site = grammar.push_site(
                         ParseSite::new(owner, target, declaration, container)
-                            .with_restriction(closed_restriction(ty)),
+                            .with_restriction(restriction),
                     );
                     field_correlations.push(MaterializedFieldCorrelation {
                         application: application.id,
