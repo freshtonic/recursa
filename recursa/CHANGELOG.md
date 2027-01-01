@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4](https://github.com/freshtonic/recursa/compare/recursa-v0.3.3...recursa-v0.3.4) - 2027-01-01
+
+### Other
+
+- Merge pull request #211 from freshtonic/agent/project-thread-if8xhk
+- move the website's links to recursa-rs.dev
+
 ## [0.3.2](https://github.com/freshtonic/recursa/compare/recursa-v0.3.1...recursa-v0.3.2) - 2027-01-01
 
 ### Other

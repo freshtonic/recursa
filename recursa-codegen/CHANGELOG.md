@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.3.3...recursa-codegen-v0.3.4) - 2027-01-01
+
+### Added
+
+- *(codegen)* run validation hooks in the Plausible sampler
+
 ## [0.3.3](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.3.2...recursa-codegen-v0.3.3) - 2027-01-01
 
 ### Fixed
