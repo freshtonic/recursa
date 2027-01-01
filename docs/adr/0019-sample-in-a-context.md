@@ -22,4 +22,7 @@ A sampler that retries a refused value does not undo what the value wrote to the
 rejected a copy of the context before each attempt, because every context would then need `Clone`,
 also in the grammars that have no rejection rule.
 
+The sampler also runs the validation hooks (ADR 0013) and retries a value that one refuses.
+`Arbitrary` can't, because its arena form samples a seed mirror and a hook takes the Node.
+
 The two cargo features are mutually exclusive, so a grammar that derives both traits is an error.

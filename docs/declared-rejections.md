@@ -337,9 +337,10 @@ nothing.
 
 ### Sampling
 
-`Arbitrary` never samples a refused variant, and a refused form is no value to sample. It does not run a hook: the arena form samples a seed
-mirror, and the hook takes the arena type. A sampled value can therefore be one that a hook
-refuses; a consumer's round trip accepts it when both parsers refuse it with the same message.
+`Arbitrary` never samples a refused variant, and a refused form is no value to sample. It does not
+run a hook: the arena form samples a seed mirror, and the hook takes the arena type. A sampled
+value can therefore be one that a hook refuses; a consumer's round trip accepts it when both
+parsers refuse it with the same message. [`Plausible`](#sampling-in-a-context) does run the hooks.
 
 A variant that parses can still be one whose samples a hook or a text rule refuses nearly always.
 A name with an escape clause is one: few sampled escape strings name a valid escape character,
@@ -402,8 +403,14 @@ the `SampleMode`. `#[omit(Plausible)]` on a variant means what `#[omit(Arbitrary
 `#[plausible(when = ...)]` on a variant and `#[plausible(with = ...)]` on a field read the context.
 
 The arena form has no seed mirror. Its context is `InArena<'arena, C>`, so the sampler allocates in
-the arena and authored functions see the real Node types. A value that a text rule refuses is
-sampled again, and what it wrote to the context is not undone: a context need not be `Clone`.
+the arena and authored functions see the real Node types. What a value wrote to the context is not
+undone when the sampler drops the value: a context need not be `Clone`.
+
+Because it builds the real types, the sampler runs each `#[validate(path)]` hook of the Node and of
+the sampled variant. A value that a hook or a text rule refuses is sampled again, at most 8 times in
+all. Then an optional field of that type is absent, and any other sample is
+`plausible::Error::IncorrectFormat`. A hook that refuses nearly every value makes most samples fail,
+so give the field a sampler of its own with `#[plausible(with = ...)]`.
 
 The cargo features `arbitrary` and `plausible` are mutually exclusive, so a grammar that derives
 both traits is an error at build time (`RCA3107`).

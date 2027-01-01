@@ -63,6 +63,9 @@ fn check(script: &Script<'_>, lights: &[&str], seen: &mut BTreeSet<&'static str>
             Statement::Announce(announce) => {
                 assert_ne!(announce.text.text(), "\"\"", "the hand-written sampler makes the text");
                 seen.insert(if announce.twice { "twice" } else { "once" });
+                if let Some(volume) = &announce.volume {
+                    seen.insert(if matches!(volume, Expr::Add(..)) { "loud sum" } else { "loud" });
+                }
                 continue;
             }
             Statement::Let(item) => {
@@ -110,7 +113,7 @@ fn main() {
         }));
     }
     assert!(samples > 500, "only {samples} samples");
-    let expected = ["mode", "number", "once", "operator", "quietly", "twice", "variable"];
+    let expected = ["loud", "loud sum", "mode", "number", "once", "operator", "quietly", "twice", "variable"];
     assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected);
 
     // No bytes at all still give a value, or an error, and never an endless recursion.
