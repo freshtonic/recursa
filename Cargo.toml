@@ -21,4 +21,5 @@ authors = ["James Sadler"]
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
+homepage = "https://recursa-rs.dev/"
 repository = "https://github.com/freshtonic/recursa"

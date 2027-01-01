@@ -6,6 +6,7 @@ authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+homepage.workspace = true
 repository.workspace = true
 documentation = "https://docs.rs/recursa-diagrams"
 keywords = ["parser", "grammar", "railroad", "diagram", "rustdoc"]
