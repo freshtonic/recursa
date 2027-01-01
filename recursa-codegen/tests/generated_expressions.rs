@@ -137,6 +137,25 @@ fn the_expressions_fixture_decides_every_operator_by_its_declared_level() {
     ] {
         assert!(stdout.contains(expected), "{expected}\n{stdout}");
     }
+
+    // A restricted expression in an optional or repeated field keeps the field's own token: the
+    // token is required before each value, and the restriction still refuses `and`.
+    for expected in [
+        "attached \"compare a\" => a to none eof=true\n",
+        "attached \"compare a to b\" => a to b eof=true\n",
+        "attached \"compare (a) to b\" => paren(a) to b eof=true\n",
+        "attached \"compare a + b to b + c\" => add(a, b) to add(b, c) eof=true\n",
+        "attached \"compare a to b and c\" => unexpected fixed:and\n",
+        "attached \"compare a b\" => unexpected content:",
+        "attached \"compare (a) b\" => paren(a) to none eof=false\n",
+        "attached \"compare a to\" => unexpected end of input\n",
+        "repeated \"compare a\" => a to [] eof=true\n",
+        "repeated \"compare a to b to c + d\" => a to [\"b\", \"add(c, d)\"] eof=true\n",
+        "repeated \"compare a to b c\" => unexpected content:",
+        "attached round trip ok\n",
+    ] {
+        assert!(stdout.contains(expected), "{expected}\n{stdout}");
+    }
 }
 
 #[test]

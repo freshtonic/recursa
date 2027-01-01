@@ -410,6 +410,64 @@ fn render_followed_fields() {
     println!("followed round trip ok");
 }
 
+/// Parses fields that hold a restricted expression after a token of their own. The token is
+/// required when the field is present, and the restriction still decides what it admits.
+fn parse_attached_restrictions() {
+    use grammar::{Compare, CompareAll};
+    for source in [
+        "compare a",
+        "compare a to b",
+        "compare (a) to b",
+        "compare a + b to b + c",
+        "compare a to b and c",
+        "compare a b",
+        "compare (a) b",
+        "compare a to",
+    ] {
+        let lexed = grammar::lex(source);
+        let mut input = lexed.input();
+        match Compare::parse(&mut input) {
+            Ok(parsed) => {
+                let parsed = parsed.into_ast();
+                let to = parsed.to.as_ref().map_or("none".to_owned(), |to| shape(to));
+                let eof = input.is_eof();
+                println!("attached {source:?} => {} to {to} eof={eof}", shape(&parsed.value));
+            }
+            Err(error) => println!("attached {source:?} => {error}"),
+        }
+    }
+    for source in ["compare a", "compare a to b", "compare a to b to c + d", "compare a to b c"] {
+        let lexed = grammar::lex(source);
+        let mut input = lexed.input();
+        match CompareAll::parse(&mut input) {
+            Ok(parsed) => {
+                let parsed = parsed.into_ast();
+                let to: Vec<_> = parsed.to.iter().map(shape).collect();
+                let eof = input.is_eof();
+                println!("repeated {source:?} => {} to {to:?} eof={eof}", shape(&parsed.value));
+            }
+            Err(error) => println!("repeated {source:?} => {error}"),
+        }
+    }
+    let config = PrettyConfig::default();
+    let mut checked = 0_usize;
+    for seed in 0..100_u64 {
+        let bytes = entropy(seed);
+        let mut input = recursa::__private::arbitrary::Unstructured::new(&bytes);
+        if let Ok(sampled) = <Compare<'static> as Arbitrary>::arbitrary(&mut input) {
+            node_fixpoint!(Compare<'_>, sampled, config);
+            checked += 1;
+        }
+        let mut input = recursa::__private::arbitrary::Unstructured::new(&bytes);
+        if let Ok(sampled) = <CompareAll<'static> as Arbitrary>::arbitrary(&mut input) {
+            node_fixpoint!(CompareAll<'_>, sampled, config);
+            checked += 1;
+        }
+    }
+    assert!(checked > 50, "the sampler yields values: {checked}");
+    println!("attached round trip ok");
+}
+
 /// Renders one two-operand variant.
 fn binary(name: &str, left: &grammar::Expr<'_>, right: &grammar::Expr<'_>) -> String {
     format!("{name}({}, {})", shape(left), shape(right))
@@ -452,5 +510,6 @@ fn main() {
     }
     render_repairs();
     render_followed_fields();
+    parse_attached_restrictions();
     println!("expressions-ok");
 }

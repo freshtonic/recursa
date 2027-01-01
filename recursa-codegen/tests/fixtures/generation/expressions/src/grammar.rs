@@ -19,6 +19,8 @@
 //!   and `Find`. `ESCAPE` can continue an `Expr` (`LikeEscape`), so the parser shifts it into a
 //!   source below its level, as `gram.y` shifts `SIMILAR` into the source of `SUBSTRING(a ILIKE b
 //!   SIMILAR c ESCAPE d)`. `USING` cannot continue an `Expr`.
+//! - A restricted expression with a token of its own, in an optional and in a repeated field:
+//!   `Compare` and `CompareAll`. The token belongs to the field, not to the expression.
 //! - Prefix operators whose spellings the lexer joins: `@` beside `@` is `@@`, and `-` beside
 //!   `-` opens a comment, so `Pretty` writes a space between two of them.
 
@@ -40,6 +42,8 @@ recursa::tokens! {
         SEARCH => "search",
         FIND => "find",
         USING => "using",
+        COMPARE => "compare",
+        TO => "to",
     }
     punctuation {
         EQ => "=",
@@ -201,5 +205,27 @@ recursa::ast_node! {
         #[prefix(ESCAPE)]
         #[suffix(RPAREN)]
         pub name: Name,
+    }
+}
+
+recursa::ast_node! {
+    /// `compare a` and `compare a to b`: an optional restricted operand with its own token.
+    #[derive(Debug, Clone)]
+    pub struct Compare {
+        #[prefix(COMPARE)]
+        pub value: boxed!(Expr),
+        #[prefix(TO)]
+        pub to: Option<boxed!(BExpr)>,
+    }
+}
+
+recursa::ast_node! {
+    /// `compare a to b to c`: repeated restricted operands, each with its own token.
+    #[derive(Debug, Clone)]
+    pub struct CompareAll {
+        #[prefix(COMPARE)]
+        pub value: boxed!(Expr),
+        #[prefix_each(TO)]
+        pub to: zero_or_many!(BExpr),
     }
 }
