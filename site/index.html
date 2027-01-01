@@ -55,6 +55,7 @@ pre .a{color:var(--red)}pre .s{color:light-dark(#5b3fc4,#b9aaff)}pre .c{color:va
 ul{margin:0;padding:0;list-style:none}li+li{margin-top:0}.cols li{padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
 #goods{display:block;width:100%;height:150px}
 footer .row{gap:8px 28px;padding-top:20px}
+.badges{margin-top:18px}.badges a,.badges img{display:block}
 @media(max-width:1100px){.cols.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:860px){.two,.hero .two,.cols,.cols.four{grid-template-columns:minmax(0,1fr)}nav>a{font-size:16px}}
 @media(max-width:980px){.id{width:100%}}
@@ -70,6 +71,7 @@ footer .row{gap:8px 28px;padding-top:20px}
 <a href="docs/why.html">Key features</a><a href="docs/getting-started.html">Getting started</a><a href="docs/how-to/">How do I…?</a><a href="docs/">Docs</a><a href="https://github.com/freshtonic/recursa">GitHub</a></nav>
 <div class="two"><div>
 <h1>The AST is the grammar.</h1>
+<div class="row badges"><a href="https://github.com/freshtonic/recursa/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/freshtonic/recursa/actions/workflows/ci.yml/badge.svg?branch=main" height="20" alt="CI status"></a><a href="https://docs.rs/recursa"><img src="https://docs.rs/recursa/badge.svg" height="20" alt="docs.rs build status"></a></div>
 <p style="margin-top:20px">Recursa is a parser generator for Rust. You write the types of your syntax tree and annotate them with the tokens around each value. Recursa generates the lexer and the parser.</p>
 <p>The diagram shows the grammar for JSON. The red markers follow the path that the parser takes through a sample document. When a <code>Value</code> contains another <code>Value</code>, the diagram zooms into it, and the markers start again from the left of a new copy.</p>
 <pre class="install plain"><code>cargo add recursa
