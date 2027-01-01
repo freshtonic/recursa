@@ -171,6 +171,11 @@ The variant keeps its syntax, so its tokens keep their place in the LR tables, a
 action refuses a form its rule matched.
 _Avoid_: Removed variant, error production
 
+**Refused form**:
+Syntax that `#[refused(syntax(...), ...)]` adds to an enum Node and that no value of the enum has. It is
+a rule of the grammar, as a grouping is, and its reduce ends the parse with a declared rejection.
+_Avoid_: Dummy variant, error production
+
 **Validation hook**:
 A consumer function, named by `#[validate(...)]` on a Node or a variant, that a generated reduce
 calls with the Node it has just built, in every storage. It refuses the Node with a static note,

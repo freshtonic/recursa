@@ -391,7 +391,64 @@ pub(super) fn semantic_diagrams_cover_expression_nodes_content_tokens_and_local_
     }
 }
 
+/// Proves that a refused form changes the grammar and nothing else that a consumer sees: no
+/// generated item, diagram or explorer entry names it.
 #[cfg(feature = "diagrams")]
+pub(super) fn a_refused_form_reaches_no_generated_surface_but_the_reduce() {
+    let source = include_str!("../../tests/fixtures/generation/expressions/src/grammar.rs")
+        .replacen(
+            "module = crate::grammar,",
+            "module = crate::grammar,\n    diagrams,",
+            1,
+        );
+    let refused = source.replacen(
+        "    pub enum Expr {",
+        "    #[refused(syntax(boxed!(Self), #[prefix(EQ ESCAPE)] boxed!(Self)), message = \"refused\", \
+         cite = \"test\")]\n    pub enum Expr {",
+        1,
+    );
+    assert_ne!(source, refused, "the fixture declares `Expr`");
+    let (_package, accepted) = joined_expressions_fixture_from(&source);
+    let (_package, plan) = joined_expressions_fixture_from(&refused);
+
+    let production = |plan: &EmissionPlan| {
+        let diagrams = plan.diagrams.as_ref().expect("diagram plan");
+        let expression = diagrams.nodes.iter().find(|node| node.ident == "Expr");
+        format!(
+            "{:?}",
+            expression.expect("the expression diagram").production
+        )
+    };
+    assert_eq!(production(&plan), production(&accepted));
+    #[cfg(feature = "explorer")]
+    {
+        let names = |plan: &EmissionPlan| {
+            let explorer = plan.explorer.as_ref().expect("explorer plan");
+            explorer
+                .nodes
+                .iter()
+                .filter_map(|node| match &node.body {
+                    ExplorerNodeBodyPlan::Enum(variants) => Some(variants),
+                    ExplorerNodeBodyPlan::Struct(_) => None,
+                })
+                .flatten()
+                .map(|variant| variant.name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&plan), names(&accepted));
+    }
+
+    let rendered = render(&plan).expect("render a grammar with a refused form");
+    let generated = rendered
+        .nodes
+        .iter()
+        .map(|(_, source)| source.as_str())
+        .chain([rendered.root.as_str()])
+        .collect::<String>();
+    assert!(!generated.contains(crate::declaration::REFUSED_FORM_PREFIX));
+    assert_eq!(generated.matches("__RECURSA_REFUSED_VARIANT :").count(), 1);
+}
+
 #[cfg(feature = "diagrams")]
 pub(super) fn semantic_diagrams_preserve_generic_applications_and_repetition_topology() {
     let (_package, plan) = joined_expressions_fixture_from(include_str!(

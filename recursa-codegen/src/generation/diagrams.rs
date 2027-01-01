@@ -289,6 +289,8 @@ fn diagram_production(
             variants
                 .iter()
                 .zip(materialized)
+                // A diagram shows the syntax that the parser accepts.
+                .filter(|(variant, _)| !variant.is_refused_form())
                 .map(|(variant, materialized)| {
                     if variant.is_grouping() {
                         // `#[group(...)]` is syntax with no variant to name or link.
@@ -839,6 +841,11 @@ mod tests {
     #[test]
     fn semantic_diagrams_preserve_generic_applications_and_repetition_topology() {
         super::super::test_support::semantic_diagrams_preserve_generic_applications_and_repetition_topology();
+    }
+
+    #[test]
+    fn a_refused_form_reaches_no_generated_surface_but_the_reduce() {
+        super::super::test_support::a_refused_form_reaches_no_generated_surface_but_the_reduce();
     }
 
     #[test]

@@ -118,7 +118,32 @@ const REJECTED_BY_PG18: &[&str] = &[
     "pair_three=RCA4105/42601/a pair holds exactly two names/gram.y REL_17_11 15002, a_expr/6..11",
     "frame_many_two=ok",
     "frame_many_three=RCA4105/42601/a frame holds at most two names/fixture/6..18",
+    // A refused form has no variant, and its refusal is an ordinary declared rejection. `at` puts
+    // the error at one field: the left row at 8..18, or the right row at 26..36.
+    "compare_short=ok",
+    "compare_left=RCA4105/42601/wrong number of parameters on left side of OVERLAPS \
+     expression/gram.y REL_17_11 15002, a_expr/8..18",
+    "compare_both=RCA4105/42601/wrong number of parameters on left side of OVERLAPS \
+     expression/gram.y REL_17_11 15002, a_expr/8..18",
+    "compare_right=RCA4105/42601/wrong number of parameters on right side of OVERLAPS \
+     expression/gram.y REL_17_11 15007, a_expr/26..36",
+    "compare_sum=ok",
+    // `+` and `-` are one left level, so the form spans `a + b - c`.
+    "compare_minus=RCA4105/-/subtraction is not supported/fixture/8..17",
+    COMPARE_GATED,
+    // A restricted expression admits no refused form, so the `-` is unexpected input there.
+    "compare_restricted=ok",
+    "compare_restricted_minus=RCA4100/unexpected fixed:-",
+    "ordered_plain=ok",
+    "ordered_variadic=ok",
+    "ordered_mismatch=RCA4105/0A000/an ordered list must match its VARIADIC argument/gram.y \
+     REL_17_11 18843, makeOrderedSetArgs/9..24",
+    // A hook of the Node that the form holds chooses a more specific note.
+    "ordered_hook=RCA4105/0A000/a VARIADIC argument takes one ordered argument/fixture/23..26",
 ];
+
+/// The line of the refused form that only the newer build has.
+const COMPARE_GATED: &str = "compare_gated=RCA4105/-/enforced is no operator/fixture/12..22";
 
 /// The line the older build reports for the reserved name: no gated rule exists there, so the
 /// general text rule reports it as unrecognized.
@@ -135,6 +160,7 @@ const RESERVED_BEFORE_PG18: &str = "reserved=RCA4105/42601/unrecognized column o
 /// `#[implausible]` marks.
 const SAMPLED: &[&str] = &[
     "sampled_frames=1 samples, none refused",
+    "sampled_comparisons=48 samples of add name overlaps parse back",
     "sampled=64 samples parse back",
     "sampled_columns=58 samples parse back",
     "sampled_sized=64 samples parse back",
@@ -145,6 +171,7 @@ const SAMPLED: &[&str] = &[
 /// The sampling lines a storage with no sampler of its own prints.
 const NOT_SAMPLED: &[&str] = &[
     "sampled_frames=not sampled",
+    "sampled_comparisons=not sampled",
     "sampled=not sampled",
     "sampled_columns=not sampled",
     "sampled_sized=not sampled",
@@ -168,7 +195,7 @@ fn a_rejection_rule_refuses_the_list_a_gram_y_action_refuses() {
             .iter()
             .filter(|line| line.contains("RCA4105"))
             .count()
-            == 26,
+            == 33,
         "every declared rejection of the fixture reports RCA4105: {reported:?}"
     );
 }
@@ -192,13 +219,21 @@ fn a_build_that_lacks_the_gated_variants_lacks_the_gated_rule() {
         "a build without the gated variants rejects the source as unexpected input: {gated}"
     );
     for line in REJECTED_BY_PG18.iter().filter(|line| {
-        !line.starts_with("build=") && !line.starts_with("gated=") && !line.starts_with("reserved=")
+        !line.starts_with("build=")
+            && !line.starts_with("gated=")
+            && !line.starts_with("reserved=")
+            && **line != COMPARE_GATED
     }) {
         assert!(
             reported.contains(line),
             "the older build reports every ungated rule unchanged, missing: {line}"
         );
     }
+    // A refused form can be gated too. Without it, its keyword is a name and the parser stops there.
+    assert!(
+        reported.contains(&"compare_gated=ok"),
+        "the older build has no gated refused form: {reported:?}"
+    );
     // The `PATH` keyword is gated too, but an unquoted `path` is then an identifier whose folded
     // text the classification maps to the same label, so the option lines above do not change.
     assert!(

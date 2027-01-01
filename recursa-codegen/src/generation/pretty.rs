@@ -936,15 +936,20 @@ fn emitted_pretty_grouping_syntax(nodes: &[NodeParsePlan]) -> PrettyGroupingSynt
         .iter()
         .map(|node| {
             let variants = match &node.body {
-                NodeBodyPlan::Struct { elements, .. } => vec![elements.as_slice()],
+                NodeBodyPlan::Struct { elements, .. } => vec![Some(elements.as_slice())],
                 NodeBodyPlan::Enum { variants, .. } => variants
                     .iter()
-                    .map(|variant| variant.elements.as_slice())
+                    .map(|variant| {
+                        (!variant.is_refused_form()).then_some(variant.elements.as_slice())
+                    })
                     .collect(),
             };
             let variants = variants
                 .into_iter()
                 .map(|elements| {
+                    let Some(elements) = elements else {
+                        return refused_form_grouping_syntax();
+                    };
                     let behaviors = emitted_pretty_elements(elements);
                     elements
                         .iter()
@@ -959,6 +964,12 @@ fn emitted_pretty_grouping_syntax(nodes: &[NodeParsePlan]) -> PrettyGroupingSynt
         })
         .collect();
     PrettyGroupingSyntax { nodes }
+}
+
+/// The grouping-proof syntax of a refused form: it keeps the position of the alternative and
+/// proves nothing, because Pretty never writes a form that no value has.
+fn refused_form_grouping_syntax() -> Vec<PrettyGroupingElement> {
+    vec![PrettyGroupingElement::Opaque]
 }
 
 /// Projects one frozen parse element into grouping-proof syntax.
@@ -1035,7 +1046,14 @@ pub(super) fn emitted_pretty_node_behavior(
         NodeBodyPlan::Struct { elements, .. } => vec![emitted_pretty_elements(elements)],
         NodeBodyPlan::Enum { variants, .. } => variants
             .iter()
-            .map(|variant| emitted_pretty_elements(&variant.elements))
+            .map(|variant| {
+                // Pretty never writes a refused form, so the form has no behavior to plan.
+                if variant.is_refused_form() {
+                    Vec::new()
+                } else {
+                    emitted_pretty_elements(&variant.elements)
+                }
+            })
             .collect(),
     };
     let variant_layouts = variants
@@ -1095,6 +1113,14 @@ fn emitted_pretty_declared_behavior(
     let mut is_atom = Vec::with_capacity(declaration_variants.len());
     let mut variant_behaviors = Vec::with_capacity(declaration_variants.len());
     for variant in declaration_variants {
+        if variant.is_refused_form() {
+            is_atom.push(true);
+            variant_behaviors.push(PrettyDeclaredVariantBehavior {
+                level: None,
+                operands: Vec::new(),
+            });
+            continue;
+        }
         let len = variant.elements.len();
         let mut operands = Vec::new();
         let mut has_edge_operand = false;
@@ -1147,7 +1173,7 @@ fn emitted_pretty_declared_behavior(
     let requires_grouping = is_atom.contains(&false)
         && declaration_variants
             .iter()
-            .any(|variant| variant.declared_precedence.is_some());
+            .any(|variant| variant.declared_precedence.is_some() && !variant.is_refused_form());
     let grouping = pretty_grouping(
         node.node,
         declaration_variants,
@@ -1492,16 +1518,22 @@ fn authoritative_pretty_grouping_syntax(
         let resolved_node = &resolved.nodes[source_node.resolved_node.index()];
         let variants = match &source_node.body {
             SourceNodeBody::Struct(elements) | SourceNodeBody::Presence(elements) => {
-                vec![elements.as_slice()]
+                vec![Some(elements.as_slice())]
             }
             SourceNodeBody::Enum(variants) => variants
                 .iter()
-                .map(|variant| variant.elements.as_slice())
+                .map(|variant| {
+                    (!crate::declaration::is_refused_form(&variant.name))
+                        .then_some(variant.elements.as_slice())
+                })
                 .collect(),
         };
         let variants = variants
             .into_iter()
             .map(|elements| {
+                let Some(elements) = elements else {
+                    return Ok(refused_form_grouping_syntax());
+                };
                 let behaviors = authoritative_pretty_elements(lowered, resolved_node, elements)?;
                 elements
                     .iter()
@@ -1685,7 +1717,12 @@ pub(super) fn authoritative_pretty_node_behavior(
         }
         SourceNodeBody::Enum(variants) => variants
             .iter()
-            .map(|variant| authoritative_pretty_elements(lowered, resolved_node, &variant.elements))
+            .map(|variant| {
+                if crate::declaration::is_refused_form(&variant.name) {
+                    return Ok(Vec::new());
+                }
+                authoritative_pretty_elements(lowered, resolved_node, &variant.elements)
+            })
             .collect::<Result<Vec<_>, String>>()?,
     };
     let variant_layouts = variants
@@ -1748,6 +1785,15 @@ fn authoritative_pretty_declared_behavior(
     let mut levels = Vec::with_capacity(variants.len());
     let mut variant_behaviors = Vec::with_capacity(variants.len());
     for variant in variants {
+        if crate::declaration::is_refused_form(&variant.name) {
+            is_atom.push(true);
+            levels.push(None);
+            variant_behaviors.push(PrettyDeclaredVariantBehavior {
+                level: None,
+                operands: Vec::new(),
+            });
+            continue;
+        }
         let level = declared_variant_level(
             source,
             resolved_node.id,

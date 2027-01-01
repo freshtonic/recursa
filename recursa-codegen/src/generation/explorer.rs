@@ -422,13 +422,14 @@ pub(super) fn authoritative_explorer_plan(
         .iter()
         .map(|application| {
             let mut node = authoritative_explorer_node(lowered, application)?;
-            // The grouping of an enum has no variant that a parsed value could show.
+            // The grouping and the refused forms of an enum have no variant that a parsed value
+            // could show.
             if let ExplorerNodeBodyPlan::Enum(variants) = &mut node.body {
                 variants.retain(|variant| {
                     !variant
                         .name
                         .as_deref()
-                        .is_some_and(crate::declaration::is_grouping_variant)
+                        .is_some_and(crate::declaration::is_variantless)
                 });
             }
             Ok(node)

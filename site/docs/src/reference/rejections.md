@@ -36,6 +36,44 @@ error points at the first item that breaks a rule. Repeating an item is allowed 
 If an enum has several rules, they are tested in the order you wrote them. Put the most
 specific one first.
 
+`variant` also takes `at`, which is the number of the field that the error should point at. The first
+field is 0. Without it, the error covers the whole variant.
+
+## Refuse syntax without a variant
+
+`variant(A)` keeps `A` in the enum, so every `match` must handle a value that the parser never
+returns. To refuse the syntax and leave it out of the type, use `#[refused(…)]` on the enum:
+
+```rust,ignore
+#[refused(
+    syntax(LongRow, #[prefix(OVERLAPS)] ShortRow),
+    message = "the left side of OVERLAPS has too many values",
+    cite = "…",
+    at = 0,
+)]
+pub enum Expr {
+    Overlaps(ShortRow, #[prefix(OVERLAPS)] ShortRow),
+    Name(ColumnName),
+}
+```
+
+Write the fields in `syntax(…)` as you would write them in a tuple variant. The other arguments are
+those of `variant`. The parser matches the syntax and then fails with your message, in the same way as
+with any other rejection rule.
+
+The syntax is part of the grammar, so it can [conflict](conflicts.md) with a variant. If it has an
+operator, it takes the [precedence level](precedence.md) of its last token. To choose another level,
+add `parse(prec = NAME)` to the arguments.
+
+The parser fails when it has read the whole syntax, so another error before that point is reported
+first. To report this error later, put the rule on an enum that also holds the input that follows.
+
+If the message depends on the value, put the fields in a struct, write `syntax(ThatStruct)`, and add a
+[validation function](validation.md) to the struct. Its message is used if it refuses the value.
+
+[Restricted expressions](precedence.md#restricted-expressions) don't include the refused syntax of
+their base.
+
 ## Rules about text
 
 `one_of` and `not_in` compare text, so you must say where the text is and how to normalize

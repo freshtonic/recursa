@@ -94,6 +94,83 @@ fn pair(source: &str) -> String {
     }
 }
 
+/// Parses one `COMPARE` Node and reports `ok` or the failure.
+fn compare(source: &str) -> String {
+    let lexed = grammar::lex(source);
+    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
+    let mut input = lexed.input();
+    match grammar::Compare::parse_spanned(&mut input) {
+        Ok(_) => "ok".to_owned(),
+        Err(error) => describe(&error),
+    }
+}
+
+/// Parses one `COMPARE TO` Node, whose expression is restricted, and reports `ok` or the failure.
+fn compare_to(source: &str) -> String {
+    let lexed = grammar::lex(source);
+    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
+    let mut input = lexed.input();
+    match grammar::CompareTo::parse_spanned(&mut input) {
+        Ok(_) => "ok".to_owned(),
+        Err(error) => describe(&error),
+    }
+}
+
+/// Parses one `ORDERED` Node and reports `ok` or the failure.
+fn ordered(source: &str) -> String {
+    let lexed = grammar::lex(source);
+    assert_eq!(lexed.errors().count(), 0, "fixture source lexes: {source}");
+    let mut input = lexed.input();
+    match grammar::Ordered::parse_spanned(&mut input) {
+        Ok(_) => "ok".to_owned(),
+        Err(error) => describe(&error),
+    }
+}
+
+/// Names the variant of an expression. The match has no wildcard arm, so it compiles only while
+/// no refused form has a variant.
+fn expression_variant(value: &grammar::Expr<'_>) -> &'static str {
+    match value {
+        grammar::Expr::Add(..) => "add",
+        grammar::Expr::Overlaps(..) => "overlaps",
+        grammar::Expr::Name(..) => "name",
+    }
+}
+
+/// Samples `COMPARE` Nodes and reports whether every one of them parses back.
+#[cfg(not(feature = "arena-ast"))]
+fn sampled_comparisons_round_trip() -> String {
+    use recursa::Arbitrary as _;
+    use recursa::Pretty as _;
+
+    let mut variants = std::collections::BTreeSet::new();
+    let mut rendered = 0_usize;
+    for seed in 0_u8..64 {
+        let bytes = [seed, seed.wrapping_mul(31), seed ^ 0x35, seed.wrapping_add(9), seed, 3, 7];
+        let mut input = recursa::__private::arbitrary::Unstructured::new(&bytes);
+        let Ok(value) = grammar::Compare::arbitrary(&mut input) else {
+            continue;
+        };
+        variants.insert(expression_variant(&value.value));
+        let text = recursa::Parsed::synthetic(value).render();
+        let lexed = grammar::lex(text.as_str());
+        let mut parse_input = lexed.input();
+        match grammar::Compare::parse_spanned(&mut parse_input) {
+            Ok(_) => rendered += 1,
+            Err(error) => return format!("{text:?} => {}", describe(&error)),
+        }
+    }
+    let variants = variants.into_iter().collect::<Vec<_>>().join(" ");
+    format!("{rendered} samples of {variants} parse back")
+}
+
+/// A grammar whose AST holds no sampler of its own reports that it sampled nothing.
+#[cfg(feature = "arena-ast")]
+fn sampled_comparisons_round_trip() -> String {
+    let _ = expression_variant;
+    "not sampled".to_owned()
+}
+
 /// Parses one `TAG` Node and reports `ok` or the failure.
 fn tag(source: &str) -> String {
     let lexed = grammar::lex(source);
@@ -430,7 +507,25 @@ fn main() {
     println!("pair_three={}", pair("pair (a b c)"));
     println!("frame_many_two={}", frame("frame many (a b)"));
     println!("frame_many_three={}", frame("frame many (a b c)"));
+    // A refused form has no variant: the parser matches its syntax and refuses it, at the field
+    // that `at` names or at the whole form.
+    println!("compare_short={}", compare("compare row(a b) overlaps row(c d)"));
+    println!("compare_left={}", compare("compare row(a b x) overlaps row(c d)"));
+    println!("compare_both={}", compare("compare row(a b x) overlaps row(c d y)"));
+    println!("compare_right={}", compare("compare row(a b) overlaps row(c d y)"));
+    println!("compare_sum={}", compare("compare (a + b) + c"));
+    println!("compare_minus={}", compare("compare a + b - c"));
+    println!("compare_gated={}", compare("compare a + enforced b"));
+    // A restricted expression admits no refused form.
+    println!("compare_restricted={}", compare_to("compare to a + b"));
+    println!("compare_restricted_minus={}", compare_to("compare to a - b"));
+    println!("ordered_plain={}", ordered("ordered (a to b c) x"));
+    println!("ordered_variadic={}", ordered("ordered (variadic a to variadic b) x"));
+    // The reduce that refuses runs at the closing parenthesis, before the missing name.
+    println!("ordered_mismatch={}", ordered("ordered (variadic a to b)"));
+    println!("ordered_hook={}", ordered("ordered (variadic a to b c) x"));
     println!("sampled_frames={}", sampled_frames());
+    println!("sampled_comparisons={}", sampled_comparisons_round_trip());
 
     println!("sampled={}", sampled_round_trips());
     println!("sampled_columns={}", sampled_columns_round_trip());
