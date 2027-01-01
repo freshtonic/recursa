@@ -1423,6 +1423,7 @@ pub(super) fn render_token_explorer(
         return quote!();
     };
     let facade = &plan.facade;
+    let module_anchor = &plan.module_anchor;
     let ident = &token.ident;
     let explorer = explorer_plan
         .tokens
@@ -1438,14 +1439,14 @@ pub(super) fn render_token_explorer(
     }
     quote! {
         __recursa_if_explorer! {
-            unsafe impl<'input> #facade::__private::ExplorerNode for #ident<'input> {
+            unsafe impl<'input> #facade::__private::ExplorerNode for super::#ident<'input> {
                 fn __recursa_explorer_node<'document>(
                     &'document self,
                     cursor: #facade::__private::ViewCursor<'document>,
                 ) -> #facade::__private::ExplorerNodeData<'document> {
                     #facade::__private::explorer_token_node(
                         self,
-                        &super::#schema,
+                        &#module_anchor::#schema,
                         cursor,
                         self.text(),
                     )

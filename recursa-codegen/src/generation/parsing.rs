@@ -1812,7 +1812,9 @@ pub(super) fn terminal_type(
                 arguments: PathArguments::None,
             });
             path.segments.push(syn::PathSegment {
-                ident: format_ident!("__RecursaContentToken{}", token.index()),
+                ident: emitted_ident(
+                    &lowered.source_modeled.resolved().content_tokens[token.index()].ident,
+                )?,
                 arguments: PathArguments::AngleBracketed(syn::parse_quote!(<#input_lifetime>)),
             });
             Ok(Type::Path(syn::TypePath { qself: None, path }))

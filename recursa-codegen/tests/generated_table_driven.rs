@@ -30,7 +30,7 @@ fn the_recursa_parser_preserves_tracer_behavior() {
     );
     // Positive inputs parse to equal values and leave the cursor at the end.
     assert!(
-        table_stdout.contains("ok \"let x = 5;\" => Let { assignment: Assignment { name: Name { text: __RecursaContentToken0 { text: ContentText(\"x\") } }, value: Number(Number { text: __RecursaContentToken1 { text: ContentText(\"5\") } }) } } cursor=5 eof=true"),
+        table_stdout.contains("ok \"let x = 5;\" => Let { assignment: Assignment { name: Name { text: NameText { text: ContentText(\"x\") } }, value: Number(Number { text: NumberText { text: ContentText(\"5\") } }) } } cursor=5 eof=true"),
         "{table_stdout}"
     );
     assert!(
@@ -38,8 +38,8 @@ fn the_recursa_parser_preserves_tracer_behavior() {
         "{table_stdout}"
     );
     // A root parse observes the parser's strict prefix boundary when tokens follow it.
-    assert!(table_stdout.contains("prefix first Let { assignment: Assignment { name: Name { text: __RecursaContentToken0 { text: ContentText(\"x\") } }, value: Number(Number { text: __RecursaContentToken1 { text: ContentText(\"5\") } }) } } cursor=5\n"), "{table_stdout}");
-    assert!(table_stdout.contains("prefix second Print { print: Print { value: Name { name: Name { text: __RecursaContentToken0 { text: ContentText(\"x\") } } } } } cursor=10 eof=false\n"), "{table_stdout}");
+    assert!(table_stdout.contains("prefix first Let { assignment: Assignment { name: Name { text: NameText { text: ContentText(\"x\") } }, value: Number(Number { text: NumberText { text: ContentText(\"5\") } }) } } cursor=5\n"), "{table_stdout}");
+    assert!(table_stdout.contains("prefix second Print { print: Print { value: Name { name: Name { text: NameText { text: ContentText(\"x\") } } } } } cursor=10 eof=false\n"), "{table_stdout}");
     assert!(
         table_stdout.contains("prefix third code=RCA4100 found=Some(\"fixed:true\") cursor=10\n"),
         "{table_stdout}"
@@ -57,10 +57,14 @@ fn the_recursa_parser_preserves_tracer_behavior() {
     // A root rejects an unconsumed token with the token and continuations it reports (#118).
     assert!(table_stdout.contains("trailing \"true x\" => code=RCA4100 kind=UnexpectedToken span=Span { start: 5, end: 6 } found=Some(\"content:\\\"[A-Za-z_][A-Za-z0-9_]*\\\":priority=None\") cursor=0 expected=[]\n"), "{table_stdout}");
     assert!(table_stdout.contains("trailing \"5 + 6 x\" => code=RCA4100 kind=UnexpectedToken span=Span { start: 6, end: 7 } found=Some(\"content:\\\"[A-Za-z_][A-Za-z0-9_]*\\\":priority=None\") cursor=0 expected=[\"fixed:+\"]\n"), "{table_stdout}");
-    assert!(table_stdout.contains("trailing \"count x\" => ok Name { text: __RecursaContentToken0 { text: ContentText(\"count\") } } cursor=1\n"), "{table_stdout}");
+    assert!(table_stdout.contains("trailing \"count x\" => ok Name { text: NameText { text: ContentText(\"count\") } } cursor=1\n"), "{table_stdout}");
     // Every grammar type is an entry point.
-    assert!(table_stdout.contains("entry Negated { mark: Bang, inner: Negated { mark: Bang, inner: Name { name: Name { text: __RecursaContentToken0 { text: ContentText(\"x\") } } } } } cursor=3\n"), "{table_stdout}");
-    assert!(table_stdout.contains("entry Name { text: __RecursaContentToken0 { text: ContentText(\"count\") } } cursor=1\n"), "{table_stdout}");
+    assert!(table_stdout.contains("entry Negated { mark: Bang, inner: Negated { mark: Bang, inner: Name { name: Name { text: NameText { text: ContentText(\"x\") } } } } } cursor=3\n"), "{table_stdout}");
+    assert!(
+        table_stdout
+            .contains("entry Name { text: NameText { text: ContentText(\"count\") } } cursor=1\n"),
+        "{table_stdout}"
+    );
     // Failures name the failing token, restore the cursor and drop every partial value.
     assert!(table_stdout.contains("err \"\" => code=RCA4101 kind=UnexpectedEof span=Span { start: 0, end: 0 } found=None cursor=0 leaked=0 expected=[\"fixed:let\", \"fixed:print\"]\n"), "{table_stdout}");
     assert!(table_stdout.contains("err \"let x = ;\" => code=RCA4100 kind=UnexpectedToken span=Span { start: 8, end: 9 } found=Some(\"fixed:;\") cursor=0 leaked=0 expected=[\"fixed:true\", \"fixed:false\", \"fixed:!\", \"content:\\\"[A-Za-z_][A-Za-z0-9_]*\\\":priority=None\", \"content:\\\"[0-9]+\\\":priority=None\"]\n"), "{table_stdout}");

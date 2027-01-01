@@ -427,7 +427,7 @@ impl EmissionPlan {
         validate_view_collisions(resolved, cfg)?;
 
         let mut tokens = Vec::new();
-        for (index, content) in resolved.content_tokens.iter().enumerate() {
+        for content in &resolved.content_tokens {
             let target = lowered
                 .lexical_plan
                 .parser_targets
@@ -473,7 +473,7 @@ impl EmissionPlan {
                 })?;
             tokens.push(TokenParsePlan {
                 semantic: content.id,
-                ident: format_ident!("__RecursaContentToken{index}"),
+                ident: emitted_ident(&content.ident)?,
                 kind,
                 kind_variant: kind_variants[target.base_kind.index()].clone(),
                 accepted_kind_variants: accepted_kinds

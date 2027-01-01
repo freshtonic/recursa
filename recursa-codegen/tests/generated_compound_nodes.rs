@@ -856,7 +856,7 @@ fn canonical_content_token_types_are_not_exposed_at_the_grammar_root() {
         &main,
         source.replace(
             "fn main() {",
-            "fn expose_canonical(_: grammar::__RecursaContentToken0<'static>) {}\n\nfn main() {",
+            "fn expose_canonical(_: grammar::PrivateText<'static>) {}\n\nfn main() {",
         ),
     )
     .expect("try to name a canonical content token");
@@ -868,7 +868,7 @@ fn canonical_content_token_types_are_not_exposed_at_the_grammar_root() {
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("cannot find type `__RecursaContentToken0`")
+        stderr.contains("cannot find type `PrivateText`")
             || stderr.contains("not found in `grammar`"),
         "stderr:\n{stderr}"
     );

@@ -171,7 +171,7 @@ fn content_token_index_of(plan: &EmissionPlan, target: ContentTokenId) -> usize 
 }
 
 /// Absolute path to one content token's generated type, anchored at the grammar's own root, at
-/// the given lifetime — the same numbered private alias [`terminal_type`]'s `ContentToken` branch
+/// the given lifetime — the same canonical type [`terminal_type`]'s `ContentToken` branch
 /// names elsewhere, reconstructed here because a projection's own captured `terminal` type may
 /// instead be whatever bare, module-local alias name (e.g. `WordText`) the user's field spelled,
 /// which only resolves inside that field's own authored module — not inside the aggregate seed
@@ -183,7 +183,7 @@ fn content_token_path(plan: &EmissionPlan, index: usize, lifetime: &syn::Lifetim
         arguments: syn::PathArguments::None,
     });
     path.segments.push(syn::PathSegment {
-        ident: format_ident!("__RecursaContentToken{index}"),
+        ident: plan.tokens[index].ident.clone(),
         arguments: syn::PathArguments::AngleBracketed(syn::parse_quote!(<#lifetime>)),
     });
     Type::Path(syn::TypePath { qself: None, path })
