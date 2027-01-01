@@ -604,7 +604,7 @@ mod tests {
         let error = DiagramPlan::decode("").expect_err("missing header");
         assert!(error.to_string().contains("missing version header"));
 
-        let wrong = encoded.replacen("v1", "v0", 1);
+        let wrong = encoded.replacen("v2", "v0", 1);
         let error = DiagramPlan::decode(&wrong).expect_err("wrong header");
         assert!(error.to_string().contains("unsupported version header"));
 
