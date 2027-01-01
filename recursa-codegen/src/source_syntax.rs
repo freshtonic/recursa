@@ -325,6 +325,9 @@ impl RejectCheckSyntax {
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
+            Self::Variant { variant, .. } if crate::declaration::is_refused_form(variant) => {
+                "a form with no variant".to_owned()
+            }
             Self::Variant { variant, .. } => format!("`{variant}`"),
         }
     }
@@ -347,6 +350,9 @@ pub(crate) struct RejectRuleSyntax {
     pub(crate) hint: Option<String>,
     /// Citation of the source that rejects the item.
     pub(crate) citation: String,
+    /// `at = N`: the semantic field of the refused variant whose extent the error reports, counted
+    /// from zero. Without it, the error is at the extent of the whole variant.
+    pub(crate) field: Option<usize>,
     /// Authored range of the whole declaration.
     pub(crate) range: Range<u32>,
 }
@@ -371,8 +377,30 @@ impl RejectRuleSyntax {
         let mut pairs = Vec::new();
         let mut single: Option<RejectCheckSyntax> = None;
         let (mut code, mut message, mut hint, mut citation) = (None, None, None, None);
+        let mut field = None;
         for entry in &entries {
             match entry {
+                Meta::NameValue(assignment) if assignment.path.is_ident("at") => {
+                    let index = match &assignment.value {
+                        Expr::Lit(literal) => match &literal.lit {
+                            Lit::Int(index) => index.base10_parse::<usize>().ok(),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    let index = index.ok_or_else(|| {
+                        configuration_error(
+                            assignment.span(),
+                            "reject `at` counts the fields of the variant from zero: `at = 1`",
+                        )
+                    })?;
+                    if field.replace(index).is_some() {
+                        return Err(configuration_error(
+                            assignment.span(),
+                            "duplicate reject at entry",
+                        ));
+                    }
+                }
                 Meta::List(pair) if pair.path.is_ident("pair") => {
                     pairs.push(reject_pair(pair)?);
                 }
@@ -453,6 +481,12 @@ impl RejectRuleSyntax {
                 ));
             }
         };
+        if field.is_some() && !matches!(check, RejectCheckSyntax::Variant { .. }) {
+            return Err(configuration_error(
+                meta.span(),
+                "reject `at` names a field of a refused variant, so it goes with `variant(...)`",
+            ));
+        }
         let message = message
             .ok_or_else(|| configuration_error(meta.span(), "reject requires a `message` entry"))?;
         let citation = citation
@@ -463,6 +497,7 @@ impl RejectRuleSyntax {
             message,
             hint,
             citation,
+            field,
             range: span_range(meta.span()),
         })
     }

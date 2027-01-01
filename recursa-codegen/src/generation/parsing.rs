@@ -101,8 +101,21 @@ pub(super) struct VariantParsePlan {
 impl VariantParsePlan {
     /// Reports whether this is the grouping of its enum, `#[group(prefix(OPEN), suffix(CLOSE))]`: a rule of
     /// the grammar with no variant in the generated enum, so no generated pattern names it.
+    #[cfg(feature = "diagrams")]
     pub(super) fn is_grouping(&self) -> bool {
         crate::declaration::is_grouping_variant(&self.ident.to_string())
+    }
+
+    /// Reports whether this is a refused form of its enum, `#[refused(syntax(...), ...)]`: a rule of
+    /// the grammar whose reduce ends the parse, so no value of it exists.
+    pub(super) fn is_refused_form(&self) -> bool {
+        crate::declaration::is_refused_form(&self.ident.to_string())
+    }
+
+    /// Reports whether the generated enum has no variant for this alternative: it is the grouping
+    /// or a refused form.
+    pub(super) fn is_variantless(&self) -> bool {
+        crate::declaration::is_variantless(&self.ident.to_string())
     }
 
     /// Reports whether this is a grouping that Pretty writes again wherever the source had it:

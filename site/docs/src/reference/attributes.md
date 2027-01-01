@@ -69,6 +69,7 @@ field that is always there, that is the only difference that `always(…)` makes
 | `#[group(prefix(OPEN), suffix(CLOSE))]` on an enum | Allows [parentheses around a value](precedence.md#parentheses), and leaves them out of the tree |
 | `#[restricts(Base)]` | Declares a [restricted expression](precedence.md#restricted-expressions) |
 | `#[reject(…)]` | Adds a [rejection rule](rejections.md) |
+| `#[refused(syntax(…), …)]` on an enum | Refuses [a form that the type can't hold](rejections.md#refuse-syntax-without-a-variant) |
 | `#[classify(…)]` | Tells rejection rules [how to read a name](rejections.md#rules-about-text) |
 | `#[validate(path)]` | Calls a [validation function](validation.md) |
 

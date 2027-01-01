@@ -46,6 +46,8 @@ enum ReduceCheck {
         hint: Option<String>,
         /// Citation of the source that refuses the variant.
         citation: String,
+        /// The semantic field whose extent the error reports, or `None` for the whole variant.
+        field: Option<usize>,
     },
     /// `#[validate(path)]`: a consumer function that takes `&Node` and may refuse the built
     /// value.
@@ -174,6 +176,7 @@ pub(super) fn plan_validations(resolved: &ResolvedSourceGrammar) -> Result<Valid
                         message: rule.message,
                         hint: rule.hint,
                         citation: rule.citation,
+                        field: rule.field,
                     });
             }
             for variant in variants {
@@ -277,7 +280,23 @@ pub(super) fn render_reduce_checks(
                 message,
                 hint,
                 citation,
+                field,
             } => {
+                // A field with no syntax in this rule has no extent, as for a hook.
+                let extent = match field {
+                    None => None,
+                    Some(field) => *fields.get(*field).ok_or_else(|| {
+                        format!(
+                            "`at = {field}` on `{site}` names no field: the refused syntax has {} \
+                             fields, counted from zero",
+                            fields.len()
+                        )
+                    })?,
+                }
+                .map_or_else(
+                    || quote!(reduction.extent()),
+                    |(start, len)| quote!(reduction.symbol_range_extent(#start, #len)),
+                );
                 let optional = |value: &Option<String>| {
                     value.as_ref().map_or_else(
                         || quote!(::core::option::Option::None),
@@ -294,7 +313,7 @@ pub(super) fn render_reduce_checks(
                             #facade::RejectionNote::new(#site, #code, #message, #hint, #citation);
                         return Err(reduction.reject(#facade::Rejection::declared(
                             &__RECURSA_REFUSED_VARIANT,
-                            reduction.extent(),
+                            #extent,
                         )));
                     }
                 });

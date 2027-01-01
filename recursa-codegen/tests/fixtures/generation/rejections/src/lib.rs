@@ -78,3 +78,21 @@ pub fn at_most_two(bound: &grammar::Bound<'_>) -> Result<(), recursa::Refusal> {
     }
 }
 
+/// The refusal of a `VARIADIC` direct argument with more than one ordered argument.
+pub static ONE_ORDERED: recursa::RejectionNote = recursa::RejectionNote::new(
+    "OrderedLists",
+    Some("0A000"),
+    "a VARIADIC argument takes one ordered argument",
+    None,
+    "fixture",
+);
+
+/// Refuses more than one ordered argument at the extent of the list, and leaves one to the note
+/// that the refused form declares.
+pub fn one_ordered_argument(lists: &grammar::MismatchedLists<'_>) -> Result<(), recursa::Refusal> {
+    if lists.ordered.len() > 1 {
+        Err(recursa::Refusal::new(&ONE_ORDERED).at_field(1))
+    } else {
+        Ok(())
+    }
+}

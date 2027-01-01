@@ -40,11 +40,22 @@ recursa::tokens! {
         OPTION => "option" in RESERVED,
         UESCAPE => "uescape" in RESERVED,
         TAG => "tag" in RESERVED,
+        COMPARE => "compare" in RESERVED,
+        TO => "to" in RESERVED,
+        ROW => "row" in RESERVED,
+        OVERLAPS => "overlaps" in RESERVED,
+        ORDERED => "ordered" in RESERVED,
+        VARIADIC => "variadic" in RESERVED,
     }
     admissions { Unreserved = UNRESERVED }
     punctuation {
         LPAREN => "(",
         RPAREN => ")",
+        PLUS => "+",
+        MINUS => "-",
+    }
+    precedence {
+        left(bp = 10) { PLUS, MINUS },
     }
 }
 
@@ -350,5 +361,141 @@ recursa::ast_node! {
     #[suffix(RPAREN)]
     pub struct Pair {
         pub names: one_or_many!(ColumnName),
+    }
+}
+
+recursa::ast_node! {
+    /// `COMPARE <expr>`.
+    pub struct Compare {
+        #[prefix(always(COMPARE))]
+        pub value: Expr,
+    }
+}
+
+recursa::ast_node! {
+    /// `COMPARE TO <simple>`.
+    pub struct CompareTo {
+        #[prefix(always(COMPARE) TO)]
+        pub value: Simple,
+    }
+}
+
+recursa::ast_node! {
+    /// An expression whose type holds only what the language accepts. Each refused form is syntax
+    /// that the parser matches and refuses, and none of them has a variant.
+    ///
+    /// The `row OVERLAPS row` action of `gram.y` counts the values of each row and reports the row
+    /// that has too many. `MINUS` has a precedence level and recursive operands, so its form
+    /// takes part in precedence as a variant does.
+    #[group(prefix(LPAREN), suffix(RPAREN))]
+    #[refused(
+        syntax(LongRow, #[prefix(OVERLAPS)] ShortRow),
+        code = "42601",
+        message = "wrong number of parameters on left side of OVERLAPS expression",
+        cite = "gram.y REL_17_11 15002, a_expr",
+        at = 0,
+    )]
+    #[refused(
+        syntax(LongRow, #[prefix(OVERLAPS)] LongRow),
+        code = "42601",
+        message = "wrong number of parameters on left side of OVERLAPS expression",
+        cite = "gram.y REL_17_11 15002, a_expr",
+        at = 0,
+    )]
+    #[refused(
+        syntax(ShortRow, #[prefix(OVERLAPS)] LongRow),
+        code = "42601",
+        message = "wrong number of parameters on right side of OVERLAPS expression",
+        cite = "gram.y REL_17_11 15007, a_expr",
+        at = 1,
+    )]
+    #[refused(
+        syntax(boxed!(Self), #[prefix(MINUS)] boxed!(Self)),
+        message = "subtraction is not supported",
+        cite = "fixture",
+    )]
+    #[config_attr(
+        since = pg18,
+        refused(
+            syntax(#[prefix(ENFORCED)] boxed!(Self)),
+            parse(prec = MINUS),
+            message = "enforced is no operator",
+            cite = "fixture",
+        )
+    )]
+    pub enum Expr {
+        Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
+        Overlaps(ShortRow, #[prefix(OVERLAPS)] ShortRow),
+        Name(ColumnName),
+    }
+}
+
+recursa::ast_node! {
+    /// An expression without `OVERLAPS`. A restriction lists variants by name, and a refused form
+    /// has none, so `MINUS` is ordinary unexpected input here.
+    #[restricts(Expr)]
+    pub enum Simple {
+        Add,
+        Name,
+    }
+}
+
+recursa::ast_node! {
+    /// `ROW (a b)`.
+    #[prefix(ROW LPAREN)]
+    #[suffix(RPAREN)]
+    pub struct ShortRow {
+        pub start: ColumnName,
+        pub end: ColumnName,
+    }
+}
+
+recursa::ast_node! {
+    /// `ROW (a b c ...)`, which only refused forms hold.
+    #[prefix(ROW LPAREN)]
+    #[suffix(RPAREN)]
+    pub struct LongRow {
+        pub start: ColumnName,
+        pub end: ColumnName,
+        pub rest: one_or_many!(ColumnName),
+    }
+}
+
+recursa::ast_node! {
+    /// `ORDERED (<lists>) [<name>]`, as `aggr_args` is followed by the rest of its statement.
+    pub struct Ordered {
+        #[prefix(ORDERED LPAREN)]
+        #[suffix(RPAREN)]
+        pub lists: OrderedLists,
+        pub name: ColumnName,
+    }
+}
+
+recursa::ast_node! {
+    /// Direct and ordered arguments, as `makeOrderedSetArgs` admits them: a `VARIADIC` direct
+    /// argument needs one `VARIADIC` ordered argument.
+    #[refused(
+        syntax(MismatchedLists),
+        code = "0A000",
+        message = "an ordered list must match its VARIADIC argument",
+        hint = "Write one VARIADIC argument after TO.",
+        cite = "gram.y REL_17_11 18843, makeOrderedSetArgs",
+    )]
+    pub enum OrderedLists {
+        Plain(ColumnName, #[prefix(TO)] one_or_many!(ColumnName)),
+        #[prefix(VARIADIC)]
+        Variadic(ColumnName, #[prefix(TO VARIADIC)] ColumnName),
+    }
+}
+
+recursa::ast_node! {
+    /// The lists that `OrderedLists` refuses. A validation hook of a form's own Node chooses a
+    /// more specific note, and the declared one answers when the hook accepts the Node.
+    #[validate(crate::one_ordered_argument)]
+    #[prefix(VARIADIC)]
+    pub struct MismatchedLists {
+        pub direct: ColumnName,
+        #[prefix(TO)]
+        pub ordered: one_or_many!(ColumnName),
     }
 }

@@ -860,7 +860,7 @@ pub(super) fn trait_variants(body: &NodeBodyPlan) -> Vec<VariantParsePlan> {
     match body {
         NodeBodyPlan::Enum { variants, .. } => variants
             .iter()
-            .filter(|variant| !variant.is_grouping())
+            .filter(|variant| !variant.is_variantless())
             .cloned()
             .collect(),
         NodeBodyPlan::Struct { .. } => unreachable!("struct Nodes do not have variants"),
@@ -1515,7 +1515,7 @@ pub(super) fn render_node_arbitrary(
                 .enumerate()
                 .filter(|(variant, admitted)| {
                     let variants = trait_variants(&node.body);
-                    // The grouping is the last admission and no variant of the enum.
+                    // The grouping follows the variants of the enum and is none of them.
                     let Some(variant) = variants.get(*variant) else {
                         return false;
                     };

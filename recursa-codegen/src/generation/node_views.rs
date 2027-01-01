@@ -51,11 +51,11 @@ pub(super) fn validate_accessor_names(
 }
 
 /// Returns the variants that the generated enum has, with their authored indices: every one but
-/// the grouping, which is last.
+/// the refused forms and the grouping, which follow them.
 pub(super) fn emitted_variants(
     variants: &[VariantParsePlan],
 ) -> impl Iterator<Item = &VariantParsePlan> {
-    variants.iter().filter(|variant| !variant.is_grouping())
+    variants.iter().filter(|variant| !variant.is_variantless())
 }
 
 /// Renders source-order element metadata for every active shape of a Node.

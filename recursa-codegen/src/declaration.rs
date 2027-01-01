@@ -38,6 +38,25 @@ pub(crate) fn is_grouping_variant(name: &str) -> bool {
     name == GROUPING_VARIANT || name == KEPT_GROUPING_VARIANT
 }
 
+/// Start of the name of each variant that analysis adds to an enum for a refused form,
+/// `#[refused(syntax(...), ...)]`. The position of the declaration follows it.
+///
+/// Analysis sees a refused form as an ordinary variant that `#[reject(variant(...))]` refuses, so
+/// its syntax takes its place in the LR tables. Its reduce builds no value, and the generated
+/// enum has no variant for it.
+pub(crate) const REFUSED_FORM_PREFIX: &str = "__RecursaRefused";
+
+/// Reports whether a variant name is one that analysis gives to a refused form.
+pub(crate) fn is_refused_form(name: &str) -> bool {
+    name.starts_with(REFUSED_FORM_PREFIX)
+}
+
+/// Reports whether analysis added a variant that the generated enum does not have: a refused form
+/// or the grouping. Such variants follow every authored one, and the grouping is the last.
+pub(crate) fn is_variantless(name: &str) -> bool {
+    is_grouping_variant(name) || is_refused_form(name)
+}
+
 /// Metadata retained when one declaration item replaces its enclosing macro invocation.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct DeclarationOrigin {
@@ -205,7 +224,7 @@ fn prepare_emitted_item(item: &mut Item, cfg: &CargoCfgSnapshot) {
     };
     let _ = attrs.pop();
     configure_emitted_attributes(attrs, cfg);
-    remove_grouping_variant(item);
+    remove_variantless_alternatives(item);
     match item {
         Item::Struct(item) => {
             let fields = std::mem::replace(&mut item.fields, syn::Fields::Unit);
@@ -448,6 +467,7 @@ fn parse_declaration_items(
             continue;
         }
         let active_variants = declared_variant_names(&item);
+        add_refused_forms(&mut item)?;
         add_grouping_variant(&mut item)?;
         let removed_variants = authored_variants
             .into_iter()
@@ -470,6 +490,86 @@ fn parse_declaration_items(
         declarations.push((item, marker_ranges, None, removed_variants));
     }
     Ok(declarations)
+}
+
+/// Replaces each `#[refused(syntax(...), ...)]` on an enum by a variant with that syntax and a
+/// `#[reject(variant(...), ...)]` rule that refuses it with the declaration's message data.
+///
+/// A restricted expression declares no syntax of its own, so it takes no refused form.
+fn add_refused_forms(item: &mut Item) -> syn::Result<()> {
+    let attrs = match &mut *item {
+        Item::Struct(item) => &mut item.attrs,
+        Item::Enum(item) => &mut item.attrs,
+        _ => return Ok(()),
+    };
+    let restricted = attrs
+        .iter()
+        .any(|attribute| attribute.path().is_ident("restricts"));
+    let (refused, kept) = std::mem::take(attrs)
+        .into_iter()
+        .partition::<Vec<_>, _>(|attribute| attribute.path().is_ident("refused"));
+    *attrs = kept;
+    let Some(first) = refused.first() else {
+        return Ok(());
+    };
+    let item = match item {
+        Item::Enum(item) if !restricted => item,
+        _ => {
+            return Err(syn::Error::new(
+                first.span(),
+                "#[refused(...)] belongs on an enum Node: it gives the enum a form that the parser \
+                 matches and refuses",
+            ));
+        }
+    };
+    for (index, attribute) in refused.iter().enumerate() {
+        let entries = attribute.parse_args_with(
+            syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated,
+        )?;
+        let mut syntax = None;
+        let mut parse = Vec::new();
+        let mut description = Vec::new();
+        for entry in entries {
+            match entry {
+                Meta::List(list) if list.path.is_ident("syntax") && syntax.is_none() => {
+                    syntax = Some(list);
+                }
+                Meta::List(list) if list.path.is_ident("parse") => parse.push(list),
+                Meta::NameValue(_) => description.push(entry),
+                other => {
+                    return Err(syn::Error::new(
+                        other.span(),
+                        "#[refused(...)] accepts one `syntax(...)`, then `message`, `cite`, `code`, \
+                         `hint`, `at` and `parse(...)`",
+                    ));
+                }
+            }
+        }
+        let syntax = syntax
+            .filter(|syntax| !syntax.tokens.is_empty())
+            .ok_or_else(|| {
+                syn::Error::new(
+                    attribute.span(),
+                    "#[refused(...)] needs `syntax(...)` with the fields of the form, written as the \
+                     fields of a tuple variant",
+                )
+            })?;
+        let name = syn::Ident::new(&format!("{REFUSED_FORM_PREFIX}{index}"), attribute.span());
+        let rule: Attribute = syn::parse_quote_spanned!(attribute.span()=>
+            #[reject(variant(#name), #(#description),*)]
+        );
+        if let Err(error) = RejectRuleSyntax::from_meta(&rule.meta) {
+            return Err(syn::Error::new(
+                attribute.span(),
+                error.message.replacen("reject", "refused", 1),
+            ));
+        }
+        item.attrs.push(rule);
+        let fields = syntax.tokens;
+        item.variants
+            .push(syn::parse2(quote::quote!(#(#[#parse])* #name(#fields)))?);
+    }
+    Ok(())
 }
 
 /// Replaces `#[group(prefix(OPEN), suffix(CLOSE))]` on an enum by its [`GROUPING_VARIANT`].
@@ -528,16 +628,17 @@ fn add_grouping_variant(item: &mut Item) -> syn::Result<()> {
     Ok(())
 }
 
-/// Removes the [`GROUPING_VARIANT`] from the enum that generation emits.
-fn remove_grouping_variant(item: &mut Item) {
-    if let Item::Enum(item) = item
-        && item
+/// Removes the grouping and the refused forms from the enum that generation emits.
+fn remove_variantless_alternatives(item: &mut Item) {
+    if let Item::Enum(item) = item {
+        while item
             .variants
             .last()
-            .is_some_and(|variant| is_grouping_variant(&variant.ident.to_string()))
-    {
-        item.variants.pop();
-        item.variants.pop_punct();
+            .is_some_and(|variant| is_variantless(&variant.ident.to_string()))
+        {
+            item.variants.pop();
+            item.variants.pop_punct();
+        }
     }
 }
 
@@ -1139,6 +1240,108 @@ mod tests {
             .to_token_stream()
             .to_string();
         assert!(!emitted.contains("recursa :: Node"));
+    }
+
+    #[test]
+    fn a_refused_form_is_analyzed_as_a_refused_variant_and_never_emitted() {
+        let expand = |source: &str| {
+            expand_declarations(
+                &items(&format!("recursa::ast_node! {{ {source} }}")),
+                "recursa",
+                false,
+                &CargoCfgSnapshot::default(),
+            )
+        };
+        let expansion = expand(
+            "#[group(prefix(OPEN), suffix(CLOSE))]
+             #[refused(syntax(Long, #[prefix(AND)] Short), message = \"too long\", cite = \"a\", at = 1)]
+             #[refused(syntax(boxed!(Self)), parse(prec = LOW), message = \"no\", cite = \"b\")]
+             enum Expr { Name(Name) }",
+        );
+        assert!(expansion.errors.is_empty(), "{:?}", expansion.errors);
+        let syn::Item::Enum(analyzed) = &expansion.items[0] else {
+            panic!("an enum stays an enum");
+        };
+        let names = analyzed
+            .variants
+            .iter()
+            .map(|variant| variant.ident.to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            [
+                "Name",
+                "__RecursaRefused0",
+                "__RecursaRefused1",
+                super::GROUPING_VARIANT
+            ]
+        );
+        let analyzed = analyzed.to_token_stream().to_string();
+        for expected in [
+            "reject (variant (__RecursaRefused0) , message = \"too long\" , cite = \"a\" , at = 1)",
+            "# [parse (prec = LOW)] __RecursaRefused1",
+        ] {
+            assert!(analyzed.contains(expected), "{expected}: {analyzed}");
+        }
+        let emitted = expansion.origins[0]
+            .1
+            .concrete_item
+            .to_token_stream()
+            .to_string();
+        assert!(!emitted.contains("__Recursa"), "{emitted}");
+        assert!(
+            emitted.contains(
+                "Rejection rules: a form with no variant (too long); a form with no variant (no)."
+            ),
+            "{emitted}"
+        );
+
+        for (source, message) in [
+            (
+                "#[refused(syntax(B), message = \"m\", cite = \"c\")] struct A;",
+                "an enum Node",
+            ),
+            (
+                "#[refused(syntax(B), message = \"m\", cite = \"c\")] #[restricts(Base)] enum A { B }",
+                "an enum Node",
+            ),
+            (
+                "#[refused(message = \"m\", cite = \"c\")] enum A { B }",
+                "needs `syntax(...)`",
+            ),
+            (
+                "#[refused(syntax(), message = \"m\", cite = \"c\")] enum A { B }",
+                "needs `syntax(...)`",
+            ),
+            (
+                "#[refused(syntax(B), syntax(C), message = \"m\", cite = \"c\")] enum A { B }",
+                "one `syntax(...)`",
+            ),
+            (
+                "#[refused(syntax(B), variant(B), message = \"m\", cite = \"c\")] enum A { B }",
+                "one `syntax(...)`",
+            ),
+            (
+                "#[refused(syntax(B), cite = \"c\")] enum A { B }",
+                "refused requires a `message` entry",
+            ),
+            (
+                "#[refused(syntax(B), message = \"m\")] enum A { B }",
+                "refused requires a `cite` entry",
+            ),
+            (
+                "#[refused(syntax(B), message = \"m\", cite = \"c\", at = first)] enum A { B }",
+                "`at = 1`",
+            ),
+        ] {
+            let errors = expand(source).errors;
+            assert_eq!(errors.len(), 1, "{source}");
+            assert!(
+                errors[0].to_string().contains(message),
+                "{source}: {}",
+                errors[0]
+            );
+        }
     }
 
     #[test]

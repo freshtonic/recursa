@@ -261,6 +261,60 @@ reduce of the variant ends the parse with the rule's message data at the extent 
 of a pair: `RCA3146` for an unknown variant and `RCA3149` for a variant the configuration removed.
 On a struct it is `RCA3145`.
 
+`at = N` puts the error at one semantic field of the variant, counted from zero in declaration order,
+as `parser_errposition(@3)` does. Without it, the error is at the extent of the variant. Only a
+`variant(...)` rule takes it (`RCA3144` otherwise), and a field that the variant does not have is a
+generation error.
+
+### Refused forms
+
+Decision record: [ADR 0020](adr/0020-refuse-syntax-without-a-variant.md).
+
+A refused variant is still a variant of the type, although no parse returns it. A refused form has the
+same effect on the parse and leaves the type alone:
+
+```rust,ignore
+#[refused(
+    syntax(LongRow, #[prefix(OVERLAPS)] ShortRow),
+    code = "42601",
+    message = "wrong number of parameters on left side of OVERLAPS expression",
+    cite = "gram.y REL_17_11 15002, a_expr",
+    at = 0,
+)]
+pub enum Expr {
+    Overlaps(ShortRow, #[prefix(OVERLAPS)] ShortRow),
+    // ...
+}
+```
+
+`syntax(...)` holds the fields of the form, written as the fields of a tuple variant, with the same
+field attributes and markers. The other entries are those of a `variant(...)` rule. An enum can have
+several forms, and `#[config_attr(since = NAME, refused(...))]` gates one.
+
+Analysis adds the form as a variant named `__RecursaRefused<n>` after the authored ones, with the rule
+`#[reject(variant(__RecursaRefused<n>), ...)]`. So the form takes part in the LR tables as a variant
+does. A form that conflicts with an accepted one is a build error, and a form with operators takes the
+level of its last token, or the one that `parse(prec = NAME)` in the declaration names. The reduce of
+the form builds nothing: it ends the parse with the note, in the value and arena reduces alike.
+
+The generated enum, `Pretty`, the visitors, `Arbitrary`, `Plausible`, the explorer and the diagrams do
+not have the form. The generated documentation of the enum lists its message.
+
+**When the refusal runs.** The refusal runs at the reduce of the form, so an author chooses the moment
+by the enum that declares it. `gram.y` checks the arguments of `RETURNS TABLE` when it has matched the
+whole `CREATE FUNCTION`, so a later syntax error wins. A grammar with the same order of errors declares
+the form on an enum that holds the rest of the statement too.
+
+**When the message depends on the value.** A form can hold one Node, and a `#[validate(path)]` hook of
+that Node can refuse it first with a more specific note. The declared note answers when the hook
+accepts the Node.
+
+**Restricted expressions.** A restriction lists variants by name, and a form has no name, so a
+restriction admits no form of its base. The same input is ordinary unexpected input there.
+
+A `#[refused(...)]` on a struct or on a restricted expression, without `syntax(...)`, `message` or `cite`,
+or with an entry that is not listed here, is reported where it is written.
+
 ### `#[validate(...)]`
 
 ```rust,ignore
@@ -283,7 +337,7 @@ nothing.
 
 ### Sampling
 
-`Arbitrary` never samples a refused variant. It does not run a hook: the arena form samples a seed
+`Arbitrary` never samples a refused variant, and a refused form is no value to sample. It does not run a hook: the arena form samples a seed
 mirror, and the hook takes the arena type. A sampled value can therefore be one that a hook
 refuses; a consumer's round trip accepts it when both parsers refuse it with the same message.
 

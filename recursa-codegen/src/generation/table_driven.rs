@@ -1441,6 +1441,18 @@ fn render_reduce_body(
             elements.len()
         ));
     }
+    if variant_ident.is_some_and(|ident| crate::declaration::is_refused_form(&ident.to_string())) {
+        // A refused form has no variant to build. Its one check ends the parse, and the value
+        // stack drops the values that the reduce would have popped.
+        let refusal = render_reduce_checks(
+            plan,
+            node,
+            variant_id,
+            &field_extents(lr, rule, &elements, &forms),
+            &format_ident!("__recursa_built"),
+        )?;
+        return Ok(ReduceBody::general(quote!({ #refusal })));
+    }
     let mut pops = Vec::new();
     let mut values: Vec<(FieldPlan, Ident)> = Vec::new();
     // The pop kind of every value, last first, while each is a plain stack value.
