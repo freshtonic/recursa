@@ -6,9 +6,9 @@
 types of your syntax tree and annotate them with the tokens around each value.
 Recursa generates the lexer and the parser.
 
-[Getting started](https://freshtonic.github.io/recursa/docs/getting-started.html) builds a small parser from an empty
-crate. The website also has a [guide](https://freshtonic.github.io/recursa/docs/guide/) and a
-[reference](https://freshtonic.github.io/recursa/docs/reference/).
+[Getting started](https://recursa-rs.dev/docs/getting-started.html) builds a small parser from an empty
+crate. The website also has a [guide](https://recursa-rs.dev/docs/guide/) and a
+[reference](https://recursa-rs.dev/docs/reference/).
 
 ## Setup
 
@@ -75,17 +75,17 @@ compile error.
 |---|---|
 | `spans` | Source positions in parsed values |
 | `diagrams` | Railroad diagrams in `cargo doc` |
-| `explorer` | The local [Explorer](https://freshtonic.github.io/recursa/docs/reference/explorer.html) and [document framing](https://freshtonic.github.io/recursa/docs/reference/framing.html) |
+| `explorer` | The local [Explorer](https://recursa-rs.dev/docs/reference/explorer.html) and [document framing](https://recursa-rs.dev/docs/reference/framing.html) |
 | `arbitrary` | `Arbitrary` implementations, for random trees |
 | `plausible` | `Plausible` implementations, for random trees that make sense in a context, and the [`plausible`](https://docs.rs/plausible) crate as `recursa::plausible` |
 | `serde` | `Serialize` and `Deserialize` implementations |
 
 Visitors, pretty-printing, arena allocation and keyword classification need no
 feature. The website describes all of them under
-[Key features](https://freshtonic.github.io/recursa/docs/why.html).
+[Key features](https://recursa-rs.dev/docs/why.html).
 
 ## Compatibility
 
 Recursa uses the 2024 edition and needs Rust 1.88 or newer. The hidden `__private`
 module is for generated code and can change in any release. The
-[changelog](https://freshtonic.github.io/recursa/docs/changelog.html) lists what each release changed or removed.
+[changelog](https://recursa-rs.dev/docs/changelog.html) lists what each release changed or removed.

@@ -90,9 +90,9 @@
 //!
 //! # Where to go next
 //!
-//! - The [website](https://freshtonic.github.io/recursa/) has a
-//!   [step-by-step introduction](https://freshtonic.github.io/recursa/docs/getting-started.html), a guide
-//!   and a [grammar reference](https://freshtonic.github.io/recursa/docs/reference/).
+//! - The [website](https://recursa-rs.dev/) has a
+//!   [step-by-step introduction](https://recursa-rs.dev/docs/getting-started.html), a guide
+//!   and a [grammar reference](https://recursa-rs.dev/docs/reference/).
 //! - [`Parse`], [`Parsed`] and [`ParseError`] are what a parse gives you.
 //! - [`NodeView`] and [`Span`] tie each node back to its source text.
 //!
