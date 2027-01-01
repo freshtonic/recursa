@@ -1,6 +1,6 @@
 [package]
 name = "recursa"
-version = "0.3.3"
+version = "0.3.4"
 description = "AST-first parser generator for Rust"
 authors.workspace = true
 edition.workspace = true
@@ -23,5 +23,5 @@ serde = ["recursa-core/serde", "recursa-macros/serde"]
 spans = ["recursa-core/spans"]
 
 [dependencies]
-recursa-core = { version = "=0.3.3", path = "../recursa-core" }
-recursa-macros = { version = "=0.3.3", path = "../recursa-macros" }
+recursa-core = { version = "=0.3.4", path = "../recursa-core" }
+recursa-macros = { version = "=0.3.4", path = "../recursa-macros" }
