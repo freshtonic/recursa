@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.3.1...recursa-codegen-v0.3.2) - 2027-01-01
+
+### Added
+
+- *(codegen)* refuse syntax without giving it a variant
+
+### Other
+
+- Merge pull request #206 from freshtonic/agent/project-thread-if8xhk
+- link the website from the crates.io pages
+
 ## [0.3.1](https://github.com/freshtonic/recursa/compare/recursa-codegen-v0.3.0...recursa-codegen-v0.3.1) - 2026-12-31
 
 ### Added
