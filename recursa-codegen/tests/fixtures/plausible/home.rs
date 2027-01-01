@@ -97,6 +97,7 @@ recursa::ast_node! {
 
 recursa::ast_node! {
     #[prefix(WITH)]
+    #[validate(crate::home::few_modes)]
     pub struct Modes {
         #[sep(COMMA)]
         pub modes: one_or_many!(Mode),
@@ -127,6 +128,8 @@ recursa::ast_node! {
         pub text: MessageText,
         #[presence(TWICE)]
         pub twice: bool,
+        #[prefix(AT)]
+        pub volume: Option<Volume>,
     }
 }
 
@@ -139,9 +142,20 @@ recursa::ast_node! {
         #[parse(prec = NEGATIVE)]
         Negative(#[prefix(MINUS)] boxed!(Self)),
         Multiply(boxed!(Self), #[prefix(STAR)] boxed!(Self)),
+        #[validate(crate::home::adds_no_negative)]
         Add(boxed!(Self), #[prefix(PLUS)] boxed!(Self)),
         #[omit(Plausible)]
         Subtract(boxed!(Self), #[prefix(MINUS)] boxed!(Self)),
+    }
+}
+
+recursa::ast_node! {
+    /// An expression with a sampler of its own, which runs the hook of `Expr::Add` too.
+    #[restricts(Expr)]
+    pub enum Volume {
+        Number,
+        Negative,
+        Add,
     }
 }
 
@@ -162,4 +176,28 @@ recursa::ast_node! {
 
 fn has_lights(home: &crate::Context<'_, '_>) -> bool {
     !home.lights.is_empty()
+}
+
+static MANY_MODES: recursa::RejectionNote =
+    recursa::RejectionNote::new("Modes", None, "a light has at most two modes", None, "manual");
+
+/// A hook of a struct.
+pub fn few_modes(modes: &Modes) -> Result<(), recursa::Refusal> {
+    if modes.modes.len() > 2 {
+        return Err(recursa::Refusal::new(&MANY_MODES));
+    }
+    Ok(())
+}
+
+static ADDS_NEGATIVE: recursa::RejectionNote =
+    recursa::RejectionNote::new("Expr", None, "subtract the value instead", None, "manual");
+
+/// A hook of one variant.
+pub fn adds_no_negative(expr: &Expr<'_>) -> Result<(), recursa::Refusal> {
+    match expr {
+        Expr::Add(_, right) if matches!(**right, Expr::Negative(_)) => {
+            Err(recursa::Refusal::new(&ADDS_NEGATIVE))
+        }
+        _ => Ok(()),
+    }
 }

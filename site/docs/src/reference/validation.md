@@ -25,5 +25,10 @@ your note, and the error code is `RCA4105`.
 
 - The function should depend only on the node. The parser calls it once for each node that it
   builds.
-- [Random samples](../how-to/random-input.md) don't run validation functions, so a random tree
-  may contain a node that your function would refuse.
+
+## Random samples
+
+[`Plausible` samples](../how-to/random-input.md#samples-that-make-sense) pass every validation
+function: Recursa drops a value that a function refuses, and tries again up to 8 times. If every try
+is refused, an optional field is left out, and any other sample is an error. `Arbitrary` samples
+don't call these functions, so a sample can be one that the parser refuses.

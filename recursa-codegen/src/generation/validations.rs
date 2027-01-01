@@ -58,6 +58,17 @@ enum ReduceCheck {
 }
 
 impl ValidationPlan {
+    /// Reports whether a validation hook can refuse a value of one Node.
+    pub(super) fn has_hook(&self, node: NodeId) -> bool {
+        self.nodes.get(&node).is_some_and(|checks| {
+            checks
+                .node
+                .iter()
+                .chain(checks.variants.values().flatten())
+                .any(|check| matches!(check, ReduceCheck::Hook { .. }))
+        })
+    }
+
     /// Reports whether the grammar declares no reduce-time check, so no parse keeps extents for
     /// one.
     pub(super) fn is_empty(&self) -> bool {
@@ -346,6 +357,48 @@ pub(super) fn render_reduce_checks(
         }
     }
     Ok(quote!(#(#rendered)*))
+}
+
+/// Renders whether a validation hook of the Node or of its built variant refuses the value that
+/// `sampled` names, or nothing when the Node and its variants have no hook.
+///
+/// A sampler calls the hooks without a reduce, so it reads only whether they refuse.
+pub(super) fn render_hook_refusal(
+    plan: &EmissionPlan,
+    node: &NodeParsePlan,
+    sampled: &Ident,
+) -> Option<proc_macro2::TokenStream> {
+    let calls = |checks: &[ReduceCheck]| {
+        checks
+            .iter()
+            .filter_map(|check| match check {
+                ReduceCheck::Hook { nested } => {
+                    let path = syn::parse_str::<syn::Path>(nested)
+                        .expect("the reduce reported a hook that is no path");
+                    Some(quote!(#path(&#sampled).is_err()))
+                }
+                ReduceCheck::Refuse { .. } => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let checks = plan.validations.nodes.get(&node.node)?;
+    let mut refusals = calls(&checks.node);
+    if let NodeBodyPlan::Enum { .. } = &node.body {
+        for variant in trait_variants(&node.body) {
+            let Some(checks) = checks.variants.get(&variant.resolved_variant) else {
+                continue;
+            };
+            let calls = calls(checks);
+            if calls.is_empty() {
+                continue;
+            }
+            let ident = &variant.ident;
+            refusals.push(quote! {
+                (::core::matches!(&#sampled, Self::#ident { .. }) && (#(#calls)||*))
+            });
+        }
+    }
+    (!refusals.is_empty()).then(|| quote!(#(#refusals)||*))
 }
 
 /// Finds, for each semantic element of one reduce in declaration order, the right-hand-side

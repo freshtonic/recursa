@@ -2,8 +2,10 @@
 //!
 //! `Plausible` is `Arbitrary` with one more input, the context that `plausible(context = ...)` in
 //! `grammar!` names. The generated sampler makes the same promise as the generated `Arbitrary`:
-//! a value it samples has a rendering that parses back. It differs in three ways:
+//! a value it samples has a rendering that parses back. It differs in four ways:
 //!
+//! - it samples again when a `#[validate(...)]` hook refuses the value, because it builds the type
+//!   that the hook takes;
 //! - it always avoids an `#[implausible]` variant, as `SampleMode::Plausible` does;
 //! - `#[plausible(when = ...)]` removes a variant from the choice, and `#[plausible(with = ...)]`
 //!   samples a field with the author's own function;
@@ -435,11 +437,11 @@ impl NodeSampler<'_> {
                 #context,
             >>::arbitrary_in(input, cx)
         };
-        // A struct with text rules can run out of attempts. An optional field is then absent, so
-        // that a rule which refuses most values does not fail the whole sample.
+        // A Node with text rules or a hook can run out of attempts. An optional field is then
+        // absent, so that a rule which refuses most values does not fail the whole sample.
         if let (Some(node), [FieldWrapper::Optional, rest @ ..]) =
             (terminal_node, wrappers.as_slice())
-            && plan.rejections.struct_rules(*node).is_some()
+            && (plan.rejections.struct_rules(*node).is_some() || plan.validations.has_hook(*node))
             && rest
                 .iter()
                 .all(|wrapper| matches!(wrapper, FieldWrapper::Boxed))
@@ -639,7 +641,6 @@ impl NodeSampler<'_> {
 
     /// Renders the value of the Node.
     fn body(&self) -> proc_macro2::TokenStream {
-        let facade = &self.plan.facade;
         let sampled = match &self.node.body {
             NodeBodyPlan::Struct { style, elements } => {
                 let fields = elements
@@ -666,19 +667,35 @@ impl NodeSampler<'_> {
                 self.choose(&selected, None)
             }
         };
-        if self.plan.rejections.struct_rules(self.node.node).is_none() {
+        self.admitted(sampled)
+    }
+
+    /// Renders the sampling of a value that the parser accepts: a value that a text rule or a
+    /// validation hook refuses is sampled again, up to the limit on attempts.
+    fn admitted(&self, sampled: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
+        let facade = &self.plan.facade;
+        let value = format_ident!("__recursa_sampled");
+        let rules = self.plan.rejections.struct_rules(self.node.node).map(|_| {
+            quote! {
+                !#facade::__private::RejectionFilter::new(Self::__recursa_rejection_rules())
+                    .admits(#value.__recursa_rejection_key())
+            }
+        });
+        let refusals = rules
+            .into_iter()
+            .chain(render_hook_refusal(self.plan, self.node, &value))
+            .collect::<Vec<_>>();
+        if refusals.is_empty() {
             return sampled;
         }
-        // A struct with text rules samples again when a rule refuses the value.
         quote! {
             {
                 let mut __recursa_attempts = 0u32;
                 loop {
-                    let __recursa_sampled = #sampled;
-                    if #facade::__private::RejectionFilter::new(Self::__recursa_rejection_rules())
-                        .admits(__recursa_sampled.__recursa_rejection_key())
-                    {
-                        break __recursa_sampled;
+                    let #value = #sampled;
+                    let __recursa_refused = #(#refusals)||*;
+                    if !__recursa_refused {
+                        break #value;
                     }
                     __recursa_attempts += 1;
                     if __recursa_attempts >= #facade::__private::ARBITRARY_REJECTION_ATTEMPTS {
@@ -714,7 +731,7 @@ impl NodeSampler<'_> {
                         })
                         .map(|(variant, _)| variant)
                         .collect::<Vec<_>>();
-                    let body = self.choose(&selected, Some((index, restriction)));
+                    let body = self.admitted(self.choose(&selected, Some((index, restriction))));
                     quote!(#index => #body)
                 })
                 .collect()

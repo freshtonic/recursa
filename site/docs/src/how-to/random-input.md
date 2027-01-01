@@ -96,7 +96,8 @@ let statement: Statement = Unstructured::new(&bytes).arbitrary_in(&mut home)?;
 
 Fields are created in the order of their declaration. A function can therefore add a name to the
 context, and later fields can use it. If Recursa drops a value because a
-[rejection rule](../reference/rejections.md) refuses it, changes to the context stay.
+[rejection rule](../reference/rejections.md) or a [validation function](../reference/validation.md)
+refuses it, changes to the context stay.
 
 Write a lifetime in the context type as `'_`. Without the `plausible(…)` setting, the samplers
 accept a context of any type, such as `()`, and `when` and `with` can't look inside it.
