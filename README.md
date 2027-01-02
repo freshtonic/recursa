@@ -62,6 +62,8 @@ Invalid input gives you an error without a partial tree. There are a few more
 [limitations](https://recursa-rs.dev/docs/how-it-works/limitations.html).
 
 [pgtk](https://github.com/freshtonic/pgtk) uses Recursa to parse PostgreSQL's SQL.
+[How pgtk-sql was built](https://underspecified.dev/posts/how-pgtk-sql-was-built.html)
+covers how the two were written together.
 
 ## Quickstart
 
